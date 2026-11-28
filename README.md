@@ -30,7 +30,8 @@ The latest release has a new UI and includes:
 - **Aspect:** XPAN 65:24
 - **White Border:** an Art Filter effect with adjustable border width
 - **Focus Stacking:** in-camera, with all lenses
-- **Auto-ISO:** starts at ISO 64 instead of ISO 200
+- **Auto-ISO:** can be set to low ISO 64
+- **Auto-ISO:** can be set to max ISO 25600
 - **Video:** recording limit raised from 29 minutes to 9 hours
 - **Custom C1/C2/C3/C4:** video modes can be saved
 - **Art Filter:** monochrome Key Line II
