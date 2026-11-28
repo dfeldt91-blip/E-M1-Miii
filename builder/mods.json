@@ -1932,6 +1932,31 @@
    "requires": [],
    "generator": "iso_auto_high",
    "options": {}
+  },
+  {
+   "id": "drive_single_toggle",
+   "title": "Mechanical Single checkbox in j/Y Settings (v2 test)",
+   "description": "Adds a labelled 'Single' checkbox for mechanical Single in j/Y Settings (Custom Menu D2). Unchecking it makes Single unavailable in the Drive/SCP picker. The v2 camera test showed the option greyed out but its row still drawn.",
+   "camera": "v2 camera test: checkbox appears; unchecking greys Single out in the SCP Drive picker, but the row remains visible.",
+   "requires": [],
+   "stock_sha256": "3c5c5bc8d010f0cc4146c424b1967077b5c9a788353f46fde2e6102b9899de5d",
+   "edits": [
+    [
+     0,
+     "0x600d5b80",
+     "928386fac8c10cc92fa500c92bf8fef042044608430c2c9d04dd0c4b1f000004a000c90900f8fe10dfe010580459085c0c8386f8fe10aaffdc20fd7f00"
+    ],
+    [
+     0,
+     "0x608d58d3",
+     "dcad0280"
+    ],
+    [
+     0,
+     "0x61265a64",
+     "04007000"
+    ]
+   ]
   }
  ]
 }

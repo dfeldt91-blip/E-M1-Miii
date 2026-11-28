@@ -90,6 +90,12 @@ MODS = [
      "Two more options, Custom1 and Custom2, take your own curves: draw them with 'Edit curve' (empty = no change). "
      "The small Gradation cell in the SCP grid shows AUTO for all the new options; Contrast has no effect with them.",
      "Art curve version worked on the camera (1.719 / 1.728); user slots 1.740; designed set: test 1.741.", []),
+    ("drive_single_toggle", "patch_drive_single_toggle.py", [],
+     "Mechanical Single checkbox in j/Y Settings (v2 test)",
+     "Adds a labelled 'Single' checkbox for mechanical Single in j/Y Settings (Custom Menu D2). "
+     "Unchecking it makes Single unavailable in the Drive/SCP picker. The v2 camera test showed the "
+     "option greyed out but its row still drawn.",
+     "v2 camera test: checkbox appears; unchecking greys Single out in the SCP Drive picker, but the row remains visible.", []),
 ]
 
 

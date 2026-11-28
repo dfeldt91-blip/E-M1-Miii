@@ -18,6 +18,7 @@ on:
       - "tools/patch_underwater_mono.py"
       - "tools/patch_owner_title.py"
       - "tools/patch_iso_auto_high.py"
+      - "tools/patch_drive_single_toggle.py"
       - ".github/workflows/mac-app.yml"
 
 jobs:
