@@ -34,17 +34,6 @@ MODS = [
     ("keyline_mono", "patch_keyline_mono.py", [], "Key Line II in black and white",
      "Art filter Key Line II gets a grey (monochrome) toning instead of colour.",
      "Worked on the camera (1.5 build).", []),
-    ("mono_slots", "patch_mono_slots.py", [], "Monochrome II picture profile",
-     "i-Finish becomes 'Monochrome II': a monochrome picture profile (Monotone engine) "
-     "with its own settings, moved after Monotone in the Picture Mode menu lists. The "
-     "'i-Enhance' menu and SCP cell labels become 'Monochrome II'. The i-Enhance effect-strength "
-     "cell (Low/Standard/High) still appears, but has no effect on the monochrome profile. "
-     "The art-filter Star Light Effect is deleted from the Add Effects pickers and validators (no Off "
-     "placeholder is left), and the two Shade Effect options are hidden, because they have caused camera "
-     "problems. Star Light is also disabled at runtime: both image-processing snapshot builders map Add "
-     "Effect value 5 to Off, so a saved selection cannot make the effect run.",
-     "Profile and labels worked on the camera (test 1.7.7.8); effect-strength cell still visible. "
-     "Star Light deletion/Shade hiding and the runtime Star Light disable need camera re-test.", []),
     ("arrow_keys", "patch_buttons.py", [], "More arrow-key functions",
      "The arrow keys can be assigned 25 functions for stills and 15 for movies.",
      "Not tested on the camera yet.", []),
