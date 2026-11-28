@@ -230,6 +230,17 @@ def _owner_title(img, plains, opts, log, selected=()):
     log("    Shooting Menu 1 title: %s" % text)
 
 
+def _iso_auto_high(img, plains, opts, log, selected=()):
+    """Upper Limit value lists are built at run time so this can sit on top of iso_auto_low."""
+    import patch_iso_auto_high as ih
+    try:
+        ih.check_gui(img)
+        n = ih.patch_at(img, BASE)
+    except SystemExit as e:
+        raise BuildError(str(e))
+    log("    ISO-Auto Upper Limit: %d -> %d values (12800, 25600)" % (n, n + len(ih.EXTRA)))
+
+
 # ---------------------------------------------------------------- user tone curves (Gradation)
 # The art_gradation mod reserves USER_SLOTS curves (256 x u16, output 0..1023) at USER_CURVES; they
 # hold the identity curve until the app writes the user's curve. Points are "in:out" pairs, 0..255.
@@ -303,6 +314,7 @@ def _user_curves(img, plains, opts, log, selected=()):
 GENERATORS = {
     "art_gradation": _user_curves,
     "owner_title": _owner_title,
+    "iso_auto_high": _iso_auto_high,
     "underwater_mono": _uw_mono,
     "panorama_icons": _panorama_icons,
     "white_frame": lambda img, plains, opts, log, selected=(): _frame(img, plains, opts, log, selected),

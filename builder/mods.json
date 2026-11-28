@@ -1923,6 +1923,15 @@
      "max_len": 36
     }
    }
+  },
+  {
+   "id": "iso_auto_high",
+   "title": "AUTO ISO Upper Limit up to 25600",
+   "description": "ISO-Auto Upper Limit also offers 12800 and 25600 in photo and movie modes. The picker already has labels for them; this enables the corresponding values. ISO-Auto Default still stops at 6400. Can be combined with the L64 mod. Camera-tested on 1.6.",
+   "camera": "Camera-tested on 1.6 (owner): 12800/25600 selectable and reached",
+   "requires": [],
+   "generator": "iso_auto_high",
+   "options": {}
   }
  ]
 }

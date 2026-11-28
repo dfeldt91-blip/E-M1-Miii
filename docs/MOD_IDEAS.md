@@ -74,7 +74,7 @@ The ratings are estimates from what we know of the firmware so far. A rating onl
 | S7 | **More bracketing frames / finer steps** (AE, WB, FL, ART, focus) | **Likely** | Mostly limit tables. |
 | S8 | **Interval timer: more frames, shorter or longer intervals** | **Likely** | |
 | S9 | **Minimum shutter speed in P/A** (ISO-Auto lowest S/S, finer) | **Plausible** | |
-| S10 | **ISO-Auto upper limit above 6400 / extended ISO in ISO-Auto** | **Plausible** | |
+| S10 | **ISO-Auto upper limit above 6400 / extended ISO in ISO-Auto** | **Done** | In the app as `iso_auto_high`; owner-tested on 1.6: Upper Limit offers 12800/25600 and reaches them. |
 | S11 | **ISO 64 / Low with Auto** | **Idea** | |
 | S12 | **Higher-frame High Res modes** (e.g. handheld High Res faster) | **Idea** | |
 | S13 | **High Res with more lenses / settings unlocked** | **Plausible** | We already unlocked flash and art filters. |

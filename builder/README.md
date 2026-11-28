@@ -92,6 +92,7 @@ The download and your settings are kept in `~/.em1iii-mod-builder/`.
 | `cmode_video` | Assign to Custom Mode works in movie mode; that C slot then opens in video | worked (1.6, 1.681) |
 | `filename_underscore` | Edit Filename also offers `_` after Z, so file names can start with an underscore | worked (1.6, 1.700) |
 | `iso_auto_low` | ISO-Auto goes down to ISO 64 (in P/A/S with Default 200); Default 250+ still the floor | 1.6, 1.706-1.709 |
+| `iso_auto_high` | ISO-Auto Upper Limit also offers 12800 and 25600 (photo and movie); Default still stops at 6400 | worked (1.6, owner-tested) |
 | `rec_limit` | Movie recording limit 29 min / 2 h raised to 9 h | 1.6, 1.709 |
 | `owner_title` | The main menu's "Shooting Menu 1" title shows your own text (name, phone; up to 36 characters, no `@`) | worked (1.6, 1.701) |
 | `white_frame` | Frame art effect as a plain white border; width setting (% of the short side); also in Panorama when that mod is enabled | worked (1.6, 1.664/1.665) |

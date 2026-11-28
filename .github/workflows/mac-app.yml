@@ -17,6 +17,7 @@ on:
       - "tools/patch_xpan_icon.py"
       - "tools/patch_underwater_mono.py"
       - "tools/patch_owner_title.py"
+      - "tools/patch_iso_auto_high.py"
       - ".github/workflows/mac-app.yml"
 
 jobs:

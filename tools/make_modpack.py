@@ -107,6 +107,11 @@ GENERATED = [
      "'@' (email) does not display. English menus only.",
      "Worked on the camera (1.6 build 1.701; an email with @ did not display).", [],
      {"text": {"label": "Owner text (name, phone)", "default": "", "text": True, "max_len": 36}}),
+    ("iso_auto_high", "AUTO ISO Upper Limit up to 25600",
+     "ISO-Auto Upper Limit also offers 12800 and 25600 in photo and movie modes. The picker already has "
+     "labels for them; this enables the corresponding values. ISO-Auto Default still stops at 6400. "
+     "Can be combined with the L64 mod. Camera-tested on 1.6.",
+     "Camera-tested on 1.6 by the owner: Upper Limit offers 12800/25600 and reaches them.", [], {}),
 ]
 
 
