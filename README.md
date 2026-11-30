@@ -43,12 +43,7 @@ The latest release has a new UI and includes:
 
 ## Working on
 
-**- Creating a modular firmware loader for SD card based mods**
-- 6 Custom Picture Profiles to replace the stock profiles
-- Per-profile shadow / midtone / highlight settings
-- Proper tone-curve names in the SCP cell and picker Icons for each new tone curve
-- Full-sensor highlight/shadow metering
-- Various picture and art profile mods
+**- Moving Mods to Malloc'd RAM at boot to increase mod capacity**
 
 ## Credits
 
