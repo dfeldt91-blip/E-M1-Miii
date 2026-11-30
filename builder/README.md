@@ -71,8 +71,11 @@ python3 builder/em1iii_builder.py --list
 python3 builder/em1iii_builder.py --cli --mods panorama,hhrs_flash --out ~/E-M1III-firmware
 ```
 
-`--mods all` or `--mods none` (stock 1.6, for going back to stock).
-`--stock FILE` uses a file you already downloaded; it must be the official 1.6 file.
+`--mods all` or `--mods none` (stock 1.6, for going back to stock). `all` excludes the experimental
+`art_stage_editor` mod, which must be selected by name and is incompatible with `art_gradation`, and
+skips `owner_title` unless `--owner-text` is supplied.
+`--stages N` (with `art_stage_editor`) gates only one stage at a time for camera tests; omit it to
+gate all six. `--stock FILE` uses a file you already downloaded; it must be the official 1.6 file.
 
 The download and your settings are kept in `~/.em1iii-mod-builder/`.
 
@@ -97,6 +100,7 @@ The download and your settings are kept in `~/.em1iii-mod-builder/`.
 | `owner_title` | The main menu's "Shooting Menu 1" title shows your own text (name, phone; up to 36 characters, no `@`) | worked (1.6, 1.701) |
 | `white_frame` | Frame art effect as a plain white border; width setting (% of the short side); also in Panorama when that mod is enabled | worked (1.6, 1.664/1.665) |
 | `underwater_mono` | Underwater picture mode in black and white; tint setting | worked (1.6, 1.674) |
+| `art_stage_editor` | In-camera on/off switches for six Art Filter parameter groups (Color Creator INFO row); incompatible with `art_gradation` | **not camera-tested; test body only** |
 
 All mods were developed and tested on a 1.5-based file. For 1.6 each one was checked byte by byte:
 every changed byte, the code and data around it, and every firmware address the new code uses are

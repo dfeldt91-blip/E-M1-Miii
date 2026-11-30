@@ -12,6 +12,10 @@ in this program: the mods are edit lists (builder/mods.json) applied to your own
                                     [--owner-text "NAME PHONE"]
                                     [--curve1 "0:30 128:128 255:235"] [--curve2 ...]   Gradation Custom1/2 curves (in:out, 0-255)
                                                        no window ('--mods all' / '--mods none')
+                                     --mods art_stage_editor --version 1.812          experimental in-camera stage switches
+                                     [--stages 0]  (one gate only, for staged camera tests)
+                                     (not in 'all'; incompatible with art_gradation)
+                                     --mods second_longpress --version 1.820         experimental second long-press (not in 'all')
 
 Needs Python 3.8+ and the lz4 package (pip install lz4). The window needs tkinter.
 UNOFFICIAL. Flashing modified firmware is at your own risk.
@@ -134,7 +138,17 @@ def cli(argv):
     arg = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d   # noqa: E731
     s = load_settings()
     sel = arg("--mods", "")
-    selected = set(ids) if sel == "all" else set() if sel in ("", "none") else set(sel.split(","))
+    # "all" means all camera-tested mods with usable defaults. The experimental
+    # stage editor conflicts with art_gradation and both it and the second
+    # long-press patch must be selected by name; owner_title needs text that
+    # cannot be guessed.
+    if sel == "all":
+        selected = set(ids) - {"art_stage_editor", "second_longpress"}
+        if not arg("--owner-text"):
+            selected.discard("owner_title")
+            print("skipping owner_title in --mods all: no --owner-text given")
+    else:
+        selected = set() if sel in ("", "none") else set(sel.split(","))
     unknown = selected - set(ids)
     if unknown:
         print("unknown mod(s): %s  (see --list)" % ", ".join(sorted(unknown)))
@@ -164,6 +178,8 @@ def cli(argv):
         for i in (1, 2):
             if arg("--curve%d" % i):
                 options.setdefault("art_gradation", {})["curve%d" % i] = arg("--curve%d" % i)
+        if arg("--stages"):
+            options.setdefault("art_stage_editor", {})["stages"] = arg("--stages")
         do_build(stock, pack, selected, version, arg("--out", os.getcwd()), print, options)
     except (modcore.BuildError, OSError) as e:
         print("error:", e)

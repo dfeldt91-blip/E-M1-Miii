@@ -332,8 +332,7 @@ def main(argv):
     ver = None
     if "--version" in argv:
         ver = int(argv[argv.index("--version") + 1], 0)
-        check(0 < ver <= 0x9999 and all(((ver >> s) & 0xf) <= 9 for s in (0, 4, 8, 12)),
-              "--version must be BCD, e.g. 0x1750")
+        check(0 < ver <= 0xffff, "--version must be a 16-bit hex value, e.g. 0x1a00")
     out = bytearray()
     for i, b in enumerate(blocks):
         head, tail = bytearray(b["head"]), bytearray(b["tail"])

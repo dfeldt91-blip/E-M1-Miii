@@ -19,7 +19,7 @@ Head/tail (little-endian, except the 2-char block type and big-endian model):
   0x04 4  unknown / zero
   0x08 4  loading address
   0x0C 4  body size
-  0x10 2  version (BCD, e.g. 0x1500 = 1.5.0.0)
+  0x10 2  version (hex digits, e.g. 0x1500 = 1.5.0.0, 0x1a00 displays as 1.A)
   0x14 2  flags (0x0000 = not scrambled, otherwise scrambled)
   0x1C 4  checksum (0 in head; in tail = -(sum of u32 words over
           head + DESCRAMBLED body + tail[0:28]))

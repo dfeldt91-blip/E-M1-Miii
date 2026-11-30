@@ -1,7 +1,19 @@
 # Per-picture-mode Highlight & Shadow control — research
 
-Status: **research + experimental, not camera-tested.** Rated **Idea / Plausible-hard**
-(MOD_IDEAS.md C16).
+Status: **research + experimental.** `v2f00` proved independent saved values on
+camera but was unsafe (live borrowed keys) and did not affect rendering. The
+successor `E1399999_PerProfileTone_v3000.BIN` boots, saves/displays values per
+profile, and avoids those side effects, but H/S/M still has no rendering effect.
+Static tracing then found the real cached-pointer rendering path;
+`E1399999_PerProfileTone_v3100.BIN` patched it but **boot looped** and is
+do-not-use. `E1399999_PerProfileTone_v3200.BIN` boots and keeps per-profile
+values, proving the cached-rendering patch caused the boot loop. Rendering still
+has no effect, and negative values are broken in both `v3000` and `v3200`:
+`-2` appears as `+254`. Static tracing proves the canonical getter/setter, SID
+cache, GUI formatter, and curve table are sign-correct; the exact unsigned read
+remains UNPROVEN and no low-risk sign-only patch was built. Rated
+**Idea / Plausible-hard** (MOD_IDEAS.md C16). See
+`docs/HIGHLIGHT_SHADOW_MIDTONES_PROBE.md`.
 
 ## Goal
 

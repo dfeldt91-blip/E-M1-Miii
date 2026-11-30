@@ -311,8 +311,30 @@ def _user_curves(img, plains, opts, log, selected=()):
         log("    Custom%d curve: %s" % (i + 1, " ".join("%d:%d" % p for p in pts)))
 
 
+def _art_stage_editor(img, plains, opts, log, selected=()):
+    """In-camera Art Filter stage on/off editor (EXPERIMENTAL, build only)."""
+    import patch_art_stage_editor as se
+    check("art_gradation" not in selected,
+          "Art Filter stage editor and art_gradation both use the tone-curve hook")
+    raw = str(opts.get("stages", "0,1,2,3,4,5"))
+    try:
+        stages = set(int(x.strip(), 0) for x in raw.split(","))
+        if not stages or not stages <= set(range(6)):
+            raise ValueError
+    except ValueError:
+        raise BuildError("stage editor stages must be 0..5, comma separated")
+    try:
+        patched, _stubs = se.patch_runtime(bytes(img), stages)
+    except SystemExit as e:
+        raise BuildError(str(e))
+    img[:] = patched
+    log("    Art Filter stage editor: stages %s (NOT camera-tested)" %
+        ",".join(str(n) for n in sorted(stages)))
+
+
 GENERATORS = {
     "art_gradation": _user_curves,
+    "art_stage_editor": _art_stage_editor,
     "owner_title": _owner_title,
     "iso_auto_high": _iso_auto_high,
     "underwater_mono": _uw_mono,

@@ -9,9 +9,9 @@ E-M1 Mark III Picture Mode list (data-only patch, EXPERIMENTAL, UNTESTED ON A CA
 (record 0x604dc954: byte count 5 -> 4, list [1,3,2,4,9] -> [1,3,2,4]) to show
 whether main-block validator edits reach the camera's menus.
 
---version sets the version field (BCD, e.g. 0x1510 = 1.5.1.0) in the main code
-block's header and trailer, so a successful install can be told apart and so
-the camera does not treat the file as the version it already has.
+--version sets the version field (hex digits, e.g. 0x1a00 displays as 1.A) in
+the main code block's header and trailer, so a successful install can be told
+apart and so the camera does not treat the file as the version it already has.
 
 What it changes (main code block, component 0x100, all addresses = runtime
 addresses, block offset = address - 0x60021020):
@@ -248,8 +248,7 @@ def main(argv):
     ver = None
     if "--version" in argv:
         ver = int(argv[argv.index("--version") + 1], 0)
-        check(0 < ver <= 0x9999 and all(((ver >> s) & 0xf) <= 9 for s in (0, 4, 8, 12)),
-              "--version must be BCD, e.g. 0x1510")
+        check(0 < ver <= 0xffff, "--version must be a 16-bit hex value, e.g. 0x1a00")
     out = bytearray()
     for i, b in enumerate(blocks):
         plain = new_main if i == 0 else b["plain"]

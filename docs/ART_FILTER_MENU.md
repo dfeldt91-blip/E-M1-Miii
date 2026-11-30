@@ -1008,8 +1008,20 @@ For each new filter:
 7. Extend SCP panel text list `0x611eb26c` and update `0x611ef038`
    count `4 → 4+N`.
 
-8. Optional: extend the 8-byte setting→SCP map at `0x611c2314`. Not proven
-   necessary.
+8. Extend the hidden GUI resources found after the two failed `1.8` new-entry
+   tests (see `ART_NEW_ENTRY_DIAG.md`):
+
+   * index-to-SID enumerator at `0x61067a6c`; append the new SID and raise the
+     `CMP 47,d0` bound at `0x60d78d80` to `48`;
+   * Art value enumerator at `0x611cdeec` (32 records); relocate, append one
+     16-byte record, rebase seven code immediates, and raise the three
+     `CMP 32` bounds to 33;
+   * setting-to-SCP map at `0x611c22b8` (37 records); relocate, append one
+     16-byte record, rebase nine code immediates, and raise the `CMP 37` bound
+     at `0x60deb8b5` to 38.
+
+   These are required for a genuinely new named entry. `0x611c2314` remains
+   unproven.
 
 9. Recompress blob B; set header size at file offset `0xc4afe0+16`; pad with
    `0xff` if shorter; verify `unpack(new) == edited GUI`.
@@ -1140,6 +1152,12 @@ and `0x60a3067a`/`0x60a30684` → `0x61e88ba8 = 102`, `0x61e88bac = 101`.
 The bridge from `0x61e88ba8`, `0x61e88b20` or `0x61e88b70` into Art
 selection is still unresolved. The trigger passing wizard id `0x7e` is also
 unresolved; no static caller or known dynamic table was found.
+
+A later static pass proved two closer gates on the generated-row path: the
+31-row first-bridge scanner at `0x602c482b` has no `0x65/2` row, and the PM
+`0x902 → 32` converter at `0x603e3e6c` is unreachable dead code. The hidden
+existence table at `0x6158bf30` also lacks a kind-1 record for `0xd221`.
+See `ART_NEW_ENTRY_DIAG.md`; none of these has been patched or camera-tested.
 
 ### Per-filter setting IDs and read path
 

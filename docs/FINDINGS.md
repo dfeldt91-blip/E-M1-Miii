@@ -3,6 +3,12 @@
 File analysed: `E1399999_Focus_Stack.BIN` (sha256 `fec00684…47ff`, 109,838,336 bytes).
 Unpack with `python3 tools/olyfw.py unpack E1399999_Focus_Stack.BIN <outdir>`.
 
+These notes were produced from that historical 1.5-based file. Active firmware
+builds now start from the official OM System 1.6 file
+`OLY_E_139_1600_0000_0000.BIN` (`4f9ea315…09aac`); the focus-stack file is no
+longer a supported build base. Addresses were re-checked against 1.6 where a
+build uses them.
+
 ## Container format
 
 Same as the 2010-era Olympus format handled by `oly_fw_tools.zip`:

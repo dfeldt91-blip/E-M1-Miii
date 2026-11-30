@@ -1,8 +1,10 @@
 # Art-filter style editor: probe and current edit points
 
 `tools/patch_art_styles.py` is a read-only probe plus a small patcher for the
-built-in Art Filters. It works on the stock 1.6-family firmware used by this
-project (`E1399999_Focus_Stack.BIN`, runtime base `0x60021020`).
+built-in Art Filters. Active builds use the official OM System firmware
+`OLY_E_139_1600_0000_0000.BIN` (`4f9ea315…09aac`, runtime base `0x60021020`).
+The 1.5-based `E1399999_Focus_Stack.BIN` is historical reverse-engineering
+input only.
 
 ```sh
 # List every mapped table and every shared-table group:

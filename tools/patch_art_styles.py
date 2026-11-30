@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Probe and edit the built-in Art Filters (E-M1 Mark III, firmware 1.6 BASE).
+"""Probe and edit the built-in Art Filters (E-M1 Mark III, official 1.6 base).
+
+Active input is OLY_E_139_1600_0000_0000.BIN (4f9ea315...09aac). The older
+1.5-based E1399999_Focus_Stack.BIN is historical reverse-engineering input.
 
   python3 tools/patch_art_styles.py FIRMWARE.BIN --probe
   python3 tools/patch_art_styles.py FIRMWARE.BIN --modules

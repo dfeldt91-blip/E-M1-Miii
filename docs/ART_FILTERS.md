@@ -86,6 +86,13 @@ not be treated as definitive. Individual module semantics are still being decode
   (needs a camera test to confirm).
 - Sharpness: stage not located yet.
 
+A separate experimental tool, `tools/patch_art_stage_editor.py`, adds an
+in-camera on/off switch for each of the six decoded stages using the stock
+Color Creator screen. It gates tone, colour parameters, matrix, effect chain,
+coefficient records and register records at runtime. It is **build only**, not
+camera-tested; see [ART_STAGE_EDITOR.md](ART_STAGE_EDITOR.md) for the staged
+test sequence and the chain-stage limitations.
+
 ## Art curves as Gradation options (tests 1.715, 1.716)
 
 `tools/patch_art_gradation.py` (on 1.709): Gradation gets 19 more values (3..21 raw, GUI 4..22),
@@ -181,3 +188,14 @@ The 19 art curves are replaced by a designed set from washed out to contrasty
 Names are written in place over unused English strings (Color Profile 1-3 and icon variants,
 Monochrome Profile 1-3 and icon variants, Film Grain Effect labels, Mono Profile 1-2); SCP icon =
 Gradation Normal. 1.741 = 1.709 + this (Custom1/Custom2 identity).
+
+## Repurpose proof: curve and grain texture are separate (camera)
+
+The failed repurpose proof in [ART_REPURPOSE_PROOF.md](ART_REPURPOSE_PROOF.md)
+still produced one useful camera result: its Tonalicious slot kept the original
+Grainy Film I job key and chain, but its curve word was changed to Grainy Film
+II. On camera the tonal response looked like Grainy Film II, while the grain was
+still the larger/coarser Grainy Film I texture. PROVEN: the curve handler controls
+tonal response, but grain granularity follows the original carrier/chain. This
+does not make chain substitution safe; the other three carriers in that build
+restarted or failed to save photos.

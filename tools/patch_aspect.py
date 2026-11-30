@@ -119,8 +119,9 @@ Title test (diagnostic): change the "Image Aspect" row title (string 0x46) to
   0xf1 "Panorama" in every menu item record {u32 0x10d, u16 4, u16 0x46, u32 cond}
   inside GUI blob B. Shows whether blob-B edits reach the running camera.
 
---version sets the main block's header/trailer version (BCD) so the card
-updater does not skip the file as "same version as installed".
+--version sets the main block's header/trailer version (hex digits, e.g.
+0x1a00 displays as 1.A) so the card updater does not skip the file as "same
+version as installed".
 
 Every byte the patch relies on is checked first.
 """
@@ -391,10 +392,30 @@ AF_RECS = 0x611950e8      # 4 x {u32 key, u32 list, u32 count 6}: AF target list
 CODE_AT = NEW_LIST + 0x500
 
 
+def mn103_bin():
+    """Return a directory containing mn10300-elf-as, or None.
+
+    Most repository patches need the GNU assembler.  It is not on PATH, but a
+    local copy is kept in the adjacent firmware-modding checkout; use it when
+    MN10300_BIN is unset so the tools work out of the box.
+    """
+    gnu = os.environ.get("MN10300_BIN")
+    if gnu and os.path.exists(os.path.join(gnu, "mn10300-elf-as")):
+        return gnu
+    for cand in (os.path.expanduser(
+                     "~/Documents/Firmware Modding/third_party/mn103-binutils"),
+                 os.path.join(os.path.dirname(os.path.abspath(__file__)), "mn103",
+                              "binutils")):
+        if os.path.exists(os.path.join(cand, "mn10300-elf-as")):
+            os.environ["MN10300_BIN"] = cand
+            return cand
+    return gnu
+
+
 def assemble(src, at, tgt):
     import subprocess
     import tempfile
-    gnu = os.environ.get("MN10300_BIN")
+    gnu = mn103_bin()
     check(gnu, "set MN10300_BIN to the binutils mn10300-elf bin directory")
     with tempfile.TemporaryDirectory() as t:
         open(t + "/a.s", "w").write("\t.text\n\t.am33_2\n" + src + "\njmp tgt\n")
@@ -576,7 +597,7 @@ def stage5(m, more=None):
 def assemble_syms(src, at, syms):
     import subprocess
     import tempfile
-    gnu = os.environ.get("MN10300_BIN")
+    gnu = mn103_bin()
     check(gnu, "set MN10300_BIN to the binutils mn10300-elf bin directory")
     with tempfile.TemporaryDirectory() as t:
         open(t + "/a.s", "w").write("\t.text\n\t.am33_2\n" + src + "\n")
@@ -1137,7 +1158,7 @@ def main(argv):
         head, tail = bytearray(b["head"]), bytearray(b["tail"])
         plain = bytes(m) if i == 0 else b["plain"]
         if i == 0 and ver is not None:
-            check(all(((ver >> s) & 0xf) <= 9 for s in (0, 4, 8, 12)), "--version must be BCD")
+            check(0 < ver <= 0xffff, "--version must be a 16-bit hex value, e.g. 0x1a00")
             struct.pack_into("<H", head, 16, ver)
             struct.pack_into("<H", tail, 16, ver)
         out += olyfw.build_block(bytes(head), plain, bytes(tail))

@@ -7,7 +7,8 @@ dist/
 *.spec
 out_frame/
 
-# local test firmware builds (never publish firmware)
+# firmware binaries (never publish firmware): official base + local test builds
+OLY_E_139_*.BIN
 E1399999_*.BIN
 
 # local editor config

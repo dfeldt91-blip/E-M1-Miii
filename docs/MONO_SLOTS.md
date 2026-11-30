@@ -36,11 +36,22 @@ trailer instead of failing.
 
 ## Effect-strength cell
 
-The i-Enhance effect-strength cell (`Low / Standard / High`) still appears.
-An attempted Blob A data patch changed the `0x19c4` comparison to `0x7f`, but
-that removed the Monochrome II cell itself, so it was reverted. Removing only
-the effect-strength cell needs a proper Blob A code patch and is not solved
-here.
+In this older build the i-Enhance effect-strength cell (`Low / Standard /
+High`) still appears. An attempted Blob A data patch changed the `0x19c4`
+comparison to `0x7f`, but that removed the Monochrome II cell itself, so it was
+reverted. Removing only the effect-strength cell needs a proper Blob A code
+patch and is not solved here.
+
+**Attempted follow-up, partially disproved:**
+[IFINISH_FULL_MONO.md](IFINISH_FULL_MONO.md) tried the decoded preset-SCP
+selector instead, replacing the i-Finish setting-ID list at `0x611c9a26` with
+the stock Monotone list. Camera testing confirmed the Monochrome II label and
+monochrome rendering, but the i-Finish SCP settings still appeared, so that
+list is not the live source for the displayed cells. The corrected route is
+[IFINISH_FULL_MONO_V2.md](IFINISH_FULL_MONO_V2.md), which retargets GUI 7's
+setting ID from `0x157` to `0x15c`; camera testing also failed, with cross-talk
+to the Monochrome I/II on/off setting and the i-Finish cells still present.
+Both slot-retarget routes are now disproved.
 
 ## Problem art effects hidden and Star Light disabled
 
@@ -68,6 +79,8 @@ problems, including a blank screen on the next restart with a Shade effect.
 ## Build and check
 
 ```bash
+# Historical 1.5 reproduction. Active builds use the official 1.6 base
+# OLY_E_139_1600_0000_0000.BIN (4f9ea315…09aac).
 MN10300_BIN=/path/to/mn10300-elf/bin \
 python3 tools/patch_mono_slots.py E1399999_Focus_Stack.BIN out/E1399999.BIN \
     --version 0x1780 --report

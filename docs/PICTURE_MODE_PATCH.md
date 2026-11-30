@@ -47,6 +47,8 @@ The stock lists are referenced only by the record (no code references).
 ## Build
 
 ```bash
+# Historical 1.5 reproduction. Active builds use the official 1.6 base
+# OLY_E_139_1600_0000_0000.BIN (4f9ea315…09aac).
 python3 tools/patch_picture_modes.py E1399999_Focus_Stack.BIN out/E1399999.BIN --report
 python3 tools/olyfw.py info out/E1399999.BIN
 ```
@@ -64,7 +66,8 @@ E-M1 III.
 ## Before any flash
 
 1. Keep a restore file: the exact firmware the camera runs now (if that is
-   `E1399999_Focus_Stack.BIN`, keep it; otherwise get stock 1.5 from OM).
+   `E1399999_Focus_Stack.BIN`, keep it; otherwise get the current official 1.6
+   file from OM).
 2. Full battery, card formatted in the camera.
 3. Test order (caduceus BODIES.md): first re-flash the camera's *current*
    firmware through the card updater and confirm it boots; then the patched

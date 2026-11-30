@@ -96,6 +96,14 @@ MODS = [
      "Unchecking it makes Single unavailable in the Drive/SCP picker. The v2 camera test showed the "
      "option greyed out but its row still drawn.",
      "v2 camera test: checkbox appears; unchecking greys Single out in the SCP Drive picker, but the row remains visible.", []),
+    ("second_longpress", "patch_second_longpress.py", [],
+     "Second long-press function on 12 buttons",
+     "Adds one independent long-press function for the 12 stock Button Function targets "
+     "0x31, 0x4e8, 0x5c6, 0x35, 0x33, 0x23b, 0x23c, 0x36, 0x37, 0x38, 0x4eb and 0x4ed. Each gets "
+     "its own Button Function menu entry, reusing the parent button label, and can be assigned any "
+     "currently available custom button function. AEL/AFL and the dropped 0x30/0x9e/0x4e9 targets "
+     "are left stock. Static-only: not camera-tested.",
+     "NOT camera-tested. Static checks only; use a test body. Excluded from --mods all.", []),
 ]
 
 
@@ -118,6 +126,14 @@ GENERATED = [
      "labels for them; this enables the corresponding values. ISO-Auto Default still stops at 6400. "
      "Can be combined with the L64 mod. Camera-tested on 1.6.",
      "Camera-tested on 1.6 by the owner: Upper Limit offers 12800/25600 and reaches them.", [], {}),
+    ("art_stage_editor", "Art Filter Stage On/Off Switches (EXPERIMENTAL)",
+     "In-camera on/off switches for six Art Filter parameter groups (tone curve, colour parameters, "
+     "colour matrix, effect chain, coefficient records, register records), reached from SCP INFO on the "
+     "Color Creator row while an Art Filter is active. Reuses the stock screen and labels. Incompatible "
+     "with art_gradation (shared tone-curve hook); excluded from --mods all.",
+     "NOT camera-tested. Build-only experimental mod; stage 3 (effect chain) is static-only.", [],
+     {"stages": {"label": "Enabled gates (comma-separated 0..5, default all)", "default": "0,1,2,3,4,5",
+                 "text": True, "max_len": 16}}),
 ]
 
 

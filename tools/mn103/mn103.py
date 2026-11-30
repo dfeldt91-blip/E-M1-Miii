@@ -5,6 +5,17 @@ for r in _T:
     if r['mn']=='PC+7': r['mn']='CALL label'
     if r['mn']=='MOV Dm,MDR': r['pat'][7]=['bits',2]          # F2 F2|Dm<<2
     if r['mn']=='MOV Dm,(d8,An)': r['pat'][4]=['bits',0]; r['pat'][5]=['bits',1]   # F8 1x
+    # The manual's D0 opcode summary swaps source/destination names for these
+    # three forms. Runtime traces prove the low nibble's bits 0 register is the
+    # destination in every case (e.g. F1 5E is An+Dm -> Dm, not Dm+An -> An).
+    if r['mn']=='ADD Dm,An' and len(r['pat'])==8:
+        r['mn']='ADD An,Dm'
+        r['pat'][6]=['reg','An']; r['pat'][7]=['reg','Dm']
+    if r['mn']=='ADD Am,Dn' and len(r['pat'])==8:
+        r['mn']='ADD Dm,An'
+        r['pat'][6]=['reg','Dm']; r['pat'][7]=['reg','An']
+    if r['mn']=='ADD Am,An' and len(r['pat'])==8:
+        r['pat'][6]=['reg','Am']; r['pat'][7]=['reg','An']
     if r['mn']=='SUB imm32,Dn': r['pat'][6]=['bits',1]        # FC C4+n
     if r['mn']=='LCS': r['pat'][2]=['bits',1]; r['pat'][3]=['bits',0]   # D4
     if r['mn']=='MOV imm32,Dn': r['pat'][6]=['bits',3]   # manual typo: FC CC+n (CMP is FC C8+n)

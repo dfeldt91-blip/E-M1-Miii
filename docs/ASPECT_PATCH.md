@@ -1,6 +1,8 @@
 # 65:24 (XPan "Panorama") aspect on the E-M1 Mark III (EXPERIMENTAL)
 
-Built with `tools/patch_aspect.py` from the 1.5-based `E1399999_Focus_Stack.BIN`.
+Historically built with `tools/patch_aspect.py` from the 1.5-based
+`E1399999_Focus_Stack.BIN`. The command below is the original 1.5 reproduction;
+active builds use official 1.6 and the tool's `adapt_16` adjustments.
 Approach ported from the E-P7 notes (cakelesscoder/caduceus-ep7 `docs/ASPECT.md`): the hidden
 aspect id 6 (stock 7:6) is repurposed as 65:24 and labelled "Panorama" (string 0xf1).
 
