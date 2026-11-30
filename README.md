@@ -1,4 +1,6 @@
-# E-M1 Mark III Mod Builder
+<img width="1047" height="310" alt="Screenshot 2026-11-28 at 11 42 03 AM" src="https://github.com/user-attachments/assets/583f7ae8-a627-44a3-b52a-12972fd827d9" />
+
+E-M1 Mark III Mod Builder
 
 Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III** camera.
 
