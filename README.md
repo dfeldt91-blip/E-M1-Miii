@@ -41,10 +41,6 @@ The latest release has a new UI and includes:
 - **Custom text** at the top of the first menu page — I use mine for name/phone in case it's lost or stolen; it survives a factory reset
 - **Digital Teleconverter** in High Res mode (best results with sharpness set low)
 
-## Working on
-
-**- Moving Mods to Malloc'd RAM at boot to increase mod capacity**
-
 ## Credits
 
 Thank you to **Caduceus**, **Fishcu**, and many others whose work helped make this possible.
