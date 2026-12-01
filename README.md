@@ -1,3 +1,5 @@
+## NOTICE: Microsoft is saying this has a virus and I'm not really having fun with this project anymore. I made this project for myself, to add features I wanted on my camera. That goal has been met, and I would rather not continue working on this. The project is in a fully functional state, without major bugs (No glitches/reboots/freezing). 
+
 <img width="1047" height="310" alt="Screenshot 2026-11-28 at 11 42 03 AM" src="https://github.com/user-attachments/assets/583f7ae8-a627-44a3-b52a-12972fd827d9" />
 
 **E-M1 Mark III Mod Builder**
@@ -7,8 +9,6 @@ Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III*
 **Download the latest app:** https://github.com/dfeldt91-blip/E-M1-Miii/releases
 
 > ⚠️ **This is unofficial.** Modifying and flashing your camera's firmware is done entirely at your own risk.
-
-## NOTICE: I'm not really having fun with this project anymore, and would rather not continue working on it. The project is in a fully functional state, without major bugs (No glitches/reboots/freezing/weird behavior). The only bugs are icon related (all new gradations show as AUTO on the SCP cell, work 100% though, and have proper labels in the Gradation picker).
 
 ## What it does
 
