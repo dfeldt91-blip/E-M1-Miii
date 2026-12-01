@@ -8,6 +8,8 @@ Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III*
 
 > ⚠️ **This is unofficial.** Modifying and flashing your camera's firmware is done entirely at your own risk.
 
+## NOTICE: I'm not really having fun with this project anymore, and would rather not continue working on it. The project is in a fully functional state, without major bugs (No glitches/reboots/freezing/weird behavior). The only bugs are icon related (all new gradations show as AUTO on the SCP cell, work 100% though, and have labels in the Gradation picker).
+
 ## What it does
 
 - Downloads the official **version 1.6 firmware** from Olympus/OM Digital Solutions' update server and verifies it.
