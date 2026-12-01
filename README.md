@@ -37,7 +37,7 @@ The latest release has a new UI and includes:
 - **Auto-ISO:** can be set to low ISO 64
 - **Auto-ISO:** can be set to max ISO 25600
 - **Video:** recording limit raised from 29 minutes to 9 hours
-- **Custom C1/C2/C3/C4:** video modes can be saved
+- **Custom C4 Video Mode:** video mode can be saved
 - **Art Filter:** monochrome Key Line II
 - **Custom Buttons:** more options for the right and down buttons
 - **6 selectable filter slots** assigned to a Custom Picture Profile
