@@ -36,7 +36,7 @@ works on the camera.
   strings SF/F/N/B. Open: where Sf is chosen per compression, and the rate control.
 - **3:** solved by `tools/patch_cmode_video.py`: the menu's changeable check `0x608d522f` greyed
   out Reset / Custom Modes (0xd1d), Assign (0x13df) and Recall (0x13e0) in movie mode; with it
-  answering yes, the stock save/recall keeps the movie exposure mode (camera 1.681).
+  answering yes for the custom slots too (`0xbb8..0xbbb`, C1-C4), the stock save/recall keeps the movie exposure mode (camera 1.681; C1-C4 verified).
 - **4 (dropped):** stock has Copyright Settings (`MODE_COPYRIGHT_ONOFF`, artist/copyright names in EXIF).
   The startup text needs a string the app writes into the firmware and a place to draw it at power-on.
   Lead: an API module `LogoScreen` (`drawImage`, `existImage`, `regist`, `unregist`; name table
