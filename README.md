@@ -24,8 +24,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 The latest release has a new UI and includes:
 
-- **Coming Soon:**
-  - **Zero Saturation in Picture Profiles:** -2 Saturation fully desaturates each Picture Profile, -1 to 2 behave stock
+- **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
 - **Tone Curves:** a large selection added to the Gradation menu
 - **Tone Curves:** two configurable custom slots via the app
 - **Handheld High Res:** manual and fill flash (TTL lens required)
