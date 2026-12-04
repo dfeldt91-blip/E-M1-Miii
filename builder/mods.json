@@ -1303,6 +1303,26 @@
    ]
   },
   {
+   "id": "sat_zero",
+   "title": "Saturation -2 = zero (monochrome)",
+   "description": "Picture Mode Saturation -2 becomes zero saturation (fully desaturated) instead of the stock low value. -1, 0, +1 and +2 stay stock. Flat and Log keep their stock handling.",
+   "camera": "Camera-tested: -2 is zero saturation, -1 to +2 work as stock.",
+   "requires": [],
+   "stock_sha256": "abf6df553e6f59faee98126679355f3b75d76fd35cad3f8be0da830064eb9529",
+   "edits": [
+    [
+     0,
+     "0x600d6ac0",
+     "14fa44060787132b02af00c9090c04dc35783000dc04783000"
+    ],
+    [
+     0,
+     "0x603de2d3",
+     "dced87cfff"
+    ]
+   ]
+  },
+  {
    "id": "cmode_video",
    "title": "Video Modes in C1-C4 Custom Dial",
    "description": "Video Modes can now be set to C1-C4 Custom Dials",
