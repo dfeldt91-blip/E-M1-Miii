@@ -27,20 +27,17 @@ The latest release has a new UI and includes:
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
 - **Tone Curves:** a large selection added to the Gradation menu
 - **Tone Curves:** two configurable custom slots via the app
-- **Handheld High Res:** manual and fill flash (TTL lens required)
+- **High Res Mode:** Manual/Fill Flash in Handheld (TTL lens required), Digital Teleconverter can be enabled (best results with sharpness set low)
 - **Aspect:** XPAN 65:24
 - **White Border:** an Art Filter effect with adjustable border width
 - **Focus Stacking:** in-camera, with all lenses
-- **Auto-ISO:** can be set to low ISO 64
-- **Auto-ISO:** can be set to max ISO 25600
+- **Auto-ISO:** can be set to low ISO 64, max ISO 25600
 - **Video:** recording limit raised from 29 minutes to 9 hours
 - **Custom C1/C2/C3/C4:** video modes can be saved (Bug currently: only C4 is saving video)
 - **Art Filter:** monochrome Key Line II
 - **Custom Buttons:** more options for the right and down buttons
-- **6 selectable filter slots** assigned to a Custom Picture Profile
 - **Underscore** as an option in custom filenames
 - **Custom text** at the top of the first menu page — I use mine for name/phone in case it's lost or stolen; it survives a factory reset
-- **Digital Teleconverter** in High Res mode (best results with sharpness set low)
 
 ## Working on
 
