@@ -360,6 +360,8 @@ def build(stock, pack, selected, version, log=print, options=None):
     for m in chosen:
         for r in m["requires"]:
             check(r in selected, "'%s' needs '%s'" % (m["title"], mods[r]["title"]))
+        for c in m.get("conflicts", []):
+            check(c not in selected, "'%s' cannot be combined with '%s'" % (m["title"], mods[c]["title"]))
     blocks = olyfw.unpack_blocks(stock)
     check(all(b["stored"] == b["calc"] for b in blocks), "input has a bad block checksum")
     main = blocks[0]["plain"]

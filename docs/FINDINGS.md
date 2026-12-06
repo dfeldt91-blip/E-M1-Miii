@@ -478,3 +478,120 @@ Boot code 0x600211ab..0x600211e1 registers memory pools at 0x602859a0, 0x6028f0c
 runtime RAM: data put there is overwritten at boot. Test 1.715 (Gradation data at 0x600e1000)
 boot-looped because of this. Usable padding: 0x600d24f0-0x600dffff (below the vector table at
 0x600e0000), as used by all other patches.
+
+## Imgpro system (Block 0): parameter builder, dump code, image applier (2026-12-06)
+
+- The imgpro subsystem is the image-processing / picture pipeline inside the AM core (Block 0).
+- **Imgpro parameter builder**: function at `0x60417ded-0x604184d1` (size 0x6e4, ~323 steps) — low end
+  of the suspected builder range `0x60418d51..`. Disassembly shows a field-by-field parameter block
+  walk: fields at offsets 0,4,8,... on a pointer (first pass over a stride-56 block starting 0x17ecc,
+  second pass over a stride-0x24 block starting 0x18226), each field value stored to a RAM global and
+  passed to the debug printf `0x6002372a` (debug printf, 4073 callers).
+- Field stores observed: globals 0x60548950, 0x6054896b, ... stride 0x1b; then 0x60548a0d, 0x60548a28, ...
+  ; u16 stores from 0x60548d01..0x60548f89; then 0x60549010... Full listing: `/tmp/fw16_b0_imgpro_builder.txt`.
+- Dump code: function `0x615e078a-0x615e0e03` (size 0x679, 368 steps) refs string globals 0x61623e41,
+  0x6162330b, 0x61623e55; strings at 0x61623bd6...
+- Main image-effect applier: `0x6039d792-0x6039db9a` (size 0x408, ~662 steps); call chain
+  `0x602a23fb-0x602a2432 (size 0x37) -> 0x6039d6a6 (thunk, size 8) -> 0x6039d792`.
+- Dispatch wrappers: `0x60383247/50/59/62` -> `0x60384438, 0x6038543d, 0x603856ae, 0x60385a81`.
+
+## Block 0 function-map status (2026-12-06, this session)
+
+- Block 0 (stock 1.6): plain body 27,262,912 B, runtime span `0x60021020`-`0x61A20FE0`; 45,562 resolved
+  functions; 3,480,968 instructions; 196,990 resolved call/jump targets; 1,380 function-level edges.
+- Per-region function counts (with size>0): TASK/STORAGE/FLASH `0x60060000-0x80000`: 892; GUI/OSD
+  `0x600e0000-0x60100000`: 754; MENU `0x60100000-0x60130000`: 1314; MENU `0x60130000-0x60160000`: 1195;
+  ISP/SHOOTING `0x60160000-0x60190000`: 707; SETTINGS/MODE `0x60200000-0x60230000`: 803; ISP/IMAGE PROC
+  `0x60400000-0x60430000`: 609; GUI B `0x60600000-0x60630000`: 385; GUI B `0x60700000-0x60730000`: 574;
+  BLOB A `0x60800000-0x60830000`: 356; BLOB B `0x60c00000-0x60e00000`: 1555.
+- ISP address-hit census (this session): 769 instructions referencing the ad-hoc ISP address list,
+  196 containing functions; top call targets 0x602eeec8 (237 calls), 0x602cb8f4 (37), 0x602dc310 (22),
+  0x603e41c5 (6), 0x602cbb47 (3); 25 functions with >2 hits.
+- Artifacts: `/tmp/fw16_b0_funcmap.txt`, `/tmp/fw16_b0_map.txt`, `/tmp/fw16_b0_callgraph.txt`,
+  `/tmp/fw16_b0_region_calls.txt`, `/tmp/fw16_b0_isp_hits.txt`, `/tmp/fw16_b0_isp_funcs_list.txt`,
+  `/tmp/fw16_b0_imgpro_builder.txt`, `/tmp/fw16_b0_isp_out.txt`.
+
+## Field-op analysis of the imgpro builder (2026-12-06, disasm of `0x60417ded`)
+
+- The builder is a dump/field-walk, not a straight math routine: for each field it does
+  `MOV <val>,<aN>; MOV <global>,aN; CALL 0x6002372a` (debug printf) and `MOV (<offset>,aN),d0` stores.
+- Field address patterns: `f8 03 xx xx` = MOV (imm8 offset base),d0 ; `fa 63 xx xx` = MOVHU (imm16),d0.
+- Global stride 0x1b between field groups; param-block-like offsets 0x2, 0x4, ... 0x38, 0x3c, ...
+  relative to an advancing base (a3 += 56 / a2 += 0x24).
+- Function ends around 0x604184d1 (size 0x6e4); bytes after the field walk are arithmetic/loads not yet
+  decoded.
+
+## Firmware block inventory (2026-12-06, consolidated from unpack manifest + probes)
+
+Stock firmware `E1399999.BIN` (sha256 `4f9ea315…a09aac`, 109,838,336 B; fw version BCD `0x1600`
+(1.6.0); model `0x1390`; card name `E1399999.BIN`). Six unpacked blocks:
+
+| # | File | Body size | Load addr | Version | Flags | Content |
+|---|------|-----------|-----------|---------|-------|---------|
+| 0 | `00_OE_40800000_f0100.bin` | 27,262,912 B (`0x19FFFC0`) | `0x40800000` | `0x1600` | `0x0100` | Main CPU code (AM / MN103 family); runtime `0x60021020`-`0x61A20FE0` |
+| 1 | `01_OE_42400000_f0101.bin` | 28,311,488 B (`0x1AFFFC0`) | `0x42400000` | `0x0100` | `0x0101` | Text / fonts |
+| 2 | `02_OE_43f00000_f0106.bin` | 52,690,880 B (`0x323FFC0`) | `0x43f00000` | `0x0100` | `0x0106` | Unknown; MODE_* setting-name table |
+| 3 | `03_OE_00000000_f010e.bin` | 262,080 B (`0x3FFC0`) | `0x00000000` | `0x0001` | `0x010E` | Task / debug / update data |
+| 4 | `04_OE_47140000_f0102.bin` | 1,048,512 B (`0x0FFFC0`) | `0x47140000` | `0x1000` | `0x0102` | Images |
+| 5 | `05_OE_08000000_f0107.bin` | 262,080 B (`0x3FFC0`) | `0x08000000` | `0x1000` | `0x0107` | Task / kernel ID tables (small; I2C strings) |
+
+Runtime image (block 0): main blobs unpacked in place — `0x7e1fe0` header → `0x60803000`
+(GUI/OSD, comp `0x220c23`, uncomp `0x469000`); `0xc4afe0` header → `0x60c6c000` (comp `0x28959c`,
+uncomp `0x685000`). `BLOB_END = 0x612f1000`.
+
+## Block 0 function-map — consolidated (2026-12-06)
+
+- Resolved: 45,562 functions, 3,480,968 instructions, 196,990 resolved call/jump targets,
+  1,380 function-level edges (from recursive MN103 disasm, seeds + pointer tables, 4 rounds).
+- Confirmed anchors: boot `0x60021020`; flash reader `0x60022454`; task dispatcher `0x60038885`;
+  main `0x6003009C`; strcmp `0x600EE604`; debug printf `0x6002372A`; trace logger `0x614A4FD9`;
+  mcon jump table `0x602CA8B3`; debug shell `0x615CFC00-0x615D2FFF`.
+- Task/storage/flash helpers: `0x60060008-0x600600b8`, `0x60060140-0x600601b8`, `0x60060518`,
+  `0x60060821-0x60060d17`, `0x60060eea-0x60060f86`, `0x60061041-0x600610c1`, ... (892 fns in region).
+- GUI/OSD: `0x600E0000-0x60100000` → 754 fns; big GUI handler region `0x600EB000-0x600EE…`.
+- ISP: art-filter code `0x6037F000-0x603E8xxx` → 1161 fns; applier `0x6039D792-0x6039DB9A`;
+  imgpro builder `0x60417DED-0x604184D1`; dump code `0x615E078A-0x615E0E03`.
+
+## Normal-path writer/reader of snapshot +26087 (resolved via 0x65e7) — 2026-12-06
+
+- The immediate `0x65E7` (= 26087) appears in exactly two decoded instructions: `0x6147B3F8`
+  (`MOV 0x65e7,a2`) and `0x6147E236 (`MOV 0x65e7,d3`).
+- `0x6147B3F7-0x6147B41E` (size 0x27) is the normal-path snapshot-field access: `a3 += 0x65e7` then
+  reads fields at +26087/+26088/+26089/+26058, calls property getter `0x6005FA9C-0x6005FAAF`
+  (size 0x13, calls `0x6005EA50`).
+- `0x6147E21D-0x6147E246` (size 0x29) continues with the art-filter dispatch: compares accessed u8
+  against **100..124** (`CMP 100/BGE`, `CMP 124/BLE`, `ADD -100`, `ASL2`) — picture-mode codes
+  0x64-0x7C.
+- `0x6147B330-0x6147B346` (size 0x16) is the art-range check helper + jump table at `0x6158B1C0`
+  indexed by (code-100)/2.
+
+## Image-processing cluster summary (Block 0, fw 1.6) — 2026-12-06
+
+- Property getter: `0x6005FA9C-0x6005FAAF` -> `0x6005EA50`.
+- Art dispatch: `0x6147B330` (range check) / `0x6147B3F7` (snapshot+0x65E7 fields) / `0x6147E21D` (code range).
+- Builder: `0x60417DED-0x604184D1`. Applier: `0x6039D792-0x6039DB9A` (block mover).
+- Pipeline: snapshot (+26087…) -> normal-path access (`0x6147B3F7`) -> art dispatch (`0x6147E21D`) ->
+  builder param block (+5536…+5552) -> applier block copy -> apply.
+
+## Adjustable picture-mode parameter tables (probed 2026-12-06)
+
+- Imgpro param dump (near `0x615e0500..0x615e078a`) confirms param block layout:
+  +5532 ucLvHdrType, +5533 ucPixShiftSR, +5534 ucHandheldHR, +5535 ucHandheldHRY,
+  +5536 ucColorCreatorHue, +5537 chColorCreatorSat,
+  +5538..+5549 chColorCreator2Saturation[0..11] (u8, 12 bytes, base 0x15a2),
+  +5550 ucMonochromeCreatorLevel, +5551 ucMonochromeCreatorGranular, +5552 chMonochromeCreatorShading,
+  +5553 ucSuperResolution, +5554 ucMacroMode, +5555 ucDisableNR6, +5556 ucVSCUpdateEnable,
+  +5559 ucPartColorHue, +5562 ucFocusCompBase, +5564 shSensitiveCorrectGain (u16),
+  +5566 ucSensorLowNoiseMode, +5567 ucWBGridNoiseDetect, +5568 ucWBMode, +5569 ucResolutionPriorityNf,
+  +6292/0x1894 ausInterestPoint[0..3] (u16), +6300 usDigitalZoom, +6304 pDebugInfoBuffer,
+  +6532/0x1984 aulDstAEOut[0..4] (u32).
+- Standard adjustable picture modes (Vivid/Natural/Flat/Soft/Monotone/Custom/i-Finish/e-Portrait/Underwater/ColorCreator)
+  are COLORTONE values 1,2,3,4,5,6,8,9,10,7 (list `0x604bc4f4`, 26x64B, alt `0x604ae834`).
+  Their per-mode adjustable settings are separate mode IDs (e.g. MODE_CONTRAST_VIVID 0x75,
+  MODE_SHARP_VIVID 0x76, MODE_SATURATION_LEVEL_VIVID 0x77, MODE_TONE_VIVID 0x137 etc.),
+  and appear in grouped setting-ID tables (e.g. 0x604ab284/0x604ac660/0x604ad0de/0x6050f492).
+- Implication for "new adjustable picture modes": adding a new COLORTONE entry is easy (extend
+  0x6f list+alt list, + record bytes/count), but a fully independent adjustable mode needs its own
+  per-mode setting IDs wired through the settings/validator/component tables and the imgpro
+  mode->settings mapping. A "clone" entry that reuses an existing pipeline type shares that type's
+  settings unless new setting IDs are also added.

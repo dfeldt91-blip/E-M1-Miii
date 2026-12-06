@@ -482,6 +482,8 @@ def gui():
         if vars_[mid].get():
             for r in by_id[mid]["requires"]:
                 vars_[r].set(True)
+            for c in by_id[mid].get("conflicts", []):
+                vars_[c].set(False)
         else:
             for m in pack["mods"]:
                 if mid in m["requires"]:
@@ -498,6 +500,8 @@ def gui():
         note = m["description"] + "\n" + m["camera"]
         if m["requires"]:
             note += "  Needs: " + ", ".join(by_id[r]["title"] for r in m["requires"]) + "."
+        if m.get("conflicts"):
+            note += "  Cannot be combined with: " + ", ".join(by_id[c]["title"] for c in m["conflicts"]) + "."
         ttk.Label(inner, text=note, style="CardMuted.TLabel", wraplength=520,
                   justify="left").grid(row=2 * i + 1, column=0, sticky="w", padx=(24, 0))
         if m["options"]:
