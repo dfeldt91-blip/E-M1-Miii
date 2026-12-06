@@ -1,3 +1,5 @@
+Notice: I am done working on this project until the PEN firmware is released, at which point I will focus on porting the new features to the E-M1 MIII.
+
 # E-M1 Mark III Mod Builder
 
 Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III** camera.
