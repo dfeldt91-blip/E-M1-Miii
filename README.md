@@ -51,7 +51,7 @@ The latest release has a new UI and includes:
 
 ## Credits
 
-Thank you to **Caduceus**, **Fishcu**, and many others whose work helped make this possible.
+Thank you to **Olympus**, **GitHub**, **OpenCode**, **Caduceus**, **Fishcu**, **Xdel** and many others whose work helped make this possible.
 
 ## Support
 
