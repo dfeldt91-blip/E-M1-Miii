@@ -2020,6 +2020,26 @@
    ]
   },
   {
+   "id": "dtc_cycle",
+   "title": "Digital Teleconverter 1x/2x/3x cycle",
+   "description": "The Digital Teleconverter button cycles 1x -> 2x -> 3x instead of turning 2x on and off. A stub advances setting 0x21 (100/200/300) and keeps 0x22 in sync; the rest of the stock handler still runs.",
+   "camera": "Not tested on the camera yet.",
+   "requires": [],
+   "stock_sha256": "a54e65baa3b57a8b7b55cb976be102eb76d970d5415d010a84288815082df058",
+   "edits": [
+    [
+     0,
+     "0x600df000",
+     "f8fefc4a008021ddc1fe20000004822dc800a6c80d2d2c01a6c80c2ec800ca0a2e2c01ca052e64008022dd9efe200000042d6400a6c3068501ca048500a1c80b8022dd33c91e00e010802189dd29c91e00e0105a00f8fe04dfa014"
+    ],
+    [
+     0,
+     "0x60cc82e5",
+     "1c6d41"
+    ]
+   ]
+  },
+  {
    "id": "hires_art",
    "title": "Art filters in High Resolution Mode",
    "description": "Allows art filters to be used with High Resolution Mode. The JPEG gets the filter's color and tone, but art effects such as soft focus and frame do not function (yet)",

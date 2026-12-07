@@ -52,6 +52,11 @@ MODS = [
      "including the High Res variants. Camera-tested (1.F): the shot completes and plays back; "
      "output resolution not yet measured.",
      "Camera-tested (1.F); DTC allowed in High Res, shot and playback OK.", []),
+    ("dtc_cycle", "patch_dtc_cycle.py", [], "Digital Teleconverter 1x/2x/3x cycle",
+     "The Digital Teleconverter button cycles 1x -> 2x -> 3x instead of turning 2x on and off. "
+     "A stub advances setting 0x21 (100/200/300) and keeps 0x22 in sync; the rest of the stock "
+     "handler still runs.",
+     "Not tested on the camera yet.", []),
     ("hires_art", "patch_hires_art.py", [], "Art filters in High Res",
      "Allows art filters and e-Portrait with High Res Shot. The JPEG gets the filter's colour and "
      "tone, but High Res Shot has no art-effect pass.",
