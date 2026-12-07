@@ -32,6 +32,8 @@ Art Filter work.
 | [HSL_EDITOR_PLAN.md](HSL_EDITOR_PLAN.md) | HSL editor plan |
 | [ASPECT_PATCH.md](ASPECT_PATCH.md) | Aspect-ratio patching |
 | [BIRD_AF.md](BIRD_AF.md) | Bird AF notes |
+| [DTC_PROBE.md](DTC_PROBE.md) | Digital Teleconverter: settings, restrictions, crop builders, all readers, change levers |
+| [DTC_HIRES_METERING_PROBE.md](DTC_HIRES_METERING_PROBE.md) | DTC + High Res, and full-sensor H/S metering probe |
 
 ## Tools used for verification
 
