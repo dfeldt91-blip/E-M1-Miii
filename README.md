@@ -27,7 +27,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 The latest release has a new UI and includes:
 
 - **Menu/SCP Highlight Color:** can be set to any RGB value
-- **Live View Icon Transparency:** can be set to Off/25/50/75 percent
+- **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
 - **Tone Curves:** a large selection added to the Gradation menu
 - **Tone Curves:** two configurable custom slots via the app
