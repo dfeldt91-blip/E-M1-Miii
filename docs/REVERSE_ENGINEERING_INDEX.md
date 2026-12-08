@@ -25,6 +25,7 @@ Art Filter work.
 | Document | Covers |
 |---|---|
 | [MOD_IDEAS.md](MOD_IDEAS.md) | General mod ideas and feasibility notes |
+| [MENU_HIGHLIGHT.md](MENU_HIGHLIGHT.md) | Menu/SCP highlight and live-view overlay palette colours |
 | [FEATURE_LIST.md](FEATURE_LIST.md) | Known firmware features |
 | [MONO_SLOTS.md](MONO_SLOTS.md) | Monochrome/picture-mode slot work |
 | [PICTURE_MODE_PATCH.md](PICTURE_MODE_PATCH.md) | Picture Mode table work |
