@@ -128,21 +128,20 @@ GENERATED = [
      "Can be combined with the L64 mod. Camera-tested on 1.6.",
      "Camera-tested on 1.6 by the owner: Upper Limit offers 12800/25600 and reaches them.", [], {}),
     ("menu_colour", "Menu Highlight Color",
-     "The menu selection highlight (the yellow-green accent on the selected tab/row and the orange "
-     "accent bars) can be one of six colors instead of the stock yellow. Rotates the accent colors of "
-     "the camera's five menu palettes, keeping their shades and transparency.",
-     "EXPERIMENTAL: not camera-tested. Palette entries verified in the 1.6 firmware image; the menu was "
-     "run in an E-M1 III emulator.", [],
-     {"colour": {"label": "Highlight color", "default": "stock",
-                 "choices": [["stock", "Yellow (stock)"], ["green", "Green"], ["blue", "Blue"],
-                             ["red", "Red"], ["purple", "Purple"], ["cyan", "Cyan"], ["pink", "Pink"]]}}),
+     "The menu and SCP selection highlight can be any color instead of the stock yellow. Pick a color "
+     "with the RGB picker (Stock keeps the original). Rotates the accent colors of the camera's menu "
+     "palettes, keeping their shades and transparency.",
+     "EXPERIMENTAL: not camera-tested. Palette entries verified in the 1.6 firmware image; the menu and "
+     "SCP were run in an E-M1 III emulator.", [],
+     {"colour": {"label": "Highlight color", "default": "", "rgb": True}}),
     ("lv_overlay_alpha", "Live View Overlay Transparency",
      "The white icons, marks and text drawn over the live view become translucent instead of bright "
-     "white. One palette entry paints the whole overlay; this lowers its opacity (25, 50 or 75 per cent).",
+     "white. One palette entry paints the whole overlay; this lowers its opacity by 25, 50 or 75 per cent.",
      "EXPERIMENTAL: not camera-tested. The overlay entry was identified in an E-M1 III emulator (one "
      "entry paints all 8,586 white overlay pixels).", [],
-     {"level": {"label": "Overlay opacity", "default": "50",
-                "choices": [["off", "Off (stock)"], ["25", "25%"], ["50", "50%"], ["75", "75%"]]}}),
+     {"level": {"label": "Icon transparency", "default": "50",
+                "choices": [["off", "Off (stock)"], ["25", "25% transparent"], ["50", "50% transparent"],
+                            ["75", "75% transparent"]]}}),
 ]
 
 

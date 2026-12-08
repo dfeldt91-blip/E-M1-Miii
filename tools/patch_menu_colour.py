@@ -21,7 +21,8 @@ such entry (saturation > 0.5, brightness > 0.2) to the chosen hue, keeping its
 saturation, brightness and alpha byte, so the whole ramp stays coherent.  Stock
 is 130 entries.
 
-Colours: stock (no change), green, blue, red, purple, cyan, pink.
+Colours: stock (no change), green, blue, red, purple, cyan, pink, or any RGB
+value as #rrggbb (the app's colour picker) or r,g,b.
 """
 import colorsys
 import hashlib
@@ -71,11 +72,34 @@ def accent(rgb):
     return s > 0.5 and v > 0.2 and any(lo <= h * 360.0 <= hi for lo, hi in FAMILIES)
 
 
+def parse_colour(value):
+    """Name, '#rrggbb' or 'r,g,b' -> target hue in degrees, or None for stock."""
+    v = str(value).strip().lower()
+    if v in ("", "stock", "off", "yellow"):
+        return None
+    if v in CHOICES:
+        return CHOICES[v]
+    try:
+        if v.startswith("#"):
+            h = v[1:]
+            check(len(h) in (3, 6), "hex colour must be #rgb or #rrggbb")
+            if len(h) == 3:
+                h = "".join(c * 2 for c in h)
+            rgb = tuple(int(h[k:k + 2], 16) for k in (0, 2, 4))
+        elif "," in v:
+            rgb = tuple(int(x) for x in v.split(","))
+        else:
+            check(False, "colour %r is not a name, #rrggbb or r,g,b" % value)
+    except ValueError:
+        check(False, "colour %r is not a name, #rrggbb or r,g,b" % value)
+    check(len(rgb) == 3 and all(0 <= c <= 255 for c in rgb), "RGB values must be 0..255")
+    return colorsys.rgb_to_hsv(*[c / 255.0 for c in rgb])[0] * 360.0
+
+
 def patch_at(img, base, colour):
     """IMG: bytearray of the run-time main image (BASE is its first address).  Returns the number
     of palette entries changed."""
-    check(colour in CHOICES, "colour must be one of: " + ", ".join(CHOICES))
-    hue = CHOICES[colour]
+    hue = parse_colour(colour)
     # check every descriptor and sentinel before writing anything
     n_match = 0
     for k, (desc, cols) in enumerate(PALETTES):
