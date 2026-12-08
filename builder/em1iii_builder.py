@@ -161,6 +161,8 @@ def cli(argv):
             options["underwater_mono"] = {"tint": int(arg("--underwater-tint"))}
         if arg("--menu-colour"):
             options["menu_colour"] = {"colour": arg("--menu-colour")}
+        if arg("--lv-overlay"):
+            options["lv_overlay_alpha"] = {"level": arg("--lv-overlay")}
         if arg("--owner-text"):
             options["owner_title"] = {"text": arg("--owner-text")}
         for i in (1, 2):

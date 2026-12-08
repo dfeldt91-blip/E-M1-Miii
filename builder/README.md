@@ -98,6 +98,7 @@ The download and your settings are kept in `~/.em1iii-mod-builder/`.
 | `white_frame` | Frame art effect as a plain white border; width setting (% of the short side); also in Panorama when that mod is enabled | worked (1.6, 1.664/1.665) |
 | `underwater_mono` | Underwater picture mode in black and white; tint setting | worked (1.6, 1.674) |
 | `menu_colour` | Menu Highlight Color (yellow stock, or green/blue/red/purple/cyan/pink) | experimental: not camera-tested |
+| `lv_overlay_alpha` | Live View Overlay Transparency (25/50/75 % opacity) | experimental: not camera-tested |
 
 All mods were developed and tested on a 1.5-based file. For 1.6 each one was checked byte by byte:
 every changed byte, the code and data around it, and every firmware address the new code uses are

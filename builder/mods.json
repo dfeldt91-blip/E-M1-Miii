@@ -2754,6 +2754,26 @@
    }
   },
   {
+   "id": "lv_overlay_alpha",
+   "title": "Live View Overlay Transparency",
+   "description": "The white icons, marks and text drawn over the live view become translucent instead of bright white. One palette entry paints the whole overlay; this lowers its opacity (25, 50 or 75 per cent).",
+   "camera": "EXPERIMENTAL: not camera-tested. The overlay entry was identified in an E-M1 III emulator (one entry paints all 8,586 white overlay pixels).",
+   "requires": [],
+   "generator": "lv_overlay_alpha",
+   "options": {
+    "level": {
+     "label": "Overlay opacity",
+     "default": "50",
+     "choices": [
+      ["off", "Off (stock)"],
+      ["25", "25%"],
+      ["50", "50%"],
+      ["75", "75%"]
+     ]
+    }
+   }
+  },
+  {
    "id": "owner_title",
    "title": "Text at Top of Main Menu",
    "description": "The 'Shooting Menu 1' title at the top of the main menu shows your text instead. Can be used to set your Name and Phone Number so a lost or stolen camera can be traced back to you. Up to 36 characters; '@' does not display. English menus only. Survives Factory Reset.",
