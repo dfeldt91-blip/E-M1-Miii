@@ -24,17 +24,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import olyfw  # noqa: E402
 
 BASE = 0x60021020
-ENTRIES = {                        # palette index -> stock ARGB in GUI palette 6
-    4: 0xFFFEFEFE,
-    5: 0xFFAAAAAA,
-    6: 0xFF555555,
-    16: 0xFF000000,
-    17: 0x88000000,
-    18: 0x44000000,
-    22: 0xFAFFFFFF,
-    23: 0xCCA7A7A7,
-    24: 0xAA626262,
-    28: 0xFA555555,
+ENTRIES = {                        # palette index -> stock ARGB in GUI palette 6 (the neutral ramp)
+    4: 0xFFFEFEFE, 5: 0xFFAAAAAA, 6: 0xFF555555, 11: 0xFA45474D, 12: 0xFA2E2F33,
+    16: 0xFF000000, 17: 0x88000000, 18: 0x44000000, 22: 0xFAFFFFFF, 23: 0xCCA7A7A7,
+    24: 0xAA626262, 25: 0xFAAAAAAA, 26: 0xCC707070, 27: 0xBB464646, 28: 0xFA555555,
+    29: 0xCC383838, 39: 0xFFFFFFFF, 42: 0x99767676, 43: 0xDDE9E9E9, 44: 0xFFEBEAEB,
+    48: 0xBB595959, 49: 0xBBD6D6D6, 55: 0xEE787878, 56: 0xAAA7A7A7, 57: 0xFF373737,
+    60: 0xBB3D3C3E, 61: 0xFF585858, 62: 0xFF6D6D6D, 63: 0xFF808080, 64: 0xFF909090,
+    65: 0xFFD4D4D4, 66: 0xFFE6E6E6, 80: 0xFF828282, 90: 0xAAD5D5D5,
 }
 COLORS = 0x6115C3A8
 LEVELS = {"off": None, "25": 25, "50": 50, "75": 75}
