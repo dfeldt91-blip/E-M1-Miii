@@ -159,6 +159,8 @@ def cli(argv):
             options["white_frame"] = {"width_pct": float(arg("--frame-width"))}
         if arg("--underwater-tint"):
             options["underwater_mono"] = {"tint": int(arg("--underwater-tint"))}
+        if arg("--menu-colour"):
+            options["menu_colour"] = {"colour": arg("--menu-colour")}
         if arg("--owner-text"):
             options["owner_title"] = {"text": arg("--owner-text")}
         for i in (1, 2):

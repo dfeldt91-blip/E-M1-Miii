@@ -216,6 +216,17 @@ def _uw_mono(img, plains, opts, log, selected=()):
     log("    Underwater tint: %s" % um.TINT_NAMES[tint])
 
 
+def _menu_colour(img, plains, opts, log, selected=()):
+    """Menu highlight colour: rotate the accent entries of the five menu palettes."""
+    import patch_menu_colour as mc
+    colour = str(opts.get("colour", "stock"))
+    try:
+        n = mc.patch_at(img, BASE, colour)
+    except SystemExit as e:
+        raise BuildError(str(e))
+    log("    Menu highlight: %s (%d palette entries)" % (colour, n))
+
+
 def _owner_title(img, plains, opts, log, selected=()):
     import patch_owner_title as ot
     text = str(opts.get("text", "")).strip()
@@ -316,6 +327,7 @@ GENERATORS = {
     "owner_title": _owner_title,
     "iso_auto_high": _iso_auto_high,
     "underwater_mono": _uw_mono,
+    "menu_colour": _menu_colour,
     "panorama_icons": _panorama_icons,
     "white_frame": lambda img, plains, opts, log, selected=(): _frame(img, plains, opts, log, selected),
 }

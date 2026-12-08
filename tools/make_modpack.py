@@ -127,6 +127,15 @@ GENERATED = [
      "labels for them; this enables the corresponding values. ISO-Auto Default still stops at 6400. "
      "Can be combined with the L64 mod. Camera-tested on 1.6.",
      "Camera-tested on 1.6 by the owner: Upper Limit offers 12800/25600 and reaches them.", [], {}),
+    ("menu_colour", "Menu Highlight Color",
+     "The menu selection highlight (the yellow-green accent on the selected tab/row and the orange "
+     "accent bars) can be one of six colors instead of the stock yellow. Rotates the accent colors of "
+     "the camera's five menu palettes, keeping their shades and transparency.",
+     "EXPERIMENTAL: not camera-tested. Palette entries verified in the 1.6 firmware image; the menu was "
+     "run in an E-M1 III emulator.", [],
+     {"colour": {"label": "Highlight color", "default": "stock",
+                 "choices": [["stock", "Yellow (stock)"], ["green", "Green"], ["blue", "Blue"],
+                             ["red", "Red"], ["purple", "Purple"], ["cyan", "Cyan"], ["pink", "Pink"]]}}),
 ]
 
 
