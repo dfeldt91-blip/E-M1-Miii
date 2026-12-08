@@ -5,11 +5,13 @@
 
 The live-view overlay (icons, marks and text drawn over the live view) is
 painted by the neutral entries of GUI palette 6 listed in ENTRIES: white 4,
-grey anti-aliasing 5/6, the black shadows 16-18 and a grey detail 28.  Scaling
-only the white entry leaves the shadows and edges opaque (a hard outline), so
-this tool scales the alpha byte of all of them by the same factor.  The OSD uses
-A >> 3, so 50 % is about half of 31.  Emulator check: entry 4 paints 8,586
-white pixels of the shooting screen, 5/6/28 the grey edges, 16-18 the shadows.
+grey anti-aliasing 5/6, the black shadows 16-18, a grey detail 28 and the
+white/grey text 22-24 (the battery percentage uses 22; 22 is also the UI's
+normal white text, so it softens too).  Scaling only the white entry leaves the
+shadows and edges opaque (a hard outline), so this tool scales the alpha byte of
+all of them by the same factor.  The OSD uses A >> 3, so 50 % is about half of
+31.  Emulator check: entry 4 paints 8,586 white pixels of the shooting screen,
+5/6/28 the grey edges, 16-18 the shadows and 22 the percentage digits.
 
 Levels: off (no change), 25, 50, 75 (per cent transparency).
 """
@@ -29,6 +31,9 @@ ENTRIES = {                        # palette index -> stock ARGB in GUI palette 
     16: 0xFF000000,
     17: 0x88000000,
     18: 0x44000000,
+    22: 0xFAFFFFFF,
+    23: 0xCCA7A7A7,
+    24: 0xAA626262,
     28: 0xFA555555,
 }
 COLORS = 0x6115C3A8
