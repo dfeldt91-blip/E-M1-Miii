@@ -2731,6 +2731,29 @@
    }
   },
   {
+   "id": "menu_colour",
+   "title": "Menu Highlight Color",
+   "description": "The menu selection highlight (the yellow-green accent on the selected tab/row and the orange accent bars) can be one of six colors instead of the stock yellow. Rotates the accent colors of the camera's five menu palettes, keeping their shades and transparency.",
+   "camera": "EXPERIMENTAL: not camera-tested. Palette entries verified in the 1.6 firmware image; the menu was run in an E-M1 III emulator.",
+   "requires": [],
+   "generator": "menu_colour",
+   "options": {
+    "colour": {
+     "label": "Highlight color",
+     "default": "stock",
+     "choices": [
+      ["stock", "Yellow (stock)"],
+      ["green", "Green"],
+      ["blue", "Blue"],
+      ["red", "Red"],
+      ["purple", "Purple"],
+      ["cyan", "Cyan"],
+      ["pink", "Pink"]
+     ]
+    }
+   }
+  },
+  {
    "id": "owner_title",
    "title": "Text at Top of Main Menu",
    "description": "The 'Shooting Menu 1' title at the top of the main menu shows your text instead. Can be used to set your Name and Phone Number so a lost or stolen camera can be traced back to you. Up to 36 characters; '@' does not display. English menus only. Survives Factory Reset.",
