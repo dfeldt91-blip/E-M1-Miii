@@ -235,7 +235,8 @@ def _lv_overlay_alpha(img, plains, opts, log, selected=()):
         new = la.patch_at(img, BASE, level)
     except SystemExit as e:
         raise BuildError(str(e))
-    log("    Live view overlay: %s (%s)" % (level, "unchanged" if new is None else "%#x" % new))
+    log("    Live view overlay: %s (%s)" % (level, "unchanged" if new is None else
+                                           ", ".join("%d:%#x" % kv for kv in sorted(new.items()))))
 
 
 def _owner_title(img, plains, opts, log, selected=()):

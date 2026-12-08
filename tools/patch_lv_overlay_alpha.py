@@ -3,12 +3,13 @@
 
   python3 tools/patch_lv_overlay_alpha.py IN.BIN OUT.BIN [--level 50] [--version 0x1622]
 
-The white live-view overlay (icons, marks and text drawn over the live view) is
-GUI palette 6 entry 4 at 0x6115c3b8, stock ARGB 0xfffefefe.  This tool keeps the
-colour and lowers its alpha byte: 25 % transparency gives 0xc0 (75 % opacity),
-50 % gives 0x80, 75 % gives 0x40.  The OSD uses A >> 3, so 0x80 is about half of
-31.  Emulator check: that one entry paints all 8,586 white pixels of the
-shooting screen.
+The live-view overlay (icons, marks and text drawn over the live view) is
+painted by the neutral entries of GUI palette 6 listed in ENTRIES: white 4,
+grey anti-aliasing 5/6, the black shadows 16-18 and a grey detail 28.  Scaling
+only the white entry leaves the shadows and edges opaque (a hard outline), so
+this tool scales the alpha byte of all of them by the same factor.  The OSD uses
+A >> 3, so 50 % is about half of 31.  Emulator check: entry 4 paints 8,586
+white pixels of the shooting screen, 5/6/28 the grey edges, 16-18 the shadows.
 
 Levels: off (no change), 25, 50, 75 (per cent transparency).
 """
@@ -21,8 +22,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import olyfw  # noqa: E402
 
 BASE = 0x60021020
-ENTRY, STOCK = 0x6115C3B8, 0xFFFEFEFE
-LEVELS = {"off": None, "25": 0xC0, "50": 0x80, "75": 0x40}
+ENTRIES = {                        # palette index -> stock ARGB in GUI palette 6
+    4: 0xFFFEFEFE,
+    5: 0xFFAAAAAA,
+    6: 0xFF555555,
+    16: 0xFF000000,
+    17: 0x88000000,
+    18: 0x44000000,
+    28: 0xFA555555,
+}
+COLORS = 0x6115C3A8
+LEVELS = {"off": None, "25": 25, "50": 50, "75": 75}
 
 
 def check(cond, msg):
@@ -31,25 +41,31 @@ def check(cond, msg):
 
 
 def patch_at(img, base, level):
-    """IMG: bytearray of the run-time main image.  Returns the new ARGB (or None)."""
+    """IMG: bytearray of the run-time main image.  Returns the new ARGB values (or None)."""
     level = str(level)
     check(level in LEVELS, "level must be one of: " + ", ".join(LEVELS))
-    alpha = LEVELS[level]
-    o = ENTRY - base
-    got = struct.unpack_from("<I", img, o)[0]
-    check(got == STOCK, "overlay entry is %#x, expected %#x" % (got, STOCK))
-    if alpha is None:
-        return None
-    new = (alpha << 24) | (STOCK & 0xFFFFFF)
-    struct.pack_into("<I", img, o, new)
-    return new
+    pct = LEVELS[level]
+    out = {}
+    for idx, stock in ENTRIES.items():
+        o = COLORS - base + 4 * idx
+        got = struct.unpack_from("<I", img, o)[0]
+        check(got == stock, "palette 6 entry %d is %#x, expected %#x" % (idx, got, stock))
+        if pct is None:
+            continue
+        a = (stock >> 24) & 0xFF
+        na = int(round(a * (100 - pct) / 100.0))
+        new = (na << 24) | (stock & 0xFFFFFF)
+        struct.pack_into("<I", img, o, new)
+        out[idx] = new
+    return out or None
 
 
 def patch(main, level):
     import modcore
     img = bytearray(modcore.runtime_image(main))
     new = patch_at(img, BASE, level)
-    print("  live view overlay: %s (%s)" % (level, "unchanged" if new is None else "%#x" % new))
+    print("  live view overlay: %s (%s)" % (level, "unchanged" if new is None else
+                                            ", ".join("%d:%#x" % kv for kv in sorted(new.items()))))
     return modcore.rebuild_main(main, img)
 
 
