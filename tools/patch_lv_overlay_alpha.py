@@ -5,11 +5,12 @@
 
 The white live-view overlay (icons, marks and text drawn over the live view) is
 GUI palette 6 entry 4 at 0x6115c3b8, stock ARGB 0xfffefefe.  This tool keeps the
-colour and lowers its alpha byte: 50 gives 0x80 (the OSD uses A >> 3, so about
-half of 31), 25 gives 0x40, 75 gives 0xc0.  Emulator check: that one entry paints
-all 8,586 white pixels of the shooting screen.
+colour and lowers its alpha byte: 25 % transparency gives 0xc0 (75 % opacity),
+50 % gives 0x80, 75 % gives 0x40.  The OSD uses A >> 3, so 0x80 is about half of
+31.  Emulator check: that one entry paints all 8,586 white pixels of the
+shooting screen.
 
-Levels: off (no change), 25, 50, 75 (per cent opacity).
+Levels: off (no change), 25, 50, 75 (per cent transparency).
 """
 import hashlib
 import os
@@ -21,7 +22,7 @@ import olyfw  # noqa: E402
 
 BASE = 0x60021020
 ENTRY, STOCK = 0x6115C3B8, 0xFFFEFEFE
-LEVELS = {"off": None, "25": 0x40, "50": 0x80, "75": 0xC0}
+LEVELS = {"off": None, "25": 0xC0, "50": 0x80, "75": 0x40}
 
 
 def check(cond, msg):

@@ -9,6 +9,7 @@ in this program: the mods are edit lists (builder/mods.json) applied to your own
   python3 builder/em1iii_builder.py --list             list the mods
   python3 builder/em1iii_builder.py --cli --mods panorama,hhrs_flash [--out DIR] [--version 1.601]
                                     [--stock FILE] [--frame-width 3] [--underwater-tint 0..4]
+                                    [--menu-colour "#RRGGBB"] [--lv-overlay 25|50|75]
                                     [--owner-text "NAME PHONE"]
                                     [--curve1 "0:30 128:128 255:235"] [--curve2 ...]   Gradation Custom1/2 curves (in:out, 0-255)
                                                        no window ('--mods all' / '--mods none')
@@ -415,8 +416,13 @@ def card(parent, title, subtitle=None):
 
 def gui():
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
+    from tkinter import colorchooser, filedialog, messagebox, ttk
     import modcore
+
+    def pick_colour(var):
+        _rgb, hx = colorchooser.askcolor(color=var.get().strip() or "#d5ff00")
+        if hx:
+            var.set(hx.upper())
 
     root = tk.Tk()
     root.title(APP)
@@ -513,6 +519,29 @@ def gui():
             of.grid(row=2 * i, column=0, sticky="e", padx=(0, 8))
             for name, o in m["options"].items():
                 saved = s.get("options", {}).get(m["id"], {}).get(name, o["default"])
+                if o.get("rgb"):
+                    var = tk.StringVar(value=str(saved))
+                    opt_vars[(m["id"], name)] = (var, "rgb")
+                    ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="top", anchor="e")
+                    row = ttk.Frame(of, style="Card.TFrame")
+                    row.pack(side="top", anchor="e", padx=4)
+                    swatch = tk.Label(row, width=3, text="  ", relief="solid", borderwidth=1)
+                    swatch.pack(side="left")
+
+                    def refresh(*_a, v=var, w=swatch):
+                        c = v.get().strip()
+                        try:
+                            w.configure(background=c if c else "#d5ff00")
+                        except tk.TclError:
+                            w.configure(background="#d5ff00")
+                    var.trace_add("write", refresh)
+                    refresh()
+                    ttk.Entry(row, textvariable=var, width=9).pack(side="left", padx=4)
+                    ttk.Button(row, text="Pick...", style="TButton",
+                               command=lambda v=var: pick_colour(v)).pack(side="left")
+                    ttk.Button(row, text="Stock", style="TButton",
+                               command=lambda v=var: v.set("")).pack(side="left", padx=(4, 0))
+                    continue
                 if "choices" in o:
                     keys = [c[0] for c in o["choices"]]
                     labels = [c[1] for c in o["choices"]]
@@ -651,7 +680,7 @@ def gui():
         options = {}
         try:
             for (mid, name), (var, keymap) in opt_vars.items():
-                options.setdefault(mid, {})[name] = (var.get().strip() if keymap == "text" else
+                options.setdefault(mid, {})[name] = (var.get().strip() if keymap in ("text", "rgb") else
                                                      keymap[var.get()] if keymap else float(var.get()))
         except ValueError:
             messagebox.showerror(APP, "Please enter a number for the options.")
