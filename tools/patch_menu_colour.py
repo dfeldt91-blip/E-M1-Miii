@@ -4,20 +4,22 @@
   python3 tools/patch_menu_colour.py IN.BIN OUT.BIN [--colour NAME] [--version 0x1622]
 
 The E-M1 III GUI draws its indexed menus into OSD planes whose colours come from
-GUI palettes in blob B.  The five menu palettes are the 256-entry ARGB arrays
-below (their descriptors are static in blob B; the GUI's palette table points at
-them at run time):
+GUI palettes in blob B.  The seven palettes below are the menu, SCP and live-view
+palettes (their descriptors are static in blob B; the GUI's palette table points
+at them at run time):
 
     palette 4  0x6115bf98 -> 0x6115bb98      palette 5  0x6115c3a0 -> 0x6115bfa0
     palette 6  0x6115c7a8 -> 0x6115c3a8      palette 7  0x6115cbb0 -> 0x6115c7b0
-    palette 8  0x6115cfb8 -> 0x6115cbb8
+    palette 8  0x6115cfb8 -> 0x6115cbb8      palette 9  0x6115d3c0 -> 0x6115cfc0
+    palette 45 0x611664e0 -> 0x611660e0
 
 The menu's selection highlight is the accent family in those palettes: the
-yellow-green ramp (hue ~66 deg, e.g. 0xffe5ff00 = the selected tab icon) and the
-orange ramp (hue ~25 deg, e.g. 0xffff6900 = selection bars and marks), each with
-its darker steps.  This tool rotates every such entry (saturation > 0.5,
-brightness > 0.2) to the chosen hue, keeping its saturation, brightness and
-alpha byte, so the whole ramp stays coherent.  Stock is 56 entries.
+yellow ramp (hue ~66-70 deg, e.g. 0xffd5ff00 = the selected tab icon in the main
+menu and in the SCP) and the orange ramp (hue ~25 deg, e.g. 0xffff6900 =
+selection bars and marks), each with its darker steps.  This tool rotates every
+such entry (saturation > 0.5, brightness > 0.2) to the chosen hue, keeping its
+saturation, brightness and alpha byte, so the whole ramp stays coherent.  Stock
+is 130 entries.
 
 Colours: stock (no change), green, blue, red, purple, cyan, pink.
 """
@@ -37,6 +39,8 @@ PALETTES = (                       # (descriptor, colour array) run-time address
     (0x6115C7A8, 0x6115C3A8),
     (0x6115CBB0, 0x6115C7B0),
     (0x6115CFB8, 0x6115CBB8),
+    (0x6115D3C0, 0x6115CFC0),
+    (0x611664E0, 0x611660E0),
 )
 COUNT = 256
 SENTINELS = (                      # (palette, index, stock ARGB) of the first accent entry
@@ -45,8 +49,10 @@ SENTINELS = (                      # (palette, index, stock ARGB) of the first a
     (2, 1, 0xFAE5FF00),
     (3, 3, 0xFFFF6900),
     (4, 5, 0xFFD5FF00),
+    (5, 105, 0xFFD5FF00),
+    (6, 89, 0xFFD5FF00),
 )
-MATCHES = 56
+MATCHES = 130
 FAMILIES = ((10.0, 45.0), (60.0, 90.0))   # stock accent hues: orange, yellow-green
 CHOICES = {                        # name -> target hue (None = stock)
     "stock": None, "green": 120.0, "blue": 215.0, "red": 0.0,

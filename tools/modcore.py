@@ -227,6 +227,17 @@ def _menu_colour(img, plains, opts, log, selected=()):
     log("    Menu highlight: %s (%d palette entries)" % (colour, n))
 
 
+def _lv_overlay_alpha(img, plains, opts, log, selected=()):
+    """Live view overlay: lower the alpha of the white overlay palette entry."""
+    import patch_lv_overlay_alpha as la
+    level = str(opts.get("level", "50"))
+    try:
+        new = la.patch_at(img, BASE, level)
+    except SystemExit as e:
+        raise BuildError(str(e))
+    log("    Live view overlay: %s (%s)" % (level, "unchanged" if new is None else "%#x" % new))
+
+
 def _owner_title(img, plains, opts, log, selected=()):
     import patch_owner_title as ot
     text = str(opts.get("text", "")).strip()
@@ -328,6 +339,7 @@ GENERATORS = {
     "iso_auto_high": _iso_auto_high,
     "underwater_mono": _uw_mono,
     "menu_colour": _menu_colour,
+    "lv_overlay_alpha": _lv_overlay_alpha,
     "panorama_icons": _panorama_icons,
     "white_frame": lambda img, plains, opts, log, selected=(): _frame(img, plains, opts, log, selected),
 }

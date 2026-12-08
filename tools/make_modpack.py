@@ -136,6 +136,13 @@ GENERATED = [
      {"colour": {"label": "Highlight color", "default": "stock",
                  "choices": [["stock", "Yellow (stock)"], ["green", "Green"], ["blue", "Blue"],
                              ["red", "Red"], ["purple", "Purple"], ["cyan", "Cyan"], ["pink", "Pink"]]}}),
+    ("lv_overlay_alpha", "Live View Overlay Transparency",
+     "The white icons, marks and text drawn over the live view become translucent instead of bright "
+     "white. One palette entry paints the whole overlay; this lowers its opacity (25, 50 or 75 per cent).",
+     "EXPERIMENTAL: not camera-tested. The overlay entry was identified in an E-M1 III emulator (one "
+     "entry paints all 8,586 white overlay pixels).", [],
+     {"level": {"label": "Overlay opacity", "default": "50",
+                "choices": [["off", "Off (stock)"], ["25", "25%"], ["50", "50%"], ["75", "75%"]]}}),
 ]
 
 
