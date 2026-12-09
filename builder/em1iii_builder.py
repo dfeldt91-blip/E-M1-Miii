@@ -483,79 +483,117 @@ def apply_theme(root):
     return p
 
 
-def card(parent, title, subtitle=None):
-    """A subtle 1 px bordered panel that follows the active theme."""
-    import tkinter as tk
-    from tkinter import ttk
-    p = PALETTE
-    outer = tk.Frame(parent, bg=p["border"], bd=0)
-    inner = ttk.Frame(outer, style="Card.TFrame", padding=12)
-    inner.pack(fill="both", expand=True)
-    head = ttk.Frame(inner, style="Card.TFrame")
-    head.pack(fill="x")
-    ttk.Label(head, text=title, style="CardTitle.TLabel").pack(side="left")
-    if subtitle:
-        ttk.Label(head, text=subtitle, style="CardMuted.TLabel").pack(side="right")
-    return outer, inner
-
-
 def gui():
     import tkinter as tk
     from tkinter import colorchooser, filedialog, messagebox, ttk
     import modcore
 
-    def pick_colour(var):
-        _rgb, hx = colorchooser.askcolor(color=var.get().strip() or "#d5ff00")
-        if hx:
-            var.set(hx.upper())
-
     root = tk.Tk()
     root.title(APP)
-    root.minsize(900, 640)
+    root.minsize(980, 660)
     p = apply_theme(root)
     s = load_settings()
     pack = modcore.load_pack(PACK)
     events = queue.Queue()
     state = {"stock": None, "busy": False}
 
-    outer = ttk.Frame(root, style="Root.TFrame", padding=16)
-    outer.pack(fill="both", expand=True)
+    def pick_colour(var, swatch=None):
+        _rgb, hx = colorchooser.askcolor(color=var.get().strip() or None, parent=root)
+        if hx:
+            var.set(hx.upper())
+            if swatch is not None:
+                swatch.configure(background=hx)
 
-    header = ttk.Frame(outer, style="Root.TFrame")
-    header.pack(fill="x")
-    ttk.Label(header, text="E-M1 III Mod Builder", style="H1.TLabel").pack(side="left")
-    ttk.Label(header, text="Build a modified E-M1 Mark III firmware 1.6", style="Sub.TLabel").pack(
-        side="left", padx=(12, 0), pady=(8, 0))
-    ttk.Label(header, text=("Dark theme" if system_dark() else "Light theme"),
-              style="Badge.TLabel").pack(side="right")
-    ttk.Label(outer, text="Unofficial. Flashing modified firmware is at your own risk.",
-              style="Warn.TLabel", wraplength=860,
-              justify="left").pack(anchor="w", pady=(6, 12))
+    class Switch(tk.Canvas):
+        """A small iOS-style switch bound to a BooleanVar."""
 
-    main = ttk.Frame(outer, style="Root.TFrame")
+        def __init__(self, parent, var, bg, command=None, width=34, height=20, enabled=True):
+            super().__init__(parent, width=width, height=height, bg=bg,
+                             highlightthickness=0, bd=0,
+                             cursor="hand2" if enabled else "arrow")
+            self.var, self.command, self.enabled = var, command, enabled
+            self.w, self.h = width, height
+            self._draw()
+            if enabled:
+                self.bind("<Button-1>", self._toggle)
+            var.trace_add("write", lambda *_: self._draw())
+
+        def _draw(self):
+            on = bool(self.var.get())
+            track = (p["accent"] if on else p["field_border"]) if self.enabled else p["border"]
+            knob = p["accent_text"] if on else p["muted"]
+            self.delete("all")
+            self.create_oval(0, 0, self.h, self.h, fill=track, outline=track)
+            self.create_oval(self.w - self.h, 0, self.w, self.h, fill=track, outline=track)
+            self.create_rectangle(self.h / 2, 0, self.w - self.h / 2, self.h, fill=track, outline=track)
+            kx = self.w - self.h + 3 if on else 3
+            self.create_oval(kx, 3, kx + self.h - 6, self.h - 3, fill=knob, outline="")
+
+        def _toggle(self, _e):
+            self.var.set(not self.var.get())
+            if self.command:
+                self.command()
+
+    # ------------------------------------------------------------- top bar
+    top = ttk.Frame(root, style="Card.TFrame", padding=(16, 10))
+    top.pack(fill="x")
+    tk.Frame(root, bg=p["border"], height=1).pack(fill="x")
+
+    big = ("Segoe UI Semibold", 15) if sys.platform.startswith("win") else ("Helvetica", 15, "bold")
+    ttk.Label(top, text="Mod Builder", style="CardTitle.TLabel", font=big).pack(side="left")
+    ttk.Label(top, text="E-M1 III", style="CardMuted.TLabel").pack(side="left", padx=(8, 0))
+
+    qvar = tk.StringVar(value="Search mods")
+    qent = ttk.Entry(top, textvariable=qvar, width=24)
+    try:
+        qent.configure(foreground=p["muted"])
+    except tk.TclError:
+        pass
+    qent.pack(side="left", padx=(22, 0))
+
+    fw_label = ttk.Label(top, text="", style="CardMuted.TLabel")
+    fw_label.pack(side="right", padx=(12, 0))
+    b_pick = ttk.Button(top, text="File…", style="TButton")
+    b_pick.pack(side="right", padx=(6, 0))
+    b_dl = ttk.Button(top, text="Download", style="TButton")
+    b_dl.pack(side="right")
+
+    bar = ttk.Progressbar(root, mode="determinate", style="Accent.Horizontal.TProgressbar")
+    bar.pack(fill="x")
+
+    # ------------------------------------------------------------- main
+    main = ttk.Frame(root, style="Root.TFrame", padding=(16, 12))
     main.pack(fill="both", expand=True)
-    main.columnconfigure(0, weight=3)
-    main.columnconfigure(1, weight=2)
+    main.columnconfigure(0, weight=1)
+    main.columnconfigure(1, minsize=372, weight=0)
     main.rowconfigure(0, weight=1)
     left = ttk.Frame(main, style="Root.TFrame")
-    left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+    left.grid(row=0, column=0, sticky="nsew")
     right = ttk.Frame(main, style="Root.TFrame")
-    right.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+    right.grid(row=0, column=1, sticky="nsew", padx=(14, 0))
 
-    # --- left column: mods -------------------------------------------------
-    mods_outer, mods = card(left, "Mods", subtitle="Choose what to change")
-    mods_outer.pack(fill="both", expand=True)
-    count = ttk.Label(mods, text="", style="Count.TLabel")
-    count.pack(anchor="w", pady=(4, 6))
-    canvas = tk.Canvas(mods, bg=p["card"], highlightthickness=0, height=360)
-    sb = ttk.Scrollbar(mods, orient="vertical", command=canvas.yview,
+    lh = ttk.Frame(left, style="Root.TFrame")
+    lh.pack(fill="x", pady=(0, 8))
+    ttk.Label(lh, text="Mods", style="H1.TLabel").pack(side="left")
+    count = ttk.Label(lh, text="", style="Sub.TLabel")
+    count.pack(side="left", padx=(10, 0), pady=(6, 0))
+    ttk.Button(lh, text="Select none", style="TButton",
+               command=lambda: set_all(False)).pack(side="right")
+    ttk.Button(lh, text="Select all", style="TButton",
+               command=lambda: set_all(True)).pack(side="right", padx=(0, 6))
+
+    canvas = tk.Canvas(left, bg=p["bg"], highlightthickness=0)
+    sb = ttk.Scrollbar(left, orient="vertical", command=canvas.yview,
                        style="Card.Vertical.TScrollbar")
-    inner = ttk.Frame(canvas, style="Card.TFrame")
+    inner = ttk.Frame(canvas, style="Root.TFrame")
+    win = canvas.create_window((0, 0), window=inner, anchor="nw")
     inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-    canvas.create_window((0, 0), window=inner, anchor="nw")
+    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(win, width=e.width))
     canvas.configure(yscrollcommand=sb.set)
     canvas.pack(side="left", fill="both", expand=True)
     sb.pack(side="right", fill="y")
+    inner.columnconfigure(0, weight=1)
+    inner.columnconfigure(1, weight=1)
 
     def wheel(e):
         if e.widget.winfo_class() in ("Entry", "TEntry", "TSpinbox", "Spinbox", "TCombobox", "Text"):
@@ -567,155 +605,239 @@ def gui():
 
     chosen = set(s.get("mods", []))
     vars_ = {}
+    cards = {}
     by_id = {m["id"]: m for m in pack["mods"]}
+    unavailable = {m["id"] for m in pack["mods"]
+                   if m.get("generator") and m["generator"] not in modcore.GENERATORS}
+    active = {"id": next((m["id"] for m in pack["mods"] if m["id"] in chosen), pack["mods"][0]["id"])}
+    dvar = tk.BooleanVar(value=False)
 
     def update_count():
-        count.config(text="%d of %d selected" % (sum(v.get() for v in vars_.values()), len(pack["mods"])))
+        count.config(text="%d of %d on" % (sum(v.get() for v in vars_.values()), len(pack["mods"])))
 
     def toggled(mid):
         if vars_[mid].get():
             for r in by_id[mid]["requires"]:
-                vars_[r].set(True)
+                if r not in unavailable:
+                    vars_[r].set(True)
             for c in by_id[mid].get("conflicts", []):
-                vars_[c].set(False)
+                if c in vars_:
+                    vars_[c].set(False)
+            for m in pack["mods"]:
+                if mid in m.get("conflicts", []):
+                    vars_[m["id"]].set(False)
         else:
             for m in pack["mods"]:
                 if mid in m["requires"]:
                     vars_[m["id"]].set(False)
         update_count()
-
-    opt_vars = {}
-    for i, m in enumerate(pack["mods"]):
-        v = tk.BooleanVar(value=m["id"] in chosen)
-        vars_[m["id"]] = v
-        ttk.Checkbutton(inner, text=m["title"], variable=v, style="Card.TCheckbutton",
-                        command=lambda k=m["id"]: toggled(k)).grid(
-            row=2 * i, column=0, sticky="w", pady=(6, 0))
-        note = m["description"]
-        if m["requires"]:
-            note += "  Needs: " + ", ".join(by_id[r]["title"] for r in m["requires"]) + "."
-        if m.get("conflicts"):
-            note += "  Cannot be combined with: " + ", ".join(by_id[c]["title"] for c in m["conflicts"]) + "."
-        ttk.Label(inner, text=note, style="CardMuted.TLabel", wraplength=520,
-                  justify="left").grid(row=2 * i + 1, column=0, sticky="w", padx=(24, 0))
-        if m["options"]:
-            of = ttk.Frame(inner, style="Card.TFrame")
-            of.grid(row=2 * i, column=0, sticky="e", padx=(0, 8))
-            for name, o in m["options"].items():
-                saved = s.get("options", {}).get(m["id"], {}).get(name, o["default"])
-                if o.get("rgb"):
-                    var = tk.StringVar(value=str(saved))
-                    opt_vars[(m["id"], name)] = (var, "rgb")
-                    ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="top", anchor="e")
-                    row = ttk.Frame(of, style="Card.TFrame")
-                    row.pack(side="top", anchor="e", padx=4)
-                    swatch = tk.Label(row, width=3, text="  ", relief="solid", borderwidth=1)
-                    swatch.pack(side="left")
-
-                    def refresh(*_a, v=var, w=swatch):
-                        c = v.get().strip()
-                        try:
-                            w.configure(background=c if c else "#d5ff00")
-                        except tk.TclError:
-                            w.configure(background="#d5ff00")
-                    var.trace_add("write", refresh)
-                    refresh()
-                    ttk.Entry(row, textvariable=var, width=9).pack(side="left", padx=4)
-                    ttk.Button(row, text="Pick...", style="TButton",
-                               command=lambda v=var: pick_colour(v)).pack(side="left")
-                    ttk.Button(row, text="Stock", style="TButton",
-                               command=lambda v=var: v.set("")).pack(side="left", padx=(4, 0))
-                    continue
-                if "choices" in o:
-                    keys = [c[0] for c in o["choices"]]
-                    labels = [c[1] for c in o["choices"]]
-                    var = tk.StringVar(value=labels[keys.index(saved)] if saved in keys else labels[keys.index(o["default"])])
-                    opt_vars[(m["id"], name)] = (var, dict(zip(labels, keys)))
-                    ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="top", anchor="e")
-                    ttk.Combobox(of, textvariable=var, values=labels, state="readonly",
-                                 width=16).pack(side="top", anchor="e", padx=4)
-                    continue
-                if o.get("text"):
-                    var = tk.StringVar(value=str(saved))
-                    opt_vars[(m["id"], name)] = (var, "text")
-                    ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="top", anchor="e")
-                    ttk.Entry(of, textvariable=var, width=30).pack(side="top", anchor="e", padx=4)
-                    if o.get("curve"):
-                        ttk.Button(of, text="Edit curve...", style="TButton",
-                                   command=lambda v=var, t=o["label"]: curve_editor(root, v, t)).pack(
-                            side="top", anchor="e", padx=4)
-                    continue
-                var = tk.StringVar(value=str(saved))
-                opt_vars[(m["id"], name)] = (var, None)
-                ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="left")
-                ttk.Spinbox(of, textvariable=var, from_=o["min"], to=o["max"],
-                            increment=o.get("step", 0.5), width=5).pack(side="left", padx=4)
-
-    actions = ttk.Frame(inner, style="Card.TFrame")
-    actions.grid(row=2 * len(pack["mods"]), column=0, sticky="w", pady=8)
-    ttk.Button(actions, text="Select all", style="TButton",
-               command=lambda: set_all(True)).pack(side="left")
-    ttk.Button(actions, text="Select none", style="TButton",
-               command=lambda: set_all(False)).pack(side="left", padx=8)
+        dvar.set(bool(vars_[active["id"]].get()))
 
     def set_all(val):
-        for v in vars_.values():
+        for mid, v in vars_.items():
+            if val and mid in unavailable:
+                continue
             v.set(val)
         update_count()
+        dvar.set(bool(vars_[active["id"]].get()))
 
-    update_count()
+    def select(mid):
+        active["id"] = mid
+        for k, w in cards.items():
+            w.configure(bg=p["accent"] if k == mid else p["border"])
+        render_detail()
 
-    # --- right column: firmware, build, activity ---------------------------
-    fw_outer, fw = card(right, "Firmware", subtitle="Official 1.6")
-    fw_outer.pack(fill="x", pady=(0, 8))
-    fw_status = ttk.Label(fw, text="", style="CardMuted.TLabel", wraplength=300, justify="left")
-    fw_status.pack(anchor="w")
-    r1 = ttk.Frame(fw, style="Card.TFrame")
-    r1.pack(fill="x", pady=(8, 0))
-    b_dl = ttk.Button(r1, text="Download from OM", style="Accent.TButton")
-    b_dl.pack(side="left")
-    b_pick = ttk.Button(r1, text="Use my file", style="TButton")
-    b_pick.pack(side="left", padx=6)
-    bar = ttk.Progressbar(fw, length=100, mode="determinate",
-                          style="Accent.Horizontal.TProgressbar")
-    bar.pack(fill="x", pady=(8, 0))
+    for i, m in enumerate(pack["mods"]):
+        ok = m["id"] not in unavailable
+        v = tk.BooleanVar(value=m["id"] in chosen and ok)
+        vars_[m["id"]] = v
+        holder = tk.Frame(inner, bg=p["border"])
+        holder.grid(row=i // 2, column=i % 2, sticky="nsew",
+                    padx=(0, 5) if i % 2 == 0 else (5, 0), pady=5)
+        box = ttk.Frame(holder, style="Card.TFrame", padding=(10, 9))
+        box.pack(fill="both", expand=True)
+        title = ttk.Label(box, text=m["title"], style="Card.TLabel", wraplength=180, justify="left")
+        title.pack(side="left", fill="x", expand=True)
+        sw = Switch(box, v, bg=p["card"], command=lambda k=m["id"]: toggled(k), enabled=ok)
+        sw.pack(side="right", anchor="n")
+        for w in (box, title):
+            w.bind("<Button-1>", lambda _e, k=m["id"]: select(k))
+        cards[m["id"]] = holder
 
-    build_outer, bf = card(right, "Build")
-    build_outer.pack(fill="x", pady=8)
-    ttk.Label(bf, text="Save to", style="CardMuted.TLabel").pack(anchor="w")
-    r2 = ttk.Frame(bf, style="Card.TFrame")
+    def filter_cards(*_a):
+        q = qvar.get().strip().lower()
+        if q == "search mods":
+            q = ""
+        for mid, w in cards.items():
+            if not q or q in by_id[mid]["title"].lower():
+                w.grid()
+            else:
+                w.grid_remove()
+
+    def q_focus_in(_e):
+        if qvar.get() == "Search mods":
+            qvar.set("")
+            try:
+                qent.configure(foreground=p["text"])
+            except tk.TclError:
+                pass
+
+    def q_focus_out(_e):
+        if not qvar.get().strip():
+            qvar.set("Search mods")
+            try:
+                qent.configure(foreground=p["muted"])
+            except tk.TclError:
+                pass
+    qent.bind("<FocusIn>", q_focus_in)
+    qent.bind("<FocusOut>", q_focus_out)
+    qvar.trace_add("write", filter_cards)
+
+    # ------------------------------------------------------------- drawer
+    drawer = tk.Frame(right, bg=p["border"])
+    drawer.pack(fill="both", expand=True)
+    d = ttk.Frame(drawer, style="Card.TFrame", padding=14)
+    d.pack(fill="both", expand=True)
+
+    dfoot = ttk.Frame(d, style="Card.TFrame")
+    dfoot.pack(side="bottom", fill="x")
+
+    b_build = ttk.Button(dfoot, text="Build E1399999.BIN", style="Accent.TButton")
+    b_build.pack(side="bottom", fill="x", pady=(10, 0))
+    ttk.Label(dfoot, text="Version 1.601 · Unofficial, flash at your own risk",
+              style="CardMuted.TLabel").pack(side="bottom", anchor="w", pady=(6, 0))
+
+    outrow = ttk.Frame(dfoot, style="Card.TFrame")
+    outrow.pack(side="bottom", fill="x", pady=(10, 0))
+    ttk.Label(outrow, text="Save to", style="CardMuted.TLabel").pack(anchor="w")
+    r2 = ttk.Frame(outrow, style="Card.TFrame")
     r2.pack(fill="x", pady=(2, 0))
     out = tk.StringVar(value=s.get("out") or os.path.join(os.path.expanduser("~"), "E-M1III-firmware"))
-    ttk.Entry(r2, textvariable=out, width=28).pack(side="left", fill="x", expand=True)
-    ttk.Button(r2, text="Browse...", style="TButton",
+    ttk.Entry(r2, textvariable=out, width=24).pack(side="left", fill="x", expand=True)
+    ttk.Button(r2, text="…", style="TButton", width=3,
                command=lambda: out.set(filedialog.askdirectory() or out.get())).pack(side="left", padx=(6, 0))
-    b_build = ttk.Button(bf, text="Build E1399999.BIN", style="Accent.TButton")
-    b_build.pack(fill="x", pady=(10, 0))
-    ttk.Label(bf, text="Version 1.601", style="CardMuted.TLabel").pack(anchor="w", pady=(6, 0))
 
-    log_outer, lf = card(right, "Activity")
-    log_outer.pack(fill="both", expand=True)
-    log = tk.Text(lf, height=8, wrap="word", bg=p["log"], fg=p["text"],
+    act = ttk.Frame(dfoot, style="Card.TFrame")
+    act.pack(side="bottom", fill="x", pady=(12, 0))
+    act_head = ttk.Frame(act, style="Card.TFrame")
+    act_head.pack(fill="x")
+    ttk.Label(act_head, text="Activity", style="CardMuted.TLabel").pack(side="left")
+    logbox = ttk.Frame(act, style="Card.TFrame")
+    log = tk.Text(logbox, height=6, wrap="word", bg=p["log"], fg=p["text"],
                   insertbackground=p["text"], relief="flat", borderwidth=1,
                   highlightbackground=p["border"], highlightcolor=p["border"],
-                  font=("Menlo", 10) if sys.platform == "darwin" else ("Consolas", 9))
-    lsb = tk.Scrollbar(lf, command=log.yview, bg=p["border"], troughcolor=p["card"],
-                       activebackground=p["accent"], relief="flat", width=10)
-    log.configure(yscrollcommand=lsb.set)
-    log.pack(side="left", fill="both", expand=True)
-    lsb.pack(side="right", fill="y")
+                  font=("Menlo", 9) if sys.platform == "darwin" else ("Consolas", 9))
+    log.pack(fill="both", expand=True)
+    shown = {"log": True}
 
+    def toggle_log():
+        if shown["log"]:
+            logbox.pack_forget()
+        else:
+            logbox.pack(fill="x", pady=(6, 0))
+        shown["log"] = not shown["log"]
+    ttk.Button(act_head, text="Clear", style="TButton",
+               command=lambda: log.delete("1.0", "end")).pack(side="right")
+    ttk.Button(act_head, text="Hide", style="TButton", command=toggle_log).pack(side="right", padx=(0, 6))
+    logbox.pack(fill="x", pady=(6, 0))
+
+    dhead = ttk.Frame(d, style="Card.TFrame")
+    dhead.pack(side="top", fill="x")
+    dtitle = ttk.Label(dhead, text="", style="CardTitle.TLabel", wraplength=220, justify="left")
+    dtitle.pack(side="left", fill="x", expand=True)
+
+    def on_detail_switch():
+        mid = active["id"]
+        vars_[mid].set(dvar.get())
+        toggled(mid)
+    dsw = Switch(dhead, dvar, bg=p["card"], command=on_detail_switch)
+    dsw.pack(side="right", anchor="n")
+
+    ddesc = ttk.Label(d, text="", style="CardMuted.TLabel", wraplength=330, justify="left")
+    ddesc.pack(side="top", anchor="w", pady=(6, 0))
+    opt_frame = ttk.Frame(d, style="Card.TFrame")
+    opt_frame.pack(side="top", fill="x", pady=(10, 0))
+
+    opt_vars = {}
+    for m in pack["mods"]:
+        for name, o in m["options"].items():
+            saved = s.get("options", {}).get(m["id"], {}).get(name, o["default"])
+            if "choices" in o:
+                keys = [c[0] for c in o["choices"]]
+                labels = [c[1] for c in o["choices"]]
+                val = labels[keys.index(saved)] if saved in keys else labels[keys.index(o["default"])]
+                opt_vars[(m["id"], name)] = (tk.StringVar(value=val), dict(zip(labels, keys)))
+            elif o.get("rgb"):
+                opt_vars[(m["id"], name)] = (tk.StringVar(value=str(saved)), "rgb")
+            elif o.get("text"):
+                opt_vars[(m["id"], name)] = (tk.StringVar(value=str(saved)), "text")
+            else:
+                opt_vars[(m["id"], name)] = (tk.StringVar(value=str(saved)), None)
+
+    def render_detail():
+        m = by_id[active["id"]]
+        dtitle.config(text=m["title"])
+        note = m["description"]
+        if m["requires"]:
+            note += "\nNeeds: " + ", ".join(by_id[r]["title"] for r in m["requires"]) + "."
+        if m.get("conflicts"):
+            note += "\nCannot be combined with: " + ", ".join(
+                by_id[c]["title"] for c in m["conflicts"]) + "."
+        ddesc.config(text=note)
+        dvar.set(bool(vars_[m["id"]].get()))
+        for w in opt_frame.winfo_children():
+            w.destroy()
+        first = True
+        for name, o in m["options"].items():
+            var, keymap = opt_vars[(m["id"], name)]
+            box = ttk.Frame(opt_frame, style="Card.TFrame")
+            box.pack(fill="x", pady=(0 if first else 8, 0))
+            first = False
+            ttk.Label(box, text=o["label"], style="CardMuted.TLabel").pack(anchor="w")
+            row = ttk.Frame(box, style="Card.TFrame")
+            row.pack(fill="x", pady=(3, 0))
+            if o.get("rgb"):
+                swatch = tk.Label(row, width=3, text="  ", relief="solid", borderwidth=1)
+                try:
+                    swatch.configure(background=var.get() or p["field"])
+                except tk.TclError:
+                    pass
+                swatch.pack(side="left")
+                ttk.Entry(row, textvariable=var, width=9).pack(side="left", padx=4)
+                ttk.Button(row, text="Pick…", style="TButton",
+                           command=lambda v=var, w=swatch: pick_colour(v, w)).pack(side="left")
+                ttk.Button(row, text="Stock", style="TButton",
+                           command=lambda v=var: v.set("")).pack(side="left", padx=(4, 0))
+            elif "choices" in o:
+                ttk.Combobox(row, textvariable=var, values=list(keymap.keys()),
+                             state="readonly", width=18).pack(side="left")
+            elif o.get("text"):
+                ttk.Entry(row, textvariable=var, width=30).pack(side="left")
+                if o.get("curve"):
+                    ttk.Button(row, text="Edit curve…", style="TButton",
+                               command=lambda v=var, t=o["label"]: curve_editor(root, v, t)).pack(
+                        side="left", padx=(6, 0))
+            elif "min" in o:
+                ttk.Spinbox(row, textvariable=var, from_=o["min"], to=o["max"],
+                            increment=o.get("step", 0.5), width=6).pack(side="left")
+            else:
+                ttk.Entry(row, textvariable=var, width=10).pack(side="left")
+        if first:
+            ttk.Label(opt_frame, text="No options - on or off.",
+                      style="CardMuted.TLabel").pack(anchor="w")
+
+    # ------------------------------------------------------------- logic
     def say(msg):
         events.put(("log", msg))
 
     def refresh_fw():
         path = stock_path(s)
         if state["stock"] is not None:
-            fw_status.config(text="Ready: %s (checksum verified)" % path, foreground=p["success"])
+            fw_label.config(text="● Firmware 1.6 ready", foreground=p["success"])
         elif os.path.exists(path):
-            fw_status.config(text="Found %s, checking..." % path, foreground=p["muted"])
+            fw_label.config(text="● Checking firmware…", foreground=p["muted"])
         else:
-            fw_status.config(text="Not downloaded yet.", foreground=p["muted"])
+            fw_label.config(text="● No firmware", foreground=p["muted"])
         busy = state["busy"]
         b_build.state(["disabled"] if busy or state["stock"] is None else ["!disabled"])
         b_dl.state(["disabled"] if busy or state["stock"] is not None else ["!disabled"])
@@ -807,6 +929,8 @@ def gui():
         messagebox.showerror(APP, err)
         root.destroy()
         return 1
+    select(active["id"])
+    update_count()
     refresh_fw()
     if os.path.exists(stock_path(s)):
         work(load, stock_path(s))
