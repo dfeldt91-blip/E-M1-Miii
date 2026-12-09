@@ -22,7 +22,8 @@ No firmware is stored here — the mods are edit lists applied to your own downl
 
 This is for the **E-M1 Mark III only**. I don't own other camera models and can't make or test mods for them — unless, of course, you want to send me a camera to test on and pay for return shipping. If you're looking for custom firmware for another body, check the [OM Firmware Atlas](https://xulfr.github.io/om-firmware-atlas/views/cameras/).
 
-## Latest Version (1.31)
+## Latest Version (1.32)
+1.32 does not offer new mods, only adds ability to upload a photo for use in creating two custom tone curves.
 
 The latest release has a new UI and includes:
 
