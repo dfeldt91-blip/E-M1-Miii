@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mod Builder · Layout directions</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --border:#dfe4ee; --text:#1c2333; --muted:#64708a;
+    --accent:#4f46e5; --accent-2:#4338ca; --accent-text:#ffffff;
+    --success:#0f9d58; --warn:#b26a00;
+    --shadow:0 1px 2px rgba(20,30,60,.05), 0 8px 24px rgba(20,30,60,.06);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#141824; --card:#1c2230; --border:#2b3446; --text:#e8ecf5; --muted:#9aa6bf;
+      --accent:#7c83ff; --accent-2:#6873f0; --accent-text:#0b1020;
+      --success:#5bd68b; --warn:#ffcc66;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+      color-scheme: dark;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:44px 24px 60px}
+  h1,h2,h3,p{margin:0}
+  .head{margin-bottom:30px}
+  .eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  h1{font-size:30px;letter-spacing:-.6px}
+  .head p{color:var(--muted);margin-top:8px;max-width:72ch}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;
+  }
+  .schem{height:150px;padding:14px;background:
+    linear-gradient(var(--bg),var(--bg));border-bottom:1px solid var(--border);display:flex;gap:6px}
+  .b{background:var(--card);border:1px solid var(--border);border-radius:5px}
+  .b.fill{flex:1}
+  .b.accent{background:color-mix(in srgb,var(--accent) 20%,var(--card));border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+  .col{display:flex;flex-direction:column;gap:6px;flex:1}
+  .row{display:flex;gap:6px;flex:1}
+  .thin{width:26%}
+  .h8{height:8px;flex:none}
+  .h14{height:14px;flex:none}
+  .h20{height:20px;flex:none}
+  .schem .bar{height:10px;flex:none;border-radius:3px;background:var(--border)}
+  .schem .bar.a{background:color-mix(in srgb,var(--accent) 55%,var(--border));width:40%}
+  .schem .dot{width:8px;height:8px;border-radius:50%;background:var(--success);flex:none;align-self:center}
+
+  .body{padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .tagrow{display:flex;gap:6px;flex-wrap:wrap}
+  .tag{
+    font-size:10.5px;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:999px;
+    color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent);
+  }
+  .tag.g{color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
+  .tag.w{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+  h2{font-size:17px;letter-spacing:-.2px}
+  .body p{font-size:13px;color:var(--muted)}
+  .body ul{margin:2px 0 0;padding-left:17px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .body li::marker{color:var(--accent)}
+  .open{
+    margin-top:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    text-decoration:none;font-weight:600;font-size:13px;padding:8px 13px;border-radius:9px;
+    background:var(--accent);color:var(--accent-text);width:max-content;
+  }
+  .open:hover{background:var(--accent-2)}
+
+  .notes{margin-top:26px;font-size:12.5px;color:var(--muted);line-height:1.7;max-width:80ch}
+  .notes b{color:var(--text)}
+  kbd{
+    font:inherit;font-size:11.5px;background:var(--card);border:1px solid var(--border);
+    border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--text);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="eyebrow">E-M1 III Mod Builder · UI exploration</div>
+    <h1>Three ways to modernize the layout</h1>
+    <p>
+      Same app, same mods, same palette as the tkinter build. Open each one in a browser to compare.
+      Every mockup has a light/dark toggle in the corner.
+    </p>
+  </div>
+
+  <div class="grid">
+
+    <article class="card">
+      <div class="schem">
+        <div class="b fill" style="display:flex;flex-direction:column;gap:5px;padding:6px">
+          <div class="bar a"></div><div class="bar" style="width:80%"></div>
+          <div class="b fill"></div><div class="b fill"></div><div class="b fill"></div>
+        </div>
+        <div class="col thin">
+          <div class="b h14"></div><div class="b fill"></div><div class="b fill"></div>
+        </div>
+      </div>
+      <div class="body">
+        <div class="tagrow"><span class="tag g">Closest to today</span><span class="tag">Low effort</span></div>
+        <h2>A · Workspace</h2>
+        <p>A polished version of the current two-column window: mods on the left, firmware/build/activity rail on the right.</p>
+        <ul>
+          <li>Toggle switches, search and filter chips</li>
+          <li>Grouped mods and inline options</li>
+          <li>Sticky rail with a clear build button</li>
+        </ul>
+        <a class="open" href="a-workspace.html">Open mockup A →</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="schem">
+        <div class="col">
+          <div class="row h8" style="flex:none;align-items:center;justify-content:center;gap:8px">
+            <div class="b" style="width:26px;height:8px"></div><div class="b accent" style="width:26px;height:8px"></div><div class="b" style="width:26px;height:8px"></div>
+          </div>
+          <div class="row">
+            <div class="col">
+              <div class="b fill"></div><div class="b fill"></div><div class="b fill"></div><div class="b fill"></div>
+            </div>
+            <div class="col thin">
+              <div class="b fill"></div><div class="b accent" style="flex:1.4"></div>
+            </div>
+          </div>
+          <div class="row h8" style="flex:none"><div class="b" style="width:20%"></div><div class="b accent" style="width:20%;margin-left:auto"></div></div>
+        </div>
+      </div>
+      <div class="body">
+        <div class="tagrow"><span class="tag">Beginner friendly</span><span class="tag w">New flow</span></div>
+        <h2>B · Wizard</h2>
+        <p>One step at a time: firmware → mods → build. The mods step keeps a live “your build” summary beside the list.</p>
+        <ul>
+          <li>Stepper, big cards, fewer decisions per screen</li>
+          <li>Summary of every choice before building</li>
+          <li>Back/Continue navigation</li>
+        </ul>
+        <a class="open" href="b-wizard.html">Open mockup B →</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="schem">
+        <div class="col">
+          <div class="row h8" style="flex:none"><div class="b" style="width:30%"></div><div class="b accent" style="width:16%;margin-left:auto"></div></div>
+          <div class="row">
+            <div class="col thin"><div class="b fill"></div></div>
+            <div class="col">
+              <div class="b fill"></div>
+              <div class="b" style="flex:.55"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="body">
+        <div class="tagrow"><span class="tag">Power users</span><span class="tag w">Dense</span></div>
+        <h2>C · Studio</h2>
+        <p>A master–detail workspace: browse the mod list on the left, configure the selected mod on the right, with the log docked below.</p>
+        <ul>
+          <li>One mod at a time, with room for options</li>
+          <li>Tone-curve preview right in the detail pane</li>
+          <li>Console-style activity dock (dark by default)</li>
+        </ul>
+        <a class="open" href="c-studio.html">Open mockup C →</a>
+      </div>
+    </article>
+
+  </div>
+
+  <p class="notes">
+    <b>Notes.</b> The mockups use a representative subset of the mod pack (the working copy of
+    <b>builder/mods.json</b> has 21 entries, but the app ships more), so the selection counters are
+    deliberately not tied to a total. Colours are the app’s own light/dark palette.
+    Tip: hover a mod row in A or B, or toggle a switch to see the count update.
+    Next step: pick a direction and I can implement it in tkinter.
+  </p>
+</div>
+</body>
+</html>

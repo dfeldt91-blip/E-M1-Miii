@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup A · Workspace</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --border:#dfe4ee; --text:#1c2333; --muted:#64708a;
+    --accent:#4f46e5; --accent-2:#4338ca; --accent-text:#ffffff;
+    --success:#0f9d58; --warn:#b26a00; --error:#c62828;
+    --field:#ffffff; --field-border:#cbd3e1; --log:#fbfcfe;
+    --shadow:0 1px 2px rgba(20,30,60,.05), 0 8px 24px rgba(20,30,60,.06);
+  }
+  [data-theme="dark"]{
+    --bg:#141824; --card:#1c2230; --border:#2b3446; --text:#e8ecf5; --muted:#9aa6bf;
+    --accent:#7c83ff; --accent-2:#6873f0; --accent-text:#0b1020;
+    --success:#5bd68b; --warn:#ffcc66; --error:#ff8080;
+    --field:#232b3a; --field-border:#3a465d; --log:#151b28;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,p{margin:0}
+  .muted{color:var(--muted)}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+
+  .app{max-width:1440px;margin:0 auto;padding:20px 24px 16px;display:flex;flex-direction:column;gap:16px;min-height:100%}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{
+    width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--accent-text);
+    box-shadow:var(--shadow);
+  }
+  .brand h1{font-size:18px;font-weight:700;letter-spacing:-.2px}
+  .brand p{font-size:12.5px;color:var(--muted)}
+  .topbar-right{display:flex;align-items:center;gap:10px}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;
+    padding:5px 11px;border-radius:999px;border:1px solid var(--border);color:var(--muted);background:var(--card);
+  }
+  .pill.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent);background:color-mix(in srgb,var(--warn) 9%,var(--card))}
+  .icon-btn{
+    width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--card);
+    color:var(--text);cursor:pointer;font-size:15px;display:grid;place-items:center;
+  }
+  .icon-btn:hover{border-color:var(--field-border)}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:16px;align-items:start;flex:1}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;
+    box-shadow:var(--shadow);
+  }
+
+  /* ---------- mods panel ---------- */
+  .mods{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .mods-head{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 0}
+  .mods-head h2{font-size:16px;font-weight:700}
+  .mods-head p{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .count{
+    font-size:12px;font-weight:700;color:var(--accent);
+    background:color-mix(in srgb,var(--accent) 10%,transparent);
+    padding:5px 10px;border-radius:999px;white-space:nowrap;
+  }
+  .toolbar{display:flex;gap:10px;padding:14px 20px 12px;align-items:center}
+  .search{
+    flex:1;display:flex;align-items:center;gap:8px;background:var(--field);
+    border:1px solid var(--field-border);border-radius:9px;padding:7px 10px;color:var(--muted);
+  }
+  .search input{
+    border:0;outline:0;background:transparent;color:var(--text);flex:1;font:inherit;font-size:13px;
+  }
+  .segments{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:2px;gap:2px}
+  .segments button{
+    border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:600;
+    padding:5px 10px;border-radius:7px;cursor:pointer;
+  }
+  .segments button.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+  .mod-list{overflow:auto;padding:0 8px 8px;flex:1;min-height:0}
+  .mod-list::-webkit-scrollbar{width:10px}
+  .mod-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px;border:3px solid var(--card)}
+  .group-label{
+    font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+    padding:14px 12px 6px;
+  }
+  .mod{
+    display:flex;gap:14px;align-items:flex-start;padding:11px 12px;border-radius:10px;cursor:pointer;
+    border:1px solid transparent;
+  }
+  .mod:hover{background:color-mix(in srgb,var(--bg) 60%,transparent)}
+  .mod:has(input:checked){background:color-mix(in srgb,var(--accent) 4%,transparent);border-color:color-mix(in srgb,var(--accent) 14%,transparent)}
+  .mod-main{flex:1;min-width:0}
+  .mod-title{font-weight:600;font-size:13.5px}
+  .mod-desc{font-size:12.5px;color:var(--muted);margin-top:1px;max-width:64ch}
+  .mod-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .mod-opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;align-items:center}
+  .field{
+    display:flex;align-items:center;gap:6px;background:var(--field);border:1px solid var(--field-border);
+    border-radius:7px;padding:4px 8px;font-size:12px;color:var(--muted);
+  }
+  .field b{color:var(--text);font-weight:600}
+  .field input{border:0;outline:0;background:transparent;color:var(--text);font:inherit;width:120px}
+  .field input.num{width:38px;text-align:right}
+  .mini-btn{
+    border:1px solid var(--field-border);background:var(--card);color:var(--text);
+    font:inherit;font-size:12px;font-weight:600;padding:4px 9px;border-radius:7px;cursor:pointer;
+  }
+  .mini-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+    padding:2px 8px;border-radius:999px;color:var(--muted);
+    background:color-mix(in srgb,var(--muted) 12%,transparent);
+  }
+  .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .chip.ok{color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
+  .chip.test{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+  .chip.new{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .chip.plain::before{display:none}
+
+  .switch{position:relative;flex:none;margin-top:2px}
+  .switch input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+  .switch i{
+    display:block;width:38px;height:22px;border-radius:999px;background:var(--field-border);
+    transition:background .15s;position:relative;
+  }
+  .switch i::after{
+    content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;
+    background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .switch input:checked + i{background:var(--accent)}
+  .switch input:checked + i::after{transform:translateX(16px)}
+  .switch input:focus-visible + i{outline:2px solid var(--accent);outline-offset:2px}
+
+  .mods-foot{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:10px 20px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--bg) 40%,var(--card));
+  }
+  .link{background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;padding:2px 4px}
+  .link:hover{color:var(--accent)}
+
+  /* ---------- right rail ---------- */
+  .rail{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
+  .rail .card{padding:16px 16px 14px}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .card-head h3{font-size:13px;font-weight:700}
+  .card-head span{font-size:11.5px;color:var(--muted);font-weight:600}
+
+  .fw-status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 18%,transparent)}
+  .path{
+    margin-top:8px;font-size:11px;color:var(--muted);background:var(--bg);border:1px solid var(--border);
+    border-radius:7px;padding:7px 8px;word-break:break-all;line-height:1.5;
+  }
+  .progress{height:6px;border-radius:99px;background:var(--border);margin-top:12px;overflow:hidden}
+  .progress i{display:block;height:100%;width:100%;border-radius:99px;background:var(--success)}
+  .row{display:flex;gap:8px;margin-top:12px}
+  .btn{
+    border:1px solid var(--field-border);background:var(--card);color:var(--text);font:inherit;
+    font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:8px;cursor:pointer;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+  .btn.primary{
+    background:var(--accent);border-color:var(--accent);color:var(--accent-text);width:100%;
+    padding:10px 12px;font-size:13px;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent);
+  }
+  .btn.primary:hover{background:var(--accent-2);color:var(--accent-text)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .build .save-row{display:flex;gap:6px;margin-top:6px}
+  .build .save-row .field{flex:1;min-width:0}
+  .build .save-row .field input{width:100%;font-size:11.5px}
+  .version-line{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:12px 2px 10px}
+  .version-line b{color:var(--text)}
+
+  .activity .log{
+    background:var(--log);border:1px solid var(--border);border-radius:9px;
+    padding:10px;font-size:11.5px;line-height:1.65;max-height:150px;overflow:auto;
+    font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--muted);
+  }
+  .log .t{color:color-mix(in srgb,var(--muted) 70%,transparent)}
+  .log .ok{color:var(--success)}
+  .log .hi{color:var(--text)}
+
+  .statusbar{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);padding:0 4px}
+  .statusbar b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
+          <circle cx="12" cy="13" r="3.4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>E-M1 III Mod Builder</h1>
+        <p>Custom firmware for the OM-D E-M1 Mark III</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill warn">Unofficial · flash at your own risk</span>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- ---------------- mods ---------------- -->
+    <main class="mods card">
+      <div class="mods-head">
+        <div>
+          <h2>Mods</h2>
+          <p>Choose what to change</p>
+        </div>
+        <span class="count" id="count">7 selected</span>
+      </div>
+
+      <div class="toolbar">
+        <label class="search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search" placeholder="Search mods…">
+        </label>
+        <div class="segments">
+          <button class="on">All</button>
+          <button>Selected</button>
+          
+        </div>
+      </div>
+
+      <div class="mod-list" id="list">
+
+        <div class="group-label">Image quality</div>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Extra Tone Curves in Gradation</div>
+            <div class="mod-desc">19 extra curves (Faded Matte, Cine Rolloff, Slide Film…) plus Custom1/2 slots. Design your own curve in the app.</div>
+            <div class="mod-opts">
+              <span class="field">Custom 1 <input value="0:30 128:128 255:235" readonly></span>
+              <button class="mini-btn">Edit curve…</button>
+            </div>
+            <div class="mod-meta"><span class="chip plain">Gradation menu</span></div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Gradation for Art Filters (SCP)</div>
+            <div class="mod-desc">Applies the selected Gradation to Art Filters, like Picture Profiles. Requires Extra Tone Curves.</div>
+            <div class="mod-meta"><span class="chip plain">Needs: Tone Curves</span></div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Saturation −2 = zero (monochrome)</div>
+            <div class="mod-desc">Picture Mode Saturation −2 becomes fully desaturated. −1, 0, +1 and +2 stay stock.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Linear Sharpness</div>
+            <div class="mod-desc">Sharpness becomes a straight 0–100% scale: −2 off, −1 25%, 0 50%, +1 75%, +2 100%.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Custom White Border Art Effect</div>
+            <div class="mod-desc">The frame art effect becomes a clean white border. Size is set here.</div>
+            <div class="mod-opts">
+              <span class="field">Border width <input class="num" value="3"> %</span>
+            </div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Monochrome Key Line Art Filter</div>
+            <div class="mod-desc">Changes Key Line II from colour to monochrome.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <div class="group-label">Shooting</div>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">XPAN Aspect (65:24) with XPAN icons</div>
+            <div class="mod-desc">Adds a 65:24 Panorama aspect (menu, live-view frame, AF areas, ORF) with XPAN icons in the SCP.</div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">In-Camera Focus Stacking</div>
+            <div class="mod-desc">Allows focus stacking with all AF lenses.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Flash in Handheld High Resolution</div>
+            <div class="mod-desc">Fill and manual flash with Handheld High Res. Flash must be TTL.</div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Digital Teleconverter in High Res</div>
+            <div class="mod-desc">Keeps DTC enabled in the drive modes where stock forces it off, including High Res.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Art Filters in High Resolution</div>
+            <div class="mod-desc">Art filters in High Res. JPEG gets colour and tone; soft focus and frames don’t work yet.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">AUTO ISO Down to L64</div>
+            <div class="mod-desc">ISO-Auto floor drops to ISO 64. In P/A/S set Default to 200 for no floor.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">AUTO ISO Upper Limit up to 25600</div>
+            <div class="mod-desc">Adds 12800 and 25600 to the ISO-Auto upper limit in photo and movie.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Mechanical Single checkbox in j/Y Settings</div>
+            <div class="mod-desc">Adds a labelled “Single” checkbox in Custom Menu D2; unchecking hides Single in the SCP Drive picker.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <div class="group-label">Menus &amp; display</div>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">SCP Main Menu</div>
+            <div class="mod-desc">The SCP bottom-right cell (Button Function) opens the main menu, titled “Menu”.</div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+        <div class="group-label">Buttons &amp; dials</div>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">More Arrow-Key Functions</div>
+            <div class="mod-desc">The arrow keys can be assigned 25 functions for stills and 15 for movies.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Picture Mode on Custom Button</div>
+            <div class="mod-desc">Adds Picture Mode to the Custom Button Function picker; the button cycles Art Filters.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Video Modes in C1–C4 Custom Dial</div>
+            <div class="mod-desc">Video modes can be saved to C1–C4; that slot then opens in video.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <div class="group-label">Video</div>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Video Recording Limit Set to 9 Hours</div>
+            <div class="mod-desc">Raises the 29-minute limit to 9 hours. The camera still splits at the file-size limit.</div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+        <div class="group-label">Files &amp; owner</div>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Underscore (_) in Custom Filename</div>
+            <div class="mod-desc">Edit Filename also offers “_” after Z, for sRGB and Adobe RGB.</div>
+          </div>
+          <span class="switch"><input type="checkbox"><i></i></span>
+        </label>
+
+        <label class="mod">
+          <div class="mod-main">
+            <div class="mod-title">Text at Top of Main Menu</div>
+            <div class="mod-desc">“Shooting Menu 1” shows your own text instead. Survives a factory reset.</div>
+            <div class="mod-opts">
+              <span class="field">Owner text <input value="DANIEL · 555 0100"></span>
+            </div>
+            <div class="mod-meta"><span class="chip plain">36 chars max</span></div>
+          </div>
+          <span class="switch"><input type="checkbox" checked><i></i></span>
+        </label>
+
+      </div>
+
+      <div class="mods-foot">
+        <div>
+          <button class="link">Select all</button>
+          <button class="link">Select none</button>
+        </div>
+        <button class="link">Reset to defaults</button>
+      </div>
+    </main>
+
+    <!-- ---------------- rail ---------------- -->
+    <aside class="rail">
+
+      <section class="card">
+        <div class="card-head"><h3>Firmware</h3><span>Official 1.6</span></div>
+        <div class="fw-status"><span class="dot"></span> Ready · checksum verified</div>
+        <div class="path mono">~/.em1iii-mod-builder/OLY_E_139_1600_0000_0000.BIN</div>
+        <div class="progress"><i></i></div>
+        <div class="row">
+          <button class="btn" disabled>Download from OM</button>
+          <button class="btn ghost">Use my file…</button>
+        </div>
+      </section>
+
+      <section class="card build">
+        <div class="card-head"><h3>Build</h3><span>E1399999.BIN</span></div>
+        <div class="muted" style="font-size:12px">Save to</div>
+        <div class="save-row">
+          <span class="field mono"><input value="~/E-M1III-firmware"></span>
+          <button class="btn">…</button>
+        </div>
+        <div class="version-line"><span>Firmware version</span><b>1.601</b></div>
+        <button class="btn primary">Build E1399999.BIN</button>
+      </section>
+
+      <section class="card activity">
+        <div class="card-head"><h3>Activity</h3><button class="link">Clear</button></div>
+        <div class="log">
+          <div><span class="t">14:02</span> Firmware ready: <span class="hi">OLY_E_139_1600_0000_0000.BIN</span></div>
+          <div><span class="t">14:02</span> SHA-256 verified against OM’s file</div>
+          <div><span class="t">14:03</span> Building version 1.601 with 7 mod(s)…</div>
+          <div><span class="t">14:03</span> Wrote <span class="hi">~/E-M1III-firmware/E1399999.BIN</span></div>
+          <div><span class="t">14:03</span> <span class="ok">Done · 104.7 MB · ready to copy to the card</span></div>
+        </div>
+      </section>
+
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <span><b id="footCount">7</b> mods selected · from your mod pack</span>
+    <span>Version 1.601 · <span class="mono">~/E-M1III-firmware</span></span>
+  </footer>
+</div>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  const boxes = [...document.querySelectorAll('.mod input[type=checkbox]')];
+  const count = document.getElementById('count');
+  const foot = document.getElementById('footCount');
+  function update() {
+    const n = boxes.filter(b => b.checked).length;
+    count.textContent = `${n} selected`;
+    foot.textContent = n;
+  }
+  boxes.forEach(b => b.addEventListener('change', update));
+
+  document.getElementById('search').addEventListener('input', e => {
+    const q = e.target.value.toLowerCase();
+    document.querySelectorAll('.mod').forEach(m => {
+      m.style.display = m.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+    document.querySelectorAll('.group-label').forEach(g => {
+      let n = g.nextElementSibling, any = false;
+      while (n && !n.classList.contains('group-label')) {
+        if (n.classList.contains('mod') && n.style.display !== 'none') any = true;
+        n = n.nextElementSibling;
+      }
+      g.style.display = any ? '' : 'none';
+    });
+  });
+</script>
+</body>
+</html>
