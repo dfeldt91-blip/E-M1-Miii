@@ -496,7 +496,7 @@ def card(parent, title, subtitle=None):
 
 def gui():
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
+    from tkinter import colorchooser, filedialog, messagebox, ttk
     import modcore
 
     root = tk.Tk()
@@ -558,6 +558,8 @@ def gui():
     chosen = set(s.get("mods", []))
     vars_ = {}
     by_id = {m["id"]: m for m in pack["mods"]}
+    unavailable = {m["id"] for m in pack["mods"]
+                   if m["generator"] and m["generator"] not in modcore.GENERATORS}
 
     def update_count():
         count.config(text="%d of %d selected" % (sum(v.get() for v in vars_.values()), len(pack["mods"])))
@@ -565,7 +567,8 @@ def gui():
     def toggled(mid):
         if vars_[mid].get():
             for r in by_id[mid]["requires"]:
-                vars_[r].set(True)
+                if r not in unavailable:
+                    vars_[r].set(True)
         else:
             for m in pack["mods"]:
                 if mid in m["requires"]:
@@ -574,12 +577,17 @@ def gui():
 
     opt_vars = {}
     for i, m in enumerate(pack["mods"]):
-        v = tk.BooleanVar(value=m["id"] in chosen)
+        ok = m["id"] not in unavailable
+        v = tk.BooleanVar(value=m["id"] in chosen and ok)
         vars_[m["id"]] = v
-        ttk.Checkbutton(inner, text=m["title"], variable=v, style="Card.TCheckbutton",
-                        command=lambda k=m["id"]: toggled(k)).grid(
-            row=2 * i, column=0, sticky="w", pady=(6, 0))
+        cb = ttk.Checkbutton(inner, text=m["title"], variable=v, style="Card.TCheckbutton",
+                             command=lambda k=m["id"]: toggled(k))
+        cb.grid(row=2 * i, column=0, sticky="w", pady=(6, 0))
+        if not ok:
+            cb.state(["disabled"])
         note = m["description"]
+        if not ok:
+            note += "\nNot in this build: this mod's generator is not in the repository yet."
         if m["requires"]:
             note += "  Needs: " + ", ".join(by_id[r]["title"] for r in m["requires"]) + "."
         ttk.Label(inner, text=note, style="CardMuted.TLabel", wraplength=520,
@@ -598,6 +606,22 @@ def gui():
                     ttk.Combobox(of, textvariable=var, values=labels, state="readonly",
                                  width=16).pack(side="top", anchor="e", padx=4)
                     continue
+                if o.get("rgb"):
+                    var = tk.StringVar(value=str(saved))
+                    opt_vars[(m["id"], name)] = (var, "text")
+                    ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="top", anchor="e")
+                    row = ttk.Frame(of, style="Card.TFrame")
+                    row.pack(side="top", anchor="e", padx=4)
+                    swatch = tk.Label(row, width=3, bd=1, relief="solid", bg=var.get() or p["field"])
+
+                    def pick_colour(v=var, sw=swatch):
+                        _rgb, hexa = colorchooser.askcolor(color=v.get() or None, parent=root)
+                        if hexa:
+                            v.set(hexa.upper())
+                            sw.config(bg=hexa)
+                    ttk.Button(row, text="Pick...", command=pick_colour).pack(side="left")
+                    swatch.pack(side="left", padx=(4, 0))
+                    continue
                 if o.get("text"):
                     var = tk.StringVar(value=str(saved))
                     opt_vars[(m["id"], name)] = (var, "text")
@@ -611,8 +635,11 @@ def gui():
                 var = tk.StringVar(value=str(saved))
                 opt_vars[(m["id"], name)] = (var, None)
                 ttk.Label(of, text=o["label"] + ":", style="CardMuted.TLabel").pack(side="left")
-                ttk.Spinbox(of, textvariable=var, from_=o["min"], to=o["max"],
-                            increment=o.get("step", 0.5), width=5).pack(side="left", padx=4)
+                if "min" in o and "max" in o:
+                    ttk.Spinbox(of, textvariable=var, from_=o["min"], to=o["max"],
+                                increment=o.get("step", 0.5), width=5).pack(side="left", padx=4)
+                else:
+                    ttk.Entry(of, textvariable=var, width=8).pack(side="left", padx=4)
 
     actions = ttk.Frame(inner, style="Card.TFrame")
     actions.grid(row=2 * len(pack["mods"]), column=0, sticky="w", pady=8)
@@ -622,7 +649,9 @@ def gui():
                command=lambda: set_all(False)).pack(side="left", padx=8)
 
     def set_all(val):
-        for v in vars_.values():
+        for mid, v in vars_.items():
+            if val and mid in unavailable:
+                continue
             v.set(val)
         update_count()
 
