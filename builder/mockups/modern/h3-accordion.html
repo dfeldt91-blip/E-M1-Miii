@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H3 · Accordion</title>
+<style>
+  :root{
+    --bg:#f7f7f4; --surface:#ffffff; --surface-2:#f1f1ee; --console:#fbfbf9;
+    --text:#161618; --muted:#7f7f7b; --dim:#a6a6a1;
+    --line:rgba(20,20,22,.09); --line-soft:rgba(20,20,22,.055); --field:rgba(20,20,22,.045);
+    --btn:#161618; --btn-text:#ffffff; --ok:#3d9a5f; --curve:#1e8f55; --grid:rgba(20,20,22,.08);
+    --shadow:0 1px 2px rgba(0,0,0,.04), 0 18px 40px rgba(0,0,0,.07);
+    color-scheme:light;
+  }
+  [data-theme="dark"]{
+    --bg:#0f0f11; --surface:#161619; --surface-2:#1b1b1f; --console:#121214;
+    --text:#f2f2f0; --muted:#8a8a90; --dim:#5d5d63;
+    --line:rgba(255,255,255,.08); --line-soft:rgba(255,255,255,.05); --field:rgba(255,255,255,.05);
+    --btn:#f2f2f0; --btn-text:#111113; --ok:#5cc98a; --curve:#5fd397; --grid:rgba(255,255,255,.065);
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 18px 40px rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:-.004em;
+  }
+  h1,h2,h3,p{margin:0}
+  button{font:inherit;color:inherit}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:10.5px;letter-spacing:0}
+
+  .wrap{max-width:1020px;margin:0 auto;padding:0 26px 140px}
+  .top{display:flex;align-items:center;justify-content:space-between;padding:24px 0 0}
+  .wordmark{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650}
+  .glyph{width:18px;height:18px;border-radius:6px;background:var(--text);display:grid;place-items:center}
+  .glyph::after{content:"";width:7px;height:7px;border-radius:2px;background:var(--bg)}
+  .top-right{display:flex;align-items:center;gap:8px}
+  .ver{color:var(--muted);margin-right:4px}
+  .icon{border:0;background:none;color:var(--muted);cursor:pointer;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:15px}
+  .icon:hover{background:var(--field);color:var(--text)}
+
+  .head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-top:38px;flex-wrap:wrap}
+  .head h1{font-size:27px;font-weight:640;letter-spacing:-.035em;line-height:1.1}
+  .head .sub{color:var(--muted);font-size:12px;margin-top:6px}
+  .search{display:flex;align-items:center;gap:8px;height:32px;padding:0 11px;min-width:210px;border-radius:9px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+  .search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:12.5px}
+  .search input::placeholder{color:var(--muted)}
+  .search:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--text) 22%,transparent)}
+
+  section{margin-top:26px}
+  section > h2{font-size:9.5px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:0 0 8px 1px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:8px}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px 11px;
+    display:flex;align-items:flex-start;justify-content:space-between;gap:9px;min-height:52px;cursor:pointer;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .card:hover{border-color:color-mix(in srgb,var(--text) 22%,transparent)}
+  .card.open{box-shadow:0 0 0 1.5px var(--text)}
+  .card .t{font-size:12.5px;font-weight:550;line-height:1.35;padding-top:1px}
+
+  .switch{position:relative;flex:none;cursor:pointer;margin-top:1px}
+  .switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+  .switch i{display:block;width:31px;height:18px;border-radius:99px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line);transition:background .18s}
+  .switch i::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--text);opacity:.5;transition:transform .18s, background .18s, opacity .18s}
+  .switch input:checked + i{background:var(--ok);box-shadow:none}
+  .switch input:checked + i::after{transform:translateX(13px);background:#fff;opacity:1}
+
+  /* inline expando */
+  .expando{
+    grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:13px;
+    padding:14px 16px 15px;box-shadow:var(--shadow);
+  }
+  .exp-head{display:flex;align-items:center;gap:12px}
+  .exp-head .kicker{font-size:9.5px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .exp-head h3{font-size:16px;font-weight:620;letter-spacing:-.02em}
+  .exp-head .switch{margin-left:auto}
+  .exp-sub{color:var(--muted);font-size:12px;margin-top:3px}
+  .exp-body{margin-top:13px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+  .exp-body.single{grid-template-columns:1fr}
+  .exp-block{display:none;flex-direction:column;gap:9px}
+  .exp-block.show{display:flex}
+
+  .graph{background:var(--console);border:1px solid var(--line-soft);border-radius:10px;padding:6px}
+  .graph svg{display:block;width:100%;height:auto}
+  .grid line{stroke:var(--grid)}
+  .diag{stroke:var(--line);stroke-dasharray:3 4}
+  .tone{fill:none;stroke:var(--curve);stroke-width:2.2;stroke-linejoin:round}
+  .pnt{fill:var(--curve)}
+  .pnt-in{fill:var(--console)}
+  .preview{margin:0}
+  .preview svg{display:block;width:100%;height:auto;border-radius:10px}
+  .preview figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;color:var(--muted)}
+  .cap-actions{display:flex;gap:11px}
+  .opt-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .opt-title{font-size:12px;font-weight:600}
+  .opt-head .mono{color:var(--muted)}
+  .link{border:0;background:none;padding:0;color:var(--muted);cursor:pointer;font-size:11px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+  .link:hover{color:var(--text)}
+  .opt-head .link{margin-left:auto}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{height:25px;padding:0 9px;border:0;border-radius:6px;background:var(--field);color:var(--muted);font-size:11px;font-weight:550;cursor:pointer}
+  .chip:hover{color:var(--text)}
+  .seg{display:inline-flex;background:var(--field);border-radius:7px;padding:2px;gap:2px}
+  .seg button{border:0;background:none;color:var(--muted);font-size:11px;font-weight:550;padding:3px 12px;border-radius:5px;cursor:pointer}
+  .seg button.on{background:var(--surface-2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+  .swatch-big{width:30px;height:30px;border-radius:8px;background:var(--c,#e5b93f);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  .swatch-row{display:flex;align-items:center;gap:10px}
+  .swatches{display:flex;gap:6px}
+  .swatches button{width:20px;height:20px;border-radius:5px;border:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+  .stepper{display:inline-flex;align-items:center;gap:2px;background:var(--field);border-radius:7px;padding:2px;width:max-content}
+  .stepper button{width:24px;height:22px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:5px;font-size:13px}
+  .stepper span{min-width:30px;text-align:center;font-size:11.5px;font-weight:600}
+  .textfield{width:100%;border:0;outline:0;background:var(--field);color:var(--text);font:inherit;font-size:12px;border-radius:7px;padding:7px 9px}
+  .none{color:var(--muted);font-size:12px}
+
+  .dock{
+    position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 84%,transparent);
+    -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+    border-top:1px solid var(--line);
+  }
+  .dock-in{max-width:1020px;margin:0 auto;padding:12px 26px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .dock-left{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;min-width:0}
+  .dock-left b{color:var(--text);font-weight:600}
+  .sep{width:1px;height:14px;background:var(--line)}
+  .path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .primary{border:0;border-radius:9px;background:var(--btn);color:var(--btn-text);font-size:13px;font-weight:600;padding:9px 16px;cursor:pointer;white-space:nowrap;transition:opacity .15s}
+  .primary:hover{opacity:.85}
+  @media (max-width:720px){ .exp-body{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="wordmark"><span class="glyph"></span>Mod Builder</div>
+    <div class="top-right">
+      <span class="ver mono">1.601</span>
+      <button class="icon" id="themeBtn" aria-label="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <div class="head">
+    <div>
+      <h1>Mods</h1>
+      <div class="sub"><span id="onCount">7</span> on · E-M1 Mark III · firmware 1.6</div>
+    </div>
+    <label class="search">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" placeholder="Search" aria-label="Search mods">
+    </label>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<footer class="dock">
+  <div class="dock-in">
+    <div class="dock-left"><span><b id="dockCount">7</b> mods</span><span class="sep"></span><span class="mono path">~/E-M1III-firmware</span></div>
+    <button class="primary">Build firmware →</button>
+  </div>
+</footer>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  const MODS = [
+    ['panorama', 'XPAN Aspect', 'Shooting', 1, 'none', ''],
+    ['aspect_2to1', '2:1 Aspect', 'Shooting', 0, 'none', ''],
+    ['stack_any_lens', 'Focus Stacking', 'Shooting', 0, 'none', ''],
+    ['hhrs_flash', 'Handheld High Res Flash', 'Shooting', 1, 'none', ''],
+    ['dtc_highres', 'Digital Teleconverter in High Res', 'Shooting', 0, 'none', ''],
+    ['dtc_cycle', 'DTC 1× / 2× / 3× Cycle', 'Shooting', 0, 'none', ''],
+    ['hires_art', 'Art Filters in High Res', 'Shooting', 0, 'none', ''],
+    ['iso_auto_low', 'Auto ISO Floor L64', 'Shooting', 0, 'none', ''],
+    ['iso_auto_high', 'Auto ISO Ceiling 25600', 'Shooting', 0, 'none', ''],
+    ['drive_single_toggle', 'Mechanical Single Toggle', 'Shooting', 0, 'none', ''],
+    ['art_gradation', 'Extra Tone Curves', 'Image quality', 1, 'curve', '19 curves + two custom slots.'],
+    ['white_frame', 'White Border', 'Image quality', 1, 'number', ''],
+    ['menu_colour', 'Menu Highlight Color', 'Image quality', 1, 'colour', ''],
+    ['lv_overlay_alpha', 'Live View Transparency', 'Image quality', 0, 'choice', ''],
+    ['keyline_mono', 'Key Line Mono', 'Image quality', 0, 'none', ''],
+    ['sat_zero', 'Saturation −2 = Zero', 'Image quality', 0, 'none', ''],
+    ['sharp_scale', 'Linear Sharpness', 'Image quality', 0, 'none', ''],
+    ['scp_menu', 'SCP Main Menu', 'Menus', 1, 'none', ''],
+    ['arrow_keys', 'Arrow-Key Options', 'Buttons', 0, 'none', ''],
+    ['picture_mode_button', 'Picture Mode Button', 'Buttons', 0, 'none', ''],
+    ['cmode_video', 'Video in C1–C4', 'Buttons', 0, 'none', ''],
+    ['rec_limit', '9-Hour Recording Limit', 'Video', 1, 'none', ''],
+    ['filename_underscore', 'Underscore Filename', 'Files & owner', 0, 'none', ''],
+    ['owner_title', 'Owner Text', 'Files & owner', 0, 'text', ''],
+  ];
+  const on = Object.fromEntries(MODS.map(m => [m[0], !!m[3]]));
+  const KINDS = ['curve', 'colour', 'choice', 'number', 'text', 'none'];
+  let open = 'art_gradation';
+  let query = '';
+
+  function optionBlock(kind) {
+    const map = { curve: 'opt-curve', colour: 'opt-colour', choice: 'opt-choice', number: 'opt-number', text: 'opt-text', none: 'opt-none' };
+    const shown = map[kind];
+    return `
+      <div class="exp-block ${shown === 'opt-curve' ? 'show' : ''}" data-kind="curve">
+        <div class="opt-head"><span class="opt-title">Custom curve 1</span><span class="mono">0:30 128:128 255:235</span><button class="link">Full editor…</button></div>
+        <div class="graph">
+          <svg viewBox="0 0 220 220" aria-label="Tone curve">
+            <g class="grid" stroke-width="1">
+              <line x1="10" y1="10" x2="10" y2="210"/><line x1="60" y1="10" x2="60" y2="210"/><line x1="110" y1="10" x2="110" y2="210"/><line x1="160" y1="10" x2="160" y2="210"/><line x1="210" y1="10" x2="210" y2="210"/>
+              <line x1="10" y1="10" x2="210" y2="10"/><line x1="10" y1="60" x2="210" y2="60"/><line x1="10" y1="110" x2="210" y2="110"/><line x1="10" y1="160" x2="210" y2="160"/><line x1="10" y1="210" x2="210" y2="210"/>
+            </g>
+            <line class="diag" x1="10" y1="210" x2="210" y2="10"/>
+            <polyline class="tone" points="10,186.5 60.2,145.7 110.4,109.6 160.6,64.1 210,33.5"/>
+            <g class="pnt"><circle cx="10" cy="186.5" r="4"/><circle cx="60.2" cy="145.7" r="4"/><circle cx="110.4" cy="109.6" r="4"/><circle cx="160.6" cy="64.1" r="4"/><circle cx="210" cy="33.5" r="4"/></g>
+            <g class="pnt-in"><circle cx="10" cy="186.5" r="1.4"/><circle cx="60.2" cy="145.7" r="1.4"/><circle cx="110.4" cy="109.6" r="1.4"/><circle cx="160.6" cy="64.1" r="1.4"/><circle cx="210" cy="33.5" r="1.4"/></g>
+          </svg>
+        </div>
+        <div class="chips"><button class="chip">Preset…</button><button class="chip">Reset</button></div>
+      </div>
+      <div class="exp-block ${shown === 'opt-colour' ? 'show' : ''}" data-kind="colour">
+        <div class="opt-head"><span class="opt-title">Highlight color</span><span class="mono">#E5B93F</span><button class="link">Pick…</button></div>
+        <div class="swatch-row"><span class="swatch-big" style="--c:#e5b93f"></span>
+          <div class="swatches"><button style="--c:#e5b93f" aria-label="Amber"></button><button style="--c:#ff5c35" aria-label="Orange"></button><button style="--c:#5fd397" aria-label="Green"></button><button style="--c:#7c83ff" aria-label="Indigo"></button><button style="--c:#ffffff" aria-label="White"></button></div>
+        </div>
+      </div>
+      <div class="exp-block ${shown === 'opt-choice' ? 'show' : ''}" data-kind="choice">
+        <div class="opt-head"><span class="opt-title">Overlay level</span><span class="mono">50 %</span></div>
+        <div class="seg"><button>25</button><button class="on">50</button><button>75</button></div>
+      </div>
+      <div class="exp-block ${shown === 'opt-number' ? 'show' : ''}" data-kind="number">
+        <div class="opt-head"><span class="opt-title">Border width</span><span class="mono">% of short side</span></div>
+        <div class="stepper"><button>−</button><span>3</span><button>+</button></div>
+      </div>
+      <div class="exp-block ${shown === 'opt-text' ? 'show' : ''}" data-kind="text">
+        <div class="opt-head"><span class="opt-title">Owner text</span><span class="mono">36 max</span></div>
+        <input class="textfield" value="DANIEL · 555 0100" aria-label="Owner text">
+      </div>
+      <div class="exp-block ${shown === 'opt-none' ? 'show' : ''}" data-kind="none"><p class="none">No options. On or off.</p></div>`;
+  }
+
+  const PREVIEW = `
+    <figure class="preview">
+      <svg viewBox="0 0 300 200" role="img" aria-label="Preview image">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4d6b6"/><stop offset=".55" stop-color="#e3b39c"/><stop offset="1" stop-color="#c3908c"/></linearGradient>
+          <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a1848c"/><stop offset="1" stop-color="#7c6374"/></linearGradient>
+        </defs>
+        <rect width="300" height="200" fill="url(#sky)"/>
+        <circle cx="214" cy="58" r="23" fill="#fff2da" opacity=".9"/>
+        <path d="M0 118 L48 82 L92 118 L128 96 L168 124 L210 92 L252 120 L300 96 V200 H0 Z" fill="url(#far)" opacity=".85"/>
+        <path d="M0 150 L38 124 L78 150 L118 118 L162 152 L206 126 L246 152 L300 128 V200 H0 Z" fill="#4f404b"/>
+        <path d="M0 172 L52 148 L104 174 L150 150 L206 176 L258 154 L300 172 V200 H0 Z" fill="#302831"/>
+        <rect y="184" width="300" height="16" fill="#232026"/>
+      </svg>
+      <figcaption><span class="mono">Preview</span><span class="cap-actions"><button class="link">Choose image…</button><button class="link">Show original</button></span></figcaption>
+    </figure>`;
+
+  function render() {
+    const host = document.getElementById('list');
+    host.innerHTML = '';
+    let group = '';
+    for (const [id, title, g, , kind, sub] of MODS) {
+      if (query && !title.toLowerCase().includes(query)) continue;
+      if (g !== group) {
+        group = g;
+        const sec = document.createElement('section');
+        sec.innerHTML = `<h2>${g}</h2><div class="grid"></div>`;
+        host.appendChild(sec);
+      }
+      const grid = host.lastElementChild.querySelector('.grid');
+      const card = document.createElement('div');
+      card.className = 'card' + (id === open ? ' open' : '');
+      card.dataset.id = id;
+      card.innerHTML = `<span class="t">${title}</span><label class="switch"><input type="checkbox" ${on[id] ? 'checked' : ''} aria-label="${title}"><i></i></label>`;
+      card.addEventListener('click', e => {
+        if (e.target.closest('.switch')) return;
+        open = open === id ? null : id;
+        render();
+      });
+      card.querySelector('input').addEventListener('change', e => {
+        on[id] = e.target.checked;
+        updateCounts();
+      });
+      grid.appendChild(card);
+
+      if (id === open) {
+        const exp = document.createElement('div');
+        exp.className = 'expando';
+        exp.innerHTML = `
+          <div class="exp-head">
+            <div><div class="kicker">${g}</div><h3>${title}</h3></div>
+            <label class="switch"><input type="checkbox" ${on[id] ? 'checked' : ''} aria-label="Enable ${title}"><i></i></label>
+          </div>
+          ${sub ? `<p class="exp-sub">${sub}</p>` : ''}
+          <div class="exp-body ${kind === 'curve' ? '' : 'single'}">
+            <div class="exp-blocks" style="display:contents">${optionBlock(kind)}</div>
+            ${kind === 'curve' ? PREVIEW : ''}
+          </div>`;
+        exp.querySelector('.exp-head .switch input').addEventListener('change', e => {
+          on[id] = e.target.checked;
+          render(); updateCounts();
+        });
+        grid.appendChild(exp);
+      }
+    }
+  }
+
+  function updateCounts() {
+    const n = Object.values(on).filter(Boolean).length;
+    document.getElementById('onCount').textContent = n;
+    document.getElementById('dockCount').textContent = n;
+  }
+
+  document.getElementById('q').addEventListener('input', e => { query = e.target.value.toLowerCase(); render(); });
+
+  render();
+  updateCounts();
+</script>
+</body>
+</html>

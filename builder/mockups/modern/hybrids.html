@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery × Studio · five hybrids</title>
+<style>
+  :root{
+    --bg:#f4f4f1; --card:#ffffff; --text:#161618; --muted:#7d7d79;
+    --line:rgba(20,20,22,.09); --field:rgba(20,20,22,.045);
+    --shadow:0 1px 2px rgba(0,0,0,.04), 0 18px 44px rgba(0,0,0,.07);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f0f11; --card:#17171a; --text:#f1f1ef; --muted:#8a8a90;
+      --line:rgba(255,255,255,.09); --field:rgba(255,255,255,.05);
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 18px 44px rgba(0,0,0,.4);
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:-.005em;
+  }
+  h1,h2,p{margin:0}
+  .wrap{max-width:1080px;margin:0 auto;padding:52px 26px 60px}
+  .eyebrow{font-size:10.5px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:32px;font-weight:640;letter-spacing:-.035em;margin-top:10px}
+  .lede{color:var(--muted);margin-top:8px;max-width:64ch}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:13px;margin-top:32px}
+  .card{
+    display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+    border-radius:15px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .18s, box-shadow .18s;
+  }
+  .card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+  .schem{height:124px;border-bottom:1px solid var(--line);background:var(--bg);padding:13px;display:flex;gap:6px}
+  .b{background:var(--card);border:1px solid var(--line);border-radius:4px}
+  .ln{height:4px;border-radius:2px;background:var(--field)}
+  .col{display:flex;flex-direction:column;gap:5px;flex:1}
+  .row{display:flex;gap:5px}
+  .meta{padding:15px 16px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .num{font:10.5px ui-monospace,"SF Mono",monospace;color:var(--muted)}
+  h2{font-size:16px;font-weight:640;letter-spacing:-.02em}
+  .meta p{font-size:12.5px;color:var(--muted)}
+  .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:1px}
+  .tag{font-size:10.5px;font-weight:600;color:var(--muted);background:var(--field);border-radius:999px;padding:2px 8px}
+  .go{margin-top:auto;padding-top:5px;font-size:12px;font-weight:600}
+  .notes{margin-top:24px;color:var(--muted);font-size:12px;line-height:1.7;max-width:78ch}
+  .notes b{color:var(--text);font-weight:600}
+  .notes a{color:inherit;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Mod Builder · Gallery × Studio</div>
+  <h1>Five hybrids</h1>
+  <p class="lede">The card grid of Gallery, the focus of Studio. Five different ways to split the difference - pick the one that feels right and I'll build it.</p>
+
+  <div class="grid">
+
+    <a class="card" href="h1-split.html">
+      <div class="schem">
+        <div class="col">
+          <div class="row" style="gap:5px"><div class="b" style="height:18px;flex:1"></div><div class="b" style="height:18px;flex:1"></div><div class="b" style="height:18px;flex:1"></div></div>
+          <div class="row" style="gap:5px"><div class="b" style="height:18px;flex:1"></div><div class="b" style="height:18px;flex:1"></div><div class="b" style="height:18px;flex:1"></div></div>
+          <div class="row" style="gap:5px"><div class="b" style="height:18px;flex:1"></div><div class="b" style="height:18px;flex:1"></div><div class="b" style="height:18px;flex:1"></div></div>
+        </div>
+        <div class="b" style="width:32%;display:flex;flex-direction:column;gap:5px;padding:6px">
+          <div class="ln" style="width:60%"></div><div class="ln" style="width:80%"></div>
+          <div class="b" style="flex:1"></div><div class="b" style="height:10px"></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">01</span>
+        <h2>Split</h2>
+        <p>Full card grid, with Studio's detail panel as a permanent right-hand drawer for whatever you select.</p>
+        <div class="tags"><span class="tag">Grid first</span><span class="tag">Drawer</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+    <a class="card" href="h2-tripane.html">
+      <div class="schem">
+        <div class="col" style="flex:.55;gap:4px"><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln"></div><div class="ln" style="width:60%"></div></div>
+        <div class="col" style="flex:1.1">
+          <div class="row" style="gap:4px"><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div></div>
+          <div class="row" style="gap:4px"><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div></div>
+          <div class="row" style="gap:4px"><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div></div>
+        </div>
+        <div class="b" style="width:28%;padding:6px;display:flex;flex-direction:column;gap:4px">
+          <div class="ln" style="width:80%"></div><div class="b" style="flex:1"></div><div class="ln" style="width:50%"></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">02</span>
+        <h2>Tri-pane</h2>
+        <p>Studio's shell, Gallery's grid: category rail on the left, cards in the middle, inspector on the right, log below.</p>
+        <div class="tags"><span class="tag">Power use</span><span class="tag">Inspector</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+    <a class="card" href="h3-accordion.html">
+      <div class="schem">
+        <div class="col">
+          <div class="row" style="gap:5px"><div class="b" style="height:16px;flex:1"></div><div class="b" style="height:16px;flex:1"></div><div class="b" style="height:16px;flex:1"></div></div>
+          <div class="b" style="height:34px;border-color:color-mix(in srgb,var(--text) 40%,var(--line))"></div>
+          <div class="row" style="gap:5px"><div class="b" style="height:16px;flex:1"></div><div class="b" style="height:16px;flex:1"></div></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">03</span>
+        <h2>Accordion</h2>
+        <p>Cards that open in place: click one and it expands into a full-width Studio-style panel with its options and preview.</p>
+        <div class="tags"><span class="tag">One column</span><span class="tag">Inline</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+    <a class="card" href="h4-sheet.html">
+      <div class="schem" style="position:relative;align-items:center;justify-content:center">
+        <div class="col" style="opacity:.5">
+          <div class="row" style="gap:5px"><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div></div>
+          <div class="row" style="gap:5px"><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div><div class="b" style="height:14px;flex:1"></div></div>
+        </div>
+        <div class="b" style="position:absolute;width:58%;height:64%;background:var(--card);box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:4px;padding:7px">
+          <div class="ln" style="width:50%"></div>
+          <div class="row" style="gap:4px;flex:1"><div class="b" style="flex:1"></div><div class="b" style="flex:1"></div></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">04</span>
+        <h2>Sheet</h2>
+        <p>Grid stays clean; selecting a mod raises a floating detail sheet over it, with the curve editor and preview inside.</p>
+        <div class="tags"><span class="tag">Focused</span><span class="tag">Overlay</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+    <a class="card" href="h5-rail.html">
+      <div class="schem">
+        <div class="col">
+          <div class="row" style="gap:5px"><div class="b" style="height:15px;flex:1"></div><div class="b" style="height:15px;flex:1"></div></div>
+          <div class="row" style="gap:5px"><div class="b" style="height:15px;flex:1"></div><div class="b" style="height:15px;flex:1"></div></div>
+          <div class="row" style="gap:5px"><div class="b" style="height:15px;flex:1"></div><div class="b" style="height:15px;flex:1"></div></div>
+        </div>
+        <div class="b" style="width:30%;padding:6px;display:flex;flex-direction:column;gap:4px">
+          <div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div>
+          <div class="b" style="height:9px;margin-top:auto"></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">05</span>
+        <h2>Rail</h2>
+        <p>Gallery grid with a live "Your build" rail: every selected mod, count, output path and the build button, always in view.</p>
+        <div class="tags"><span class="tag">Summary</span><span class="tag">Practical</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+  </div>
+
+  <p class="notes">
+    <b>Notes.</b> All five use the current 24-mod pack, working switches and a light/dark toggle.
+    The first set is still available in <a href="index.html">the original overview</a> if you want to compare.
+    Tell me the number you like (or a mix of two) and I'll implement it in the app.
+  </p>
+</div>
+</body>
+</html>

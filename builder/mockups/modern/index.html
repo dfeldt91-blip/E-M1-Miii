@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mod Builder · UI directions</title>
+<style>
+  :root{
+    --bg:#f4f4f1; --card:#ffffff; --text:#161618; --muted:#7d7d79;
+    --line:rgba(20,20,22,.09); --field:rgba(20,20,22,.045);
+    --accent:#161618; --on-accent:#fff; --ok:#3d9a5f;
+    --shadow:0 1px 2px rgba(0,0,0,.04), 0 18px 44px rgba(0,0,0,.07);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f0f11; --card:#17171a; --text:#f1f1ef; --muted:#8a8a90;
+      --line:rgba(255,255,255,.09); --field:rgba(255,255,255,.05);
+      --accent:#f1f1ef; --on-accent:#111113; --ok:#5cc98a;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 18px 44px rgba(0,0,0,.4);
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:-.005em;
+  }
+  h1,h2,p{margin:0}
+  .wrap{max-width:1080px;margin:0 auto;padding:54px 26px 64px}
+  .eyebrow{font-size:10.5px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:32px;font-weight:640;letter-spacing:-.035em;margin-top:10px}
+  .lede{color:var(--muted);margin-top:8px;max-width:62ch;font-size:13.5px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:34px}
+  .card{
+    display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;
+    transition:transform .18s, box-shadow .18s;
+  }
+  .card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+
+  .schem{height:158px;border-bottom:1px solid var(--line);background:var(--bg);padding:14px;display:flex;gap:6px}
+  .b{background:var(--card);border:1px solid var(--line);border-radius:4px}
+  .b.on{background:var(--text);border-color:var(--text)}
+  .b.soft{background:var(--field);border-color:transparent}
+  .col{display:flex;flex-direction:column;gap:5px;flex:1}
+  .row{display:flex;gap:5px}
+  .lines{display:flex;flex-direction:column;gap:5px;flex:1}
+  .ln{height:5px;border-radius:3px;background:var(--field)}
+  .ln.w60{width:60%}
+  .ln.w40{width:40%}
+  .ln.w80{width:80%}
+  .sw{width:14px;height:8px;border-radius:99px;background:var(--field);flex:none}
+  .sw.on{background:var(--text)}
+
+  .quiet{flex-direction:column;align-items:center}
+  .quiet .inner{width:66%;display:flex;flex-direction:column;gap:7px;justify-content:center;height:100%}
+  .quiet .h{height:8px;width:44%;border-radius:4px;background:var(--text);opacity:.85;margin-bottom:2px}
+  .quiet .mod{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .quiet .mod .ln{flex:1}
+
+  .studio{display:flex}
+  .studio .side{width:34%;display:flex;flex-direction:column;gap:5px;padding-right:6px;border-right:1px solid var(--line)}
+  .studio .main{flex:1;display:flex;flex-direction:column;gap:6px;padding-left:6px}
+  .studio .head{display:flex;align-items:center;gap:5px}
+  .studio .card2{flex:1;border:1px solid var(--line);border-radius:6px;display:flex;gap:6px;padding:6px;align-items:center;justify-content:center}
+  .studio .console{height:16%;border-top:1px solid var(--line);margin-top:2px}
+
+  .gallerygrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:1;align-content:start}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:6px;min-height:26px;padding:4px;display:flex;flex-direction:column;gap:3px}
+  .tile .ln{height:4px}
+  .tile .top{display:flex;justify-content:space-between;align-items:center}
+  .tile .sw{width:10px;height:6px}
+
+  .meta{padding:16px 17px 15px;display:flex;flex-direction:column;gap:7px;flex:1}
+  .num{font:10.5px ui-monospace,"SF Mono",monospace;color:var(--muted)}
+  h2{font-size:16.5px;font-weight:640;letter-spacing:-.02em}
+  .meta p{font-size:12.5px;color:var(--muted)}
+  .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+  .tag{
+    font-size:10.5px;font-weight:600;color:var(--muted);background:var(--field);
+    border-radius:999px;padding:2px 8px;
+  }
+  .go{margin-top:auto;padding-top:6px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px}
+  .go svg{transition:transform .18s}
+  .card:hover .go svg{transform:translateX(3px)}
+
+  .notes{margin-top:26px;color:var(--muted);font-size:12px;line-height:1.7;max-width:78ch}
+  .notes b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">E-M1 III Mod Builder · UI directions</div>
+  <h1>Pick a direction</h1>
+  <p class="lede">Three ultra-minimal takes on the same app. Same mods, same behaviour - different bones. Every mockup has a light/dark toggle and working switches, search and theme.</p>
+
+  <div class="grid">
+
+    <a class="card" href="quiet.html">
+      <div class="schem quiet">
+        <div class="inner">
+          <div class="h"></div>
+          <div class="mod"><div class="ln w80"></div><span class="sw on"></span></div>
+          <div class="mod"><div class="ln w60"></div><span class="sw"></span></div>
+          <div class="mod"><div class="ln w40"></div><span class="sw"></span></div>
+          <div class="mod"><div class="ln w60"></div><span class="sw on"></span></div>
+          <div class="mod"><div class="ln w80"></div><span class="sw"></span></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">01</span>
+        <h2>Quiet</h2>
+        <p>One calm column. Mods are just names and switches; options slide in only when a mod is on. Everything else lives in a single bottom bar.</p>
+        <div class="tags"><span class="tag">Lightest</span><span class="tag">Every day</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+    <a class="card" href="studio.html">
+      <div class="schem studio">
+        <div class="side">
+          <div class="b soft" style="height:10px"></div>
+          <div class="ln w80"></div><div class="ln w60"></div><div class="ln w80"></div>
+          <div class="ln w40"></div><div class="ln w60"></div><div class="ln w80"></div>
+        </div>
+        <div class="main">
+          <div class="head"><div class="ln w40" style="height:7px"></div><span class="sw on" style="margin-left:auto"></span></div>
+          <div class="card2">
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+              <path d="M4 48 L14 34 L24 30 L34 14 L48 4" stroke="var(--text)" stroke-width="1.6" stroke-linecap="round"/>
+              <circle cx="14" cy="34" r="1.8" fill="var(--text)"/><circle cx="24" cy="30" r="1.8" fill="var(--text)"/><circle cx="34" cy="14" r="1.8" fill="var(--text)"/>
+            </svg>
+            <div class="lines"><div class="ln w80"></div><div class="ln w60"></div><div class="ln w40"></div></div>
+          </div>
+          <div class="console"></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">02</span>
+        <h2>Studio</h2>
+        <p>Master-detail for when you're living in the options. Browse on the left, configure on the right, log docked below. Dark by default.</p>
+        <div class="tags"><span class="tag">Power use</span><span class="tag">Curve editor</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+    <a class="card" href="gallery.html">
+      <div class="schem">
+        <div class="col">
+          <div class="row" style="align-items:center;margin-bottom:2px"><div class="ln w40" style="height:7px"></div><div class="b soft" style="height:12px;width:30%;margin-left:auto"></div></div>
+          <div class="gallerygrid">
+            <div class="tile"><div class="top"><div class="ln w80"></div><span class="sw on"></span></div><div class="ln w60"></div></div>
+            <div class="tile"><div class="top"><div class="ln w60"></div><span class="sw"></span></div></div>
+            <div class="tile"><div class="top"><div class="ln w80"></div><span class="sw"></span></div></div>
+            <div class="tile"><div class="top"><div class="ln w40"></div><span class="sw on"></span></div><div class="ln w80"></div></div>
+            <div class="tile"><div class="top"><div class="ln w60"></div><span class="sw"></span></div></div>
+            <div class="tile"><div class="top"><div class="ln w80"></div><span class="sw on"></span></div></div>
+            <div class="tile"><div class="top"><div class="ln w40"></div><span class="sw"></span></div></div>
+            <div class="tile"><div class="top"><div class="ln w60"></div><span class="sw"></span></div><div class="ln w40"></div></div>
+            <div class="tile"><div class="top"><div class="ln w80"></div><span class="sw on"></span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="num">03</span>
+        <h2>Gallery</h2>
+        <p>Everything at a glance. Mods as quiet cards in a responsive grid, grouped by what they touch, with inline options on the ones you enable.</p>
+        <div class="tags"><span class="tag">Overview</span><span class="tag">Scannable</span></div>
+        <span class="go">Open →</span>
+      </div>
+    </a>
+
+  </div>
+
+  <p class="notes">
+    <b>Notes.</b> Content mirrors the current 24-mod pack. Each mockup is standalone HTML with working
+    toggles, search and a light/dark switch, so you can poke at them like a real app. Tell me which
+    direction feels right and I'll wire it into the tkinter app.
+  </p>
+</div>
+</body>
+</html>

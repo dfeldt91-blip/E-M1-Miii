@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio · Mod Builder</title>
+<style>
+  :root{
+    --bg:#0f0f11; --surface:#161619; --surface-2:#1b1b1f; --console:#121214;
+    --text:#f2f2f0; --muted:#8a8a90; --dim:#5d5d63;
+    --line:rgba(255,255,255,.08); --line-soft:rgba(255,255,255,.05);
+    --field:rgba(255,255,255,.05);
+    --btn:#f2f2f0; --btn-text:#111113;
+    --ok:#5cc98a; --curve:#5fd397; --grid:rgba(255,255,255,.065);
+    --sel:rgba(255,255,255,.07);
+    color-scheme:dark;
+  }
+  [data-theme="light"]{
+    --bg:#f7f7f5; --surface:#ffffff; --surface-2:#f2f2ef; --console:#fbfbf9;
+    --text:#17171a; --muted:#77777d; --dim:#a3a3a8;
+    --line:rgba(20,20,22,.09); --line-soft:rgba(20,20,22,.05);
+    --field:rgba(20,20,22,.045);
+    --btn:#17171a; --btn-text:#ffffff;
+    --ok:#2f8f57; --curve:#1e8f55; --grid:rgba(20,20,22,.08);
+    --sel:rgba(20,20,22,.06);
+    color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--text);overflow:hidden;
+    font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:-.004em;
+  }
+  h1,p{margin:0}
+  button{font:inherit;color:inherit}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:10.5px;letter-spacing:0}
+  .muted{color:var(--muted)}
+
+  .app{height:100vh;display:flex;flex-direction:column}
+
+  /* ---------- top bar ---------- */
+  .top{
+    height:50px;flex:none;display:flex;align-items:center;gap:18px;
+    padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface);
+  }
+  .brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;white-space:nowrap}
+  .glyph{width:17px;height:17px;border-radius:5px;background:var(--text);display:grid;place-items:center}
+  .glyph::after{content:"";width:6px;height:6px;border-radius:2px;background:var(--surface)}
+  .crumbs{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);min-width:0}
+  .crumbs .slash{color:var(--dim)}
+  .crumbs #crumb{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .fwpill{
+    display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:99px;
+    box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font-size:11.5px;white-space:nowrap;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:none}
+  .icon{
+    width:28px;height:28px;border:0;border-radius:7px;background:none;color:var(--muted);
+    cursor:pointer;display:grid;place-items:center;font-size:14px;
+  }
+  .icon:hover{background:var(--field);color:var(--text)}
+  .primary{
+    border:0;border-radius:8px;background:var(--btn);color:var(--btn-text);
+    font-size:12.5px;font-weight:600;padding:6px 14px;cursor:pointer;
+  }
+  .primary:hover{opacity:.85}
+
+  /* ---------- shell ---------- */
+  .shell{flex:1;display:grid;grid-template-columns:292px minmax(0,1fr);min-height:0}
+
+  /* left list */
+  .side{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+  .side-search{
+    display:flex;align-items:center;gap:8px;margin:12px 12px 6px;padding:6px 9px;
+    border-radius:8px;background:var(--field);color:var(--muted);flex:none;
+  }
+  .side-search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:12px}
+  .side-search input::placeholder{color:var(--muted)}
+  .list{flex:1;overflow:auto;padding:2px 8px 10px;min-height:0}
+  .list::-webkit-scrollbar{width:9px}
+  .list::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:2px solid var(--surface)}
+  .g{
+    font-size:9.5px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);
+    padding:12px 8px 4px;
+  }
+  .item{
+    width:100%;display:flex;align-items:center;gap:8px;padding:5px 8px;border:0;border-radius:7px;
+    background:none;color:var(--muted);font-size:12.5px;text-align:left;cursor:pointer;
+  }
+  .item:hover{background:var(--field);color:var(--text)}
+  .item .dot{background:var(--line);box-shadow:inset 0 0 0 1px var(--line)}
+  .item.on .dot{background:var(--ok);box-shadow:none}
+  .item .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item.active{background:var(--sel);color:var(--text);font-weight:550}
+  .side-foot{
+    flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:9px 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);
+  }
+  .side-foot b{color:var(--text);font-weight:600}
+  .link{
+    border:0;background:none;padding:0;color:var(--muted);cursor:pointer;font-size:11.5px;
+    text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);
+  }
+  .link:hover{color:var(--text)}
+
+  /* ---------- detail ---------- */
+  .detail{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .scroll{flex:1;overflow:auto;min-height:0;padding:0 34px 26px}
+  .scroll::-webkit-scrollbar{width:10px}
+  .scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:3px solid var(--bg)}
+  .dhead{padding:30px 0 0}
+  .kicker{font-size:10px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .dtitle-row{display:flex;align-items:center;gap:16px;margin-top:6px}
+  h1{font-size:26px;font-weight:620;letter-spacing:-.03em;line-height:1.15}
+  .dsub{color:var(--muted);font-size:12.5px;margin-top:5px}
+
+  /* switch */
+  .switch{position:relative;flex:none;cursor:pointer;margin-left:auto}
+  .switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+  .switch i{
+    display:block;width:38px;height:22px;border-radius:99px;background:var(--field);
+    box-shadow:inset 0 0 0 1px var(--line);transition:background .18s;
+  }
+  .switch i::after{
+    content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;
+    background:var(--text);opacity:.5;transition:transform .18s, opacity .18s, background .18s;
+  }
+  .switch input:checked + i{background:var(--ok);box-shadow:none}
+  .switch input:checked + i::after{transform:translateX(16px);background:#fff;opacity:1}
+
+  /* option cards */
+  .opt{
+    margin-top:20px;background:var(--surface);border:1px solid var(--line);border-radius:13px;
+    padding:14px 16px 15px;
+  }
+  .opt-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .opt-title{font-size:12.5px;font-weight:600}
+  .opt-head .mono{color:var(--muted)}
+  .opt-head .link{margin-left:auto}
+  .curve-grid{display:grid;grid-template-columns:224px minmax(0,1fr);gap:16px;margin-top:13px}
+  .graph{background:var(--console);border:1px solid var(--line-soft);border-radius:10px;padding:7px}
+  .graph svg{display:block;width:100%;height:auto}
+  .grid line{stroke:var(--grid)}
+  .diag{stroke:var(--line);stroke-dasharray:3 4}
+  .tone{fill:none;stroke:var(--curve);stroke-width:2.2;stroke-linejoin:round}
+  .pnt{fill:var(--curve)}
+  .pnt-in{fill:var(--console)}
+  .preview{margin:0;display:flex;flex-direction:column;min-width:0}
+  .preview svg{display:block;width:100%;height:auto;border-radius:10px}
+  .preview figcaption{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin-top:8px;color:var(--muted);
+  }
+  .cap-actions{display:flex;gap:12px}
+  .opt-foot{display:flex;gap:7px;margin-top:12px}
+  .chip{
+    height:26px;padding:0 10px;border:0;border-radius:7px;background:var(--field);
+    color:var(--muted);font-size:11.5px;font-weight:550;cursor:pointer;
+  }
+  .chip:hover{color:var(--text)}
+  .seg{display:inline-flex;background:var(--field);border-radius:8px;padding:2px;gap:2px;margin-top:12px}
+  .seg button{
+    border:0;background:none;color:var(--muted);font-size:11.5px;font-weight:550;
+    padding:4px 14px;border-radius:6px;cursor:pointer;
+  }
+  .seg button.on{background:var(--surface-2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .swatch-big{width:34px;height:34px;border-radius:9px;background:var(--c,#e5b93f);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  .swatch-row{display:flex;align-items:center;gap:12px;margin-top:12px}
+  .swatches{display:flex;gap:7px}
+  .swatches button{width:22px;height:22px;border-radius:6px;border:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+  .stepper{display:inline-flex;align-items:center;gap:2px;background:var(--field);border-radius:8px;padding:2px;margin-top:12px}
+  .stepper button{width:26px;height:24px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:6px;font-size:14px}
+  .stepper button:hover{background:var(--surface-2);color:var(--text)}
+  .stepper span{min-width:34px;text-align:center;font-size:12px;font-weight:600}
+  .textfield{
+    margin-top:12px;width:100%;border:0;outline:0;background:var(--field);color:var(--text);
+    font:inherit;font-size:12.5px;border-radius:8px;padding:8px 10px;
+  }
+  .none{color:var(--muted);font-size:12.5px}
+
+  /* console */
+  .console{
+    flex:none;border-top:1px solid var(--line);background:var(--console);
+    display:flex;flex-direction:column;height:152px;min-height:0;transition:height .18s;
+  }
+  .console.closed{height:34px}
+  .console-head{display:flex;align-items:center;gap:10px;padding:0 12px;height:33px;flex:none}
+  .ctab{font-size:11px;font-weight:600;color:var(--text)}
+  .console-head .spacer{flex:1}
+  .console-head .link{font-size:11px}
+  .log{
+    flex:1;overflow:auto;padding:4px 16px 10px;color:var(--muted);
+    font:10.5px/1.95 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  .console.closed .log{display:none}
+  .log .t{color:var(--dim)}
+  .log .ok{color:var(--ok)}
+  .log .hi{color:var(--text)}
+  .log .dim{color:var(--dim)}
+
+  @media (max-width:880px){
+    .shell{grid-template-columns:232px minmax(0,1fr)}
+    .curve-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand"><span class="glyph"></span>Mod Builder</div>
+    <div class="crumbs"><span>Mods</span><span class="slash">/</span><span id="crumb">Extra Tone Curves</span></div>
+    <div class="top-right">
+      <span class="fwpill"><span class="dot"></span>1.6</span>
+      <button class="icon" id="themeBtn" aria-label="Toggle theme">◐</button>
+      <button class="primary">Build</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="side">
+      <label class="side-search">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" placeholder="Search" aria-label="Search mods">
+      </label>
+      <div class="list" id="list"></div>
+      <div class="side-foot"><span><b id="onCount">7</b> on</span><button class="link">Reset</button></div>
+    </aside>
+
+    <main class="detail">
+      <div class="scroll">
+        <div class="dhead">
+          <div class="kicker" id="dkicker">Image quality</div>
+          <div class="dtitle-row">
+            <h1 id="dtitle">Extra Tone Curves</h1>
+            <label class="switch"><input type="checkbox" id="dswitch" checked aria-label="Enable mod"><i></i></label>
+          </div>
+          <p class="dsub" id="dsub">19 curves + two custom slots.</p>
+        </div>
+
+        <section class="opt" id="opt-curve">
+          <div class="opt-head">
+            <span class="opt-title">Custom curve 1</span>
+            <span class="mono">0:30 128:128 255:235</span>
+            <button class="link">Full editor…</button>
+          </div>
+          <div class="curve-grid">
+            <div class="graph">
+              <svg viewBox="0 0 220 220" aria-label="Tone curve">
+                <g class="grid" stroke-width="1">
+                  <line x1="10" y1="10" x2="10" y2="210"/><line x1="60" y1="10" x2="60" y2="210"/>
+                  <line x1="110" y1="10" x2="110" y2="210"/><line x1="160" y1="10" x2="160" y2="210"/>
+                  <line x1="210" y1="10" x2="210" y2="210"/>
+                  <line x1="10" y1="10" x2="210" y2="10"/><line x1="10" y1="60" x2="210" y2="60"/>
+                  <line x1="10" y1="110" x2="210" y2="110"/><line x1="10" y1="160" x2="210" y2="160"/>
+                  <line x1="10" y1="210" x2="210" y2="210"/>
+                </g>
+                <line class="diag" x1="10" y1="210" x2="210" y2="10"/>
+                <polyline class="tone" points="10,186.5 60.2,145.7 110.4,109.6 160.6,64.1 210,33.5"/>
+                <g class="pnt">
+                  <circle cx="10" cy="186.5" r="4.2"/><circle cx="60.2" cy="145.7" r="4.2"/>
+                  <circle cx="110.4" cy="109.6" r="4.2"/><circle cx="160.6" cy="64.1" r="4.2"/>
+                  <circle cx="210" cy="33.5" r="4.2"/>
+                </g>
+                <g class="pnt-in">
+                  <circle cx="10" cy="186.5" r="1.5"/><circle cx="60.2" cy="145.7" r="1.5"/>
+                  <circle cx="110.4" cy="109.6" r="1.5"/><circle cx="160.6" cy="64.1" r="1.5"/>
+                  <circle cx="210" cy="33.5" r="1.5"/>
+                </g>
+              </svg>
+            </div>
+            <figure class="preview">
+              <svg viewBox="0 0 300 200" role="img" aria-label="Preview image">
+                <defs>
+                  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f4d6b6"/><stop offset=".55" stop-color="#e3b39c"/><stop offset="1" stop-color="#c3908c"/>
+                  </linearGradient>
+                  <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#a1848c"/><stop offset="1" stop-color="#7c6374"/>
+                  </linearGradient>
+                </defs>
+                <rect width="300" height="200" fill="url(#sky)"/>
+                <circle cx="214" cy="58" r="23" fill="#fff2da" opacity=".9"/>
+                <path d="M0 118 L48 82 L92 118 L128 96 L168 124 L210 92 L252 120 L300 96 V200 H0 Z" fill="url(#far)" opacity=".85"/>
+                <path d="M0 150 L38 124 L78 150 L118 118 L162 152 L206 126 L246 152 L300 128 V200 H0 Z" fill="#4f404b"/>
+                <path d="M0 172 L52 148 L104 174 L150 150 L206 176 L258 154 L300 172 V200 H0 Z" fill="#302831"/>
+                <rect y="184" width="300" height="16" fill="#232026"/>
+              </svg>
+              <figcaption>
+                <span class="mono">Preview</span>
+                <span class="cap-actions"><button class="link">Choose image…</button><button class="link">Show original</button></span>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="opt-foot">
+            <button class="chip">Preset…</button>
+            <button class="chip">Reset</button>
+          </div>
+        </section>
+
+        <section class="opt" id="opt-colour" hidden>
+          <div class="opt-head"><span class="opt-title">Highlight color</span><span class="mono">#E5B93F</span><button class="link">Pick…</button></div>
+          <div class="swatch-row">
+            <span class="swatch-big" style="--c:#e5b93f"></span>
+            <div class="swatches">
+              <button style="--c:#e5b93f" aria-label="Amber"></button>
+              <button style="--c:#ff5c35" aria-label="Orange"></button>
+              <button style="--c:#5fd397" aria-label="Green"></button>
+              <button style="--c:#7c83ff" aria-label="Indigo"></button>
+              <button style="--c:#ffffff" aria-label="White"></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="opt" id="opt-choice" hidden>
+          <div class="opt-head"><span class="opt-title">Overlay level</span><span class="mono">50 %</span></div>
+          <div class="seg"><button>25</button><button class="on">50</button><button>75</button></div>
+        </section>
+
+        <section class="opt" id="opt-number" hidden>
+          <div class="opt-head"><span class="opt-title">Border width</span><span class="mono">% of short side</span></div>
+          <div class="stepper"><button>−</button><span>3</span><button>+</button></div>
+        </section>
+
+        <section class="opt" id="opt-text" hidden>
+          <div class="opt-head"><span class="opt-title">Owner text</span><span class="mono">36 max</span></div>
+          <input class="textfield" value="DANIEL · 555 0100" aria-label="Owner text">
+        </section>
+
+        <section class="opt" id="opt-none" hidden>
+          <p class="none">No options. On or off.</p>
+        </section>
+      </div>
+
+      <section class="console" id="console">
+        <div class="console-head">
+          <span class="ctab">Activity</span>
+          <span class="spacer"></span>
+          <button class="link">Clear</button>
+          <button class="link" id="collapseBtn" aria-label="Collapse activity">⌄</button>
+        </div>
+        <div class="log" id="logbody">
+          <div><span class="t">14:02:11</span> Firmware verified <span class="ok">· 1.6</span></div>
+          <div><span class="t">14:03:02</span> Building <span class="hi">1.601</span> with 4 mods…</div>
+          <div><span class="t">14:03:09</span> + XPAN Aspect <span class="dim">(151 edits)</span></div>
+          <div><span class="t">14:03:09</span> + Extra Tone Curves <span class="dim">(81 edits)</span></div>
+          <div><span class="t">14:03:10</span> + White Border <span class="dim">(37 edits)</span></div>
+          <div><span class="t">14:03:12</span> Wrote <span class="hi">E1399999.BIN</span> · 104.7 MB</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  // id, short title, group, enabled, option kind, one-line sub
+  const MODS = [
+    ['panorama', 'XPAN Aspect', 'Shooting', 1, 'none', ''],
+    ['aspect_2to1', '2:1 Aspect', 'Shooting', 0, 'none', ''],
+    ['stack_any_lens', 'Focus Stacking', 'Shooting', 0, 'none', ''],
+    ['hhrs_flash', 'Handheld High Res Flash', 'Shooting', 1, 'none', ''],
+    ['dtc_highres', 'Digital Teleconverter in High Res', 'Shooting', 0, 'none', ''],
+    ['dtc_cycle', 'DTC 1× / 2× / 3× Cycle', 'Shooting', 0, 'none', ''],
+    ['hires_art', 'Art Filters in High Res', 'Shooting', 0, 'none', ''],
+    ['iso_auto_low', 'Auto ISO Floor L64', 'Shooting', 0, 'none', ''],
+    ['iso_auto_high', 'Auto ISO Ceiling 25600', 'Shooting', 0, 'none', ''],
+    ['drive_single_toggle', 'Mechanical Single Toggle', 'Shooting', 0, 'none', ''],
+    ['art_gradation', 'Extra Tone Curves', 'Image quality', 1, 'curve', '19 curves + two custom slots.'],
+    ['white_frame', 'White Border', 'Image quality', 1, 'number', ''],
+    ['menu_colour', 'Menu Highlight Color', 'Image quality', 1, 'colour', ''],
+    ['lv_overlay_alpha', 'Live View Transparency', 'Image quality', 0, 'choice', ''],
+    ['keyline_mono', 'Key Line Mono', 'Image quality', 0, 'none', ''],
+    ['sat_zero', 'Saturation −2 = Zero', 'Image quality', 0, 'none', ''],
+    ['sharp_scale', 'Linear Sharpness', 'Image quality', 0, 'none', ''],
+    ['scp_menu', 'SCP Main Menu', 'Menus', 1, 'none', ''],
+    ['arrow_keys', 'Arrow-Key Options', 'Buttons', 0, 'none', ''],
+    ['picture_mode_button', 'Picture Mode Button', 'Buttons', 0, 'none', ''],
+    ['cmode_video', 'Video in C1–C4', 'Buttons', 0, 'none', ''],
+    ['rec_limit', '9-Hour Recording Limit', 'Video', 1, 'none', ''],
+    ['filename_underscore', 'Underscore Filename', 'Files & owner', 0, 'none', ''],
+    ['owner_title', 'Owner Text', 'Files & owner', 0, 'text', ''],
+  ];
+  const state = Object.fromEntries(MODS.map(m => [m[0], { on: !!m[3] }]));
+  const list = document.getElementById('list');
+  const KINDS = ['curve', 'colour', 'choice', 'number', 'text', 'none'];
+  let active = 'art_gradation';
+
+  function renderList() {
+    list.innerHTML = '';
+    let group = '';
+    for (const [id, title, g] of MODS) {
+      if (g !== group) {
+        group = g;
+        const h = document.createElement('div');
+        h.className = 'g';
+        h.textContent = g;
+        list.appendChild(h);
+      }
+      const b = document.createElement('button');
+      b.className = 'item' + (state[id].on ? ' on' : '') + (id === active ? ' active' : '');
+      b.dataset.id = id;
+      b.innerHTML = `<span class="dot"></span><span class="t">${title}</span>`;
+      b.addEventListener('click', () => select(id));
+      list.appendChild(b);
+    }
+  }
+
+  function select(id) {
+    active = id;
+    const m = MODS.find(x => x[0] === id);
+    document.getElementById('crumb').textContent = m[1];
+    document.getElementById('dkicker').textContent = m[2];
+    document.getElementById('dtitle').textContent = m[1];
+    document.getElementById('dsub').textContent = m[5];
+    document.getElementById('dsub').style.display = m[5] ? '' : 'none';
+    document.getElementById('dswitch').checked = state[id].on;
+    KINDS.forEach(k => { document.getElementById('opt-' + k).hidden = k !== m[4]; });
+    document.querySelectorAll('.item').forEach(i => i.classList.toggle('active', i.dataset.id === id));
+  }
+
+  document.getElementById('dswitch').addEventListener('change', e => {
+    state[active].on = e.target.checked;
+    renderList();
+    document.getElementById('onCount').textContent = Object.values(state).filter(s => s.on).length;
+  });
+
+  document.getElementById('q').addEventListener('input', e => {
+    const q = e.target.value.toLowerCase();
+    document.querySelectorAll('.item').forEach(i => {
+      i.style.display = i.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+    document.querySelectorAll('.g').forEach(g => {
+      let n = g.nextElementSibling, any = false;
+      while (n && !n.classList.contains('g')) {
+        if (n.classList.contains('item') && n.style.display !== 'none') any = true;
+        n = n.nextElementSibling;
+      }
+      g.style.display = any ? '' : 'none';
+    });
+  });
+
+  document.getElementById('collapseBtn').addEventListener('click', () => {
+    document.getElementById('console').classList.toggle('closed');
+  });
+
+  renderList();
+  select(active);
+  document.getElementById('onCount').textContent = Object.values(state).filter(s => s.on).length;
+</script>
+</body>
+</html>
