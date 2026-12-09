@@ -182,13 +182,40 @@ def cli(argv):
 
 # ---------------------------------------------------------------- window
 
+PREVIEW_W, PREVIEW_H = 300, 240
+
+
+def preview_test_image():
+    """Built-in preview for the curve editor: a gray ramp, a colour ramp and tone patches.
+    The editor can load any photo instead."""
+    import colorsys
+    from PIL import Image, ImageDraw
+    w, h = 320, 256
+    img = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(img)
+    top, band = int(h * 0.55), int(h * 0.15)
+    for x in range(w):                                   # smooth gray ramp, black to white
+        v = round(x * 255 / (w - 1))
+        d.line([(x, 0), (x, top)], fill=(v, v, v))
+    for x in range(w):                                   # colour ramp
+        r, g, b = colorsys.hsv_to_rgb(x / (w - 1), 1, 1)
+        d.line([(x, top), (x, top + band)],
+               fill=(round(r * 255), round(g * 255), round(b * 255)))
+    patches = [(16, 16, 16), (64, 48, 40), (128, 90, 70), (200, 155, 125), (238, 208, 182),
+               (140, 30, 30), (30, 110, 50), (35, 60, 140), (225, 185, 40), (242, 242, 242)]
+    n = len(patches)
+    for i, col in enumerate(patches):                    # tone / colour patches
+        d.rectangle([i * w // n, top + band, (i + 1) * w // n - 1, h], fill=col)
+    return img
+
 
 def curve_editor(root, var, title):
     """Tone curve editor: drag points, double-click to add, right-click to remove. Writes 'in:out' points
     (0-255) into VAR; the camera gets the smooth curve through them (tools/modcore.py)."""
     import tkinter as tk
-    from tkinter import ttk
+    from tkinter import filedialog, messagebox, ttk
     import modcore
+    from PIL import Image, ImageTk
     S, P = 512, 24                       # canvas size, margin
     win = tk.Toplevel(root)
     win.title(title)
@@ -197,8 +224,15 @@ def curve_editor(root, var, title):
     except Exception:
         pts = [(0, 0), (255, 255)]
     pts = [list(p) for p in pts]
-    cv = tk.Canvas(win, width=S + 2 * P, height=S + 2 * P, bg=PALETTE.get("field", "white"))
-    cv.pack(padx=8, pady=8)
+    body = ttk.Frame(win)
+    body.pack(padx=8, pady=8)
+    cv = tk.Canvas(body, width=S + 2 * P, height=S + 2 * P, bg=PALETTE.get("field", "white"))
+    cv.pack(side="left")
+    side = ttk.Frame(body)
+    side.pack(side="left", fill="both", padx=(10, 0))
+    ttk.Label(side, text="Preview").pack(anchor="w")
+    img_label = tk.Label(side, bd=0, bg=PALETTE.get("log", "#000"))
+    img_label.pack(pady=(4, 6))
     info = ttk.Label(win, text="")
     info.pack()
     sx = lambda x: P + x * S / 255.0                 # noqa: E731
@@ -206,6 +240,55 @@ def curve_editor(root, var, title):
     vx = lambda X: max(0, min(255, round((X - P) * 255.0 / S)))      # noqa: E731
     vy = lambda Y: max(0, min(255, round((P + S - Y) * 255.0 / S)))  # noqa: E731
     drag = {"i": None}
+    base = preview_test_image()
+    base.thumbnail((PREVIEW_W, PREVIEW_H))
+    preview = {"base": base, "photo": None, "job": None}
+    show_original = tk.BooleanVar(value=False)
+
+    def preview_lut():
+        pts.sort()
+        return [min(255, round(v * 255 / 1023)) for v in modcore.curve_from_points([tuple(p) for p in pts])]
+
+    def show_preview():
+        if preview["job"] is not None:
+            try:
+                win.after_cancel(preview["job"])
+            except Exception:
+                pass
+            preview["job"] = None
+        if not img_label.winfo_exists():
+            return
+        im = preview["base"]
+        if not show_original.get():
+            im = im.point(preview_lut() * 3)
+        preview["photo"] = ImageTk.PhotoImage(im)
+        img_label.configure(image=preview["photo"])
+
+    def queue_preview():
+        if preview["job"] is None:
+            preview["job"] = win.after(30, show_preview)
+
+    def choose_image():
+        path = filedialog.askopenfilename(
+            parent=win, title="Preview image",
+            filetypes=[("Images", "*.jpg *.jpeg *.png *.bmp *.gif *.webp *.tif *.tiff"),
+                       ("All files", "*")])
+        if not path:
+            return
+        try:
+            im = Image.open(path).convert("RGB")
+        except Exception as e:
+            messagebox.showerror(title, "Cannot open that image:\n%s" % e, parent=win)
+            return
+        im.thumbnail((PREVIEW_W, PREVIEW_H))
+        preview["base"] = im
+        show_preview()
+
+    ttk.Button(side, text="Choose image…", command=choose_image).pack(fill="x")
+    ttk.Checkbutton(side, text="Show original", variable=show_original,
+                    command=show_preview).pack(anchor="w", pady=(6, 0))
+    ttk.Label(side, text="The preview follows the curve\nas you drag points.",
+              foreground=PALETTE.get("muted", "#666"), justify="left").pack(anchor="w", pady=(6, 0))
 
     def draw():
         cv.delete("all")
@@ -221,6 +304,7 @@ def curve_editor(root, var, title):
             cv.create_oval(sx(x) - 5, sy(y) - 5, sx(x) + 5, sy(y) + 5, fill="#06c", outline="")
         info.config(text="  ".join("%d:%d" % tuple(p) for p in pts) +
                     "     drag points, double-click adds, right-click removes")
+        queue_preview()
 
     def nearest(e):
         best = None
@@ -286,6 +370,7 @@ def curve_editor(root, var, title):
     ttk.Button(bar, text="Cancel", command=win.destroy).pack(side="right")
     ttk.Button(bar, text="OK", command=ok).pack(side="right", padx=6)
     draw()
+    show_preview()
     win.transient(root)
     win.grab_set()
 
@@ -443,10 +528,9 @@ def gui():
         side="left", padx=(12, 0), pady=(8, 0))
     ttk.Label(header, text=("Dark theme" if system_dark() else "Light theme"),
               style="Badge.TLabel").pack(side="right")
-    ttk.Label(outer, text=(
-        "Unofficial. Flashing modified firmware is at your own risk; mods marked 'not tested' "
-        "have never run on a camera."), style="Warn.TLabel", wraplength=860,
-        justify="left").pack(anchor="w", pady=(6, 12))
+    ttk.Label(outer, text="Unofficial. Flashing modified firmware is at your own risk.",
+              style="Warn.TLabel", wraplength=860,
+              justify="left").pack(anchor="w", pady=(6, 12))
 
     main = ttk.Frame(outer, style="Root.TFrame")
     main.pack(fill="both", expand=True)
@@ -507,7 +591,7 @@ def gui():
         ttk.Checkbutton(inner, text=m["title"], variable=v, style="Card.TCheckbutton",
                         command=lambda k=m["id"]: toggled(k)).grid(
             row=2 * i, column=0, sticky="w", pady=(6, 0))
-        note = m["description"] + "\n" + m["camera"]
+        note = m["description"]
         if m["requires"]:
             note += "  Needs: " + ", ".join(by_id[r]["title"] for r in m["requires"]) + "."
         if m.get("conflicts"):
