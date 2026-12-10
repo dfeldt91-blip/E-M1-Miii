@@ -46,7 +46,7 @@ The latest release has a new UI and includes:
 
 ## Working on
 
-- Night Mode - Red washed GUI to reduce vision issues at night - 100% functional in camera, building switch to enable in real time, then will release.
+- Red Night Mode - 100% functional in camera, building switch to enable in real time, then will release.
 - Per-profile shadow / midtone / highlight settings - This is extremely difficult. I have it working in an emulator, but it will not boot in camera. Very frustrating.
 - Full-sensor highlight/shadow metering
 - Various picture and art profile mods
