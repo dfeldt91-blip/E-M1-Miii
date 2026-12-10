@@ -30,8 +30,7 @@ The latest release has a new UI and includes:
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
-- **Tone Curves:** a large selection added to the Gradation menu
-- **Tone Curves:** two configurable custom slots via the app
+- **Tone Curves:** a large selection added to the Gradation menu, two configurable custom slots via the app
 - **High Res Mode:** Manual/Fill Flash in Handheld (TTL lens required)
 - **Digital Teleconverter** can be enabled in High Res Mode (best results with sharpness set lower), Enabled 3x DTC (version 1.28), DTC button cycles through OFF/2x/3x(version 1.28)
 - **Aspect:** XPAN 65:24 - OR - 2:1 aspect can be added (not both currently)
