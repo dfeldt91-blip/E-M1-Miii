@@ -59,5 +59,12 @@ Thank you to **Olympus**, **GitHub**, **OpenCode**, **Caduceus**, **Fishcu**, **
 ## Support
 
 I don't have PayPal or other money apps for donations, but my three Kitty Kats put together an Amazon wishlist if you'd like to show appreciation for the effort:
-
 https://www.amazon.com/hz/wishlist/ls/1W2EOKOSMBU49
+
+
+<img width="980" height="695" alt="Screenshot 2026-12-11 at 10 09 53 AM" src="https://github.com/user-attachments/assets/1565101b-d41d-4f31-805d-39f94b5a04d4" />
+<img width="984" height="694" alt="Screenshot 2026-12-11 at 10 10 07 AM" src="https://github.com/user-attachments/assets/d199aea7-d8ed-4fe6-a6d9-06a702240265" />
+<img width="984" height="695" alt="Screenshot 2026-12-11 at 10 10 30 AM" src="https://github.com/user-attachments/assets/ff522883-f47e-4f1c-b471-03637217ff53" />
+<img width="982" height="692" alt="Screenshot 2026-12-11 at 10 10 50 AM" src="https://github.com/user-attachments/assets/8f76f1d2-d7ec-4053-8dc2-bcc34f209959" />
+<img width="981" height="692" alt="Screenshot 2026-12-11 at 10 11 08 AM" src="https://github.com/user-attachments/assets/79a82a5e-0940-404f-8987-47aea220a240" />
+<img width="906" height="745" alt="Screenshot 2026-12-11 at 10 11 29 AM" src="https://github.com/user-attachments/assets/6e09e48b-4e0e-4fea-a5b1-73339ba4871d" />
