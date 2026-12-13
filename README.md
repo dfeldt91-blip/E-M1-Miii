@@ -1,4 +1,6 @@
-Notice: I am done working on this project until the PEN firmware is released, at which point I will focus on porting the new features to the E-M1 MIII.
+Notice: Project is discontinued.....again.....again.....again.......but I deleted everything from my computer this time. 
+This is likely the last time I will update this. 
+You are welcome to take over if you are knowledgeable about GitHub and this kind of stuff..
 
 # E-M1 Mark III Mod Builder
 
