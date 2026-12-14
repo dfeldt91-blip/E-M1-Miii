@@ -1,6 +1,8 @@
 Notice: Project is discontinued.....again.....again.....again.......but I deleted everything from my computer this time. 
 This is likely the last time I will update this. 
-You are welcome to take over if you are knowledgeable about GitHub and this kind of stuff..
+You are welcome to take over if you are knowledgeable about GitHub and this kind of stuff.
+
+I'm gonna go take some pictures now..
 
 # E-M1 Mark III Mod Builder
 
