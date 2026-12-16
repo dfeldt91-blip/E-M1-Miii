@@ -1348,7 +1348,7 @@
    "description": "Video Modes can now be set to C1-C4 Custom Dials",
    "camera": "Worked on the camera (1.6 build 1.681; C1/C2/C3/C4 assign+recall in video verified).",
    "requires": [],
-   "stock_sha256": "289346093f880be275b957284fc44fd6fe66cf2a722f39c213d94b9f7e257bc5",
+   "stock_sha256": "495e687ebfa81e33ab8709c8bef9ab17042efe8f8b9915810d6756c542b1a36c",
    "edits": [
     [
      0,
