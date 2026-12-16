@@ -3,8 +3,7 @@ This app and the resulting modded firmware isn't buggy. I'm sure you'll find som
 However, this is likely the last time this will be updated. 
 
 Also, you should reach out to those close to you. They might need you.
-The world is unkind to a lot of people. I'm sorry if you're going through it as well.
-- Daniel
+The world is unkind to a lot of people. I'm sorry if you're going through it as well - Daniel
 
 
 
