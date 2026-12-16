@@ -1,8 +1,12 @@
-Notice: Project is discontinued.....again.....again.....again.......but I deleted everything from my computer this time. 
-This is likely the last time I will update this. 
-You are welcome to take over if you are knowledgeable about GitHub and this kind of stuff.
+Notice: Project is discontinued (in a good working state).
+This app and the resulting modded firmware isn't buggy. I'm sure you'll find something useful.
+However, this is likely the last time this will be updated. 
 
-I'm gonna go take some pictures now..
+Also, you should reach out to those close to you. They might need you.
+The world is unkind to a lot of people. I'm sorry if you're going through it as well.
+- Daniel
+
+
 
 # E-M1 Mark III Mod Builder
 
