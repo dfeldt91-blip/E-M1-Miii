@@ -1,8 +1,4 @@
-Notice: Project is discontinued (in a good working state).
-This app and the resulting modded firmware isn't buggy. I'm sure you'll find something useful.
-However, this is likely the last time this will be updated. 
-
-Also, you should reach out to those close to you. They might need you.
+You should reach out to those close to you. They might need you.
 The world is unkind to a lot of people. I'm sorry if you're going through it as well - Daniel
 
 
