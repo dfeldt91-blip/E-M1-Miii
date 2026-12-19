@@ -28,13 +28,17 @@ Art Filter work.
 | [MENU_HIGHLIGHT.md](MENU_HIGHLIGHT.md) | Menu/SCP highlight and live-view overlay palette colours |
 | [FEATURE_LIST.md](FEATURE_LIST.md) | Known firmware features |
 | [MONO_SLOTS.md](MONO_SLOTS.md) | Monochrome/picture-mode slot work |
+| [MONO_CREATOR.md](MONO_CREATOR.md) | Monotone slot -> Monochrome Creator (pipeline 12); SCP 42-cell table and the open grain/vignette cell |
 | [PICTURE_MODE_PATCH.md](PICTURE_MODE_PATCH.md) | Picture Mode table work |
 | [PER_MODE_TONE.md](PER_MODE_TONE.md) | Per-mode tone curves |
+| [HS_PER_MODE.md](HS_PER_MODE.md) | H&S swapped per picture mode at the property layer (`hs_per_mode`); direct flavour camera-tested |
 | [HSL_EDITOR_PLAN.md](HSL_EDITOR_PLAN.md) | HSL editor plan |
+| [SATURATION_RANGE.md](SATURATION_RANGE.md) | Picture Mode Saturation probe and the -5..+5 range patch (`sat_range`) |
 | [ASPECT_PATCH.md](ASPECT_PATCH.md) | Aspect-ratio patching |
 | [BIRD_AF.md](BIRD_AF.md) | Bird AF notes |
 | [DTC_PROBE.md](DTC_PROBE.md) | Digital Teleconverter: settings, restrictions, crop builders, all readers, change levers |
 | [DTC_HIRES_METERING_PROBE.md](DTC_HIRES_METERING_PROBE.md) | DTC + High Res, and full-sensor H/S metering probe |
+| [KEY_MENU_PROBE.md](KEY_MENU_PROBE.md) | Physical key matrix, raw code -> EV table, GUI message map, Menu/Delete dispatch |
 
 ## Tools used for verification
 
@@ -49,6 +53,8 @@ Art Filter work.
 | `tools/patch_art_gradation.py` | Camera-tested curve/menu patch precedent |
 | `tools/patch_keyline_mono.py` | Key Line grey-vector patch |
 | `tools/patch_grainy_color.py` | Colour-grain experiment |
+| `tools/probe_keys.py` | Key matrix / raw->EV / GUI message chain probe |
+| `tools/patch_delete_to_menu.py` | Delete button -> Menu EV remap |
 
 ## Current confirmed facts
 
@@ -106,6 +112,10 @@ Art Filter work.
   `0x60ec9bf4`.
 * RAM callback arrays: `0x61ea0f30`, `0x61ea0f40`, `0x61ea0f74`; producers
   unresolved.
+* Key translator `0x608d377e` reads `{raw code, EV id}` at `0x60b7b6f0`;
+  Delete `0x02000084/0x02010084` -> EV `0x54/0x55`, Menu
+  `0x02000089/0x02010089` -> `0x48/0x49`. GUI messages: Menu ON `0x900e`
+  (index `0x17`), Delete ON `0x9016` (index `0x27`).
 * Wizard id `0x7e` producer unresolved.
 * Resource-only ceiling: 17 new named entries, for 48 total menu entries.
 * Recommended GUI allocation base: `0x612dcd17` (blob offset `0x670d17`).

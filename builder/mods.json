@@ -7,6 +7,51 @@
  },
  "mods": [
   {
+   "id": "mono_creator",
+   "title": "Monochrome Creator picture mode",
+   "description": "The Monotone Picture Mode becomes the Monochrome Creator pipeline (type 12, profile SET1), so the creator's level, film grain and vignette (shading) are applied. The mode's two SCP cells become Film Grain (Off/Low/Medium/High) and a dark-only Shading ramp (Off to maximum); the stock Monotone colour toning is decoupled from the shading cell.",
+   "camera": "Not tested on the camera yet; built and checked in the E-M1 III emulator.",
+   "requires": [],
+   "stock_sha256": "ef1f54bd39789837828fa56896829f4cdf624340f26ed47314bf2114eb023a72",
+   "edits": [
+    [
+     0,
+     "0x600d729c",
+     "fa400866f23028015c10fa50b015fcdc9b914160f0f4"
+    ],
+    [
+     0,
+     "0x60419191",
+     "fcdc9c720d60f0f4"
+    ],
+    [
+     0,
+     "0x604bc634",
+     "0c"
+    ],
+    [
+     0,
+     "0x604dc064",
+     "04"
+    ],
+    [
+     0,
+     "0x604e4f90",
+     "69f70000c9f7000051960000c9f701"
+    ],
+    [
+     0,
+     "0x604e5cca",
+     "01"
+    ],
+    [
+     0,
+     "0x604e5d02",
+     "01"
+    ]
+   ]
+  },
+  {
    "id": "panorama",
    "title": "XPAN Aspect (65:24) with XPAN icons",
    "description": "Adds a 65:24 Panorama aspect (menu, live-view frame, AF areas, ORF frame) with its own \"XPAN\" icons in the Super Control Panel.",
@@ -863,6 +908,66 @@
    ]
   },
   {
+   "id": "joystick_magnify",
+   "title": "Magnify on the joystick center button",
+   "description": "Adds Magnify as a fourth choice for the joystick center button (next to Off, Home and AF Area Select), so the button can enlarge the live view for checking focus.",
+   "camera": "Not tested on the camera yet.",
+   "requires": [],
+   "stock_sha256": "0628b7703814fb1412e8ee51913903624eacb41255afa420ea1ba06b0ee52975",
+   "edits": [
+    [
+     0,
+     "0x600d6be0",
+     "800c5500e10c180d"
+    ],
+    [
+     0,
+     "0x600d6c00",
+     "fac8e10cc812fac8180dc9168501fc85006e0d60ca0c8a0bfcdc4768cc60f0f4fcdca968cc60f0f4"
+    ],
+    [
+     0,
+     "0x600d6c40",
+     "800c00000400ae05405c2961550000000400a70c405c2961e10c00000400a80c405c2961180d000004004e04405c2961"
+    ],
+    [
+     0,
+     "0x600d6c80",
+     "550000000300ca19405c2961e10c00000300c919405c2961180d000003004000405c2961"
+    ],
+    [
+     0,
+     "0x600d6cc0",
+     "800c00000400c005405c2961550000000400bc0c405c2961e10c000004009c0b405c2961180d000004006b09405c2961"
+    ],
+    [
+     0,
+     "0x600d6d00",
+     "9743044708236892225872a004c91ffca5006e0d60a501c91504fc85006e0d602c055a62fcdd099dcd60f0f573fcddcb9ccd60f0f5"
+    ],
+    [
+     0,
+     "0x604e0738",
+     "e06b0d600000000008"
+    ],
+    [
+     0,
+     "0x60cc683f",
+     "fcdc006c0d60f0f4"
+    ],
+    [
+     0,
+     "0x60cd9cc3",
+     "fcde006d0d60f0f6"
+    ],
+    [
+     0,
+     "0x6129664e",
+     "040003000400645c2961406c0d60806c0d60c06c0d60"
+    ]
+   ]
+  },
+  {
    "id": "picture_mode_button",
    "title": "Picture Mode on Custom Button",
    "description": "Adds the option for Picture Mode to the Custom Button Function picker. The assigned button cycles through Art Filters.",
@@ -1339,6 +1444,146 @@
      0,
      "0x603de2d3",
      "dced87cfff"
+    ]
+   ]
+  },
+  {
+   "id": "sat_range",
+   "title": "Saturation -5..+5 in single steps",
+   "description": "Picture Mode Saturation gets the full -5..+5 scale in steps of one: -5 is zero saturation (monochrome), 0 is the stock neutral and +5 is the stock maximum. -2..+2 keep their stock look, in every picture mode. The menu, the SCP and all picture modes use the same 11-step scale.",
+   "camera": "Not tested on the camera yet.",
+   "requires": [],
+   "stock_sha256": "60f47502a0b111028ed4e9965dc15350fe1b05c577b1e2829ac5b7872c19edf6",
+   "edits": [
+    [
+     0,
+     "0x600d9800",
+     "fbfffcfffdfffeffffff000001000200030004000500"
+    ],
+    [
+     0,
+     "0x600d9860",
+     "000000004b004b0096009600"
+    ],
+    [
+     0,
+     "0x600d98a0",
+     "fa48060712aafec2052a05890019a1c308800aa1c20384fcdcf1e23d60f0f4"
+    ],
+    [
+     0,
+     "0x603de2e6",
+     "fcdea0980d60f0f6cbcbcb"
+    ],
+    [
+     0,
+     "0x604dbbc0",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbbd4",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbbe8",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbbfc",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc10",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc24",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc38",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc4c",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc60",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc74",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x604dbc88",
+     "00980d600000000016"
+    ],
+    [
+     0,
+     "0x6053ca9c",
+     "60980d6064980d6068980d"
+    ],
+    [
+     0,
+     "0x611bb728",
+     "18cd2d"
+    ],
+    [
+     0,
+     "0x61270f54",
+     "18cd2d"
+    ],
+    [
+     0,
+     "0x6127f640",
+     "18cd2d"
+    ],
+    [
+     0,
+     "0x612dcd18",
+     "05000000050000001ffc1a6104000000050000001cfc1a61030000000500000019fc1a61020000000500000016fc1a61010000000500000013fc1a61000000000600000011fc1a61ffffffff050000000efc1a61feffffff050000000bfc1a61fdffffff0500000008fc1a61fcffffff0500000005fc1a61fbffffff0500000002fc1a61"
+    ]
+   ]
+  },
+  {
+   "id": "hs_per_mode",
+   "title": "Highlight & Shadow per picture mode",
+   "description": "Highlight & Shadow Control keeps its own LOW/MIDDLE/HIGH values for every Picture Mode and swaps them when the mode changes, so each profile comes back with its own shadow, midtone and highlight adjustment. The swap runs at the property layer and writes the property data directly (no firmware calls); the values are stored per profile and survive a power cycle.",
+   "camera": "Works on the camera (2026-12-18): per-mode H&S, no reboot, survives a power cycle.",
+   "requires": [],
+   "stock_sha256": "e926cde10ecd75ac7bced597e5d80b89f478e7d67af90e301e4013bc7d30bbe4",
+   "edits": [
+    [
+     0,
+     "0x6005fb4d",
+     "ddb3a407000000cbcbcbcbcb"
+    ],
+    [
+     0,
+     "0x600da000",
+     "fcc881940000c81197878292f1d9fced00000080df0000f8fed042044608430c4710fcce81940000cd98010000af00c905cc7501f04bfaca8000c405cc6a01fcdf00a30d60f42bfacaff00c905cc59014a145a10faca8000c405cc4c01fcdf00a30d60f42bfacaff00c905cc3b014a185b14aec905cc3101fcdf80a30d605a14eaf16bf06b8bf8c302fcdf904d4e60f16ff06bf86302e0cd29010000af00c905cc0601f1634f1cfcdf80a30d605a18eaf16bf06b8bf8c302fcdf904d4e60f16ff06bf86302e0cdfa000000af00c905ccd700f1634f202e1937cde7000000af00c905ccc400f04b122a08f8e20f4a282e3937cdce000000af00c905ccab00f04b122a08f8e20ff8c2045b28f21e4a28fccec9ef0000cdab000000af00c905cc8800f04b122a08f8e20ff8c2085b28f21e2f0050f21e5f1cf07b5f20f06bfccf00f00000f20efaca0050c9085f20f06bca052e88584a282e1937cd67000000af00c8465a28f8e20f2af8f05b5a28f8ca04f8e20f2af84a2c2e3937cd46000000af00c8255a2cf05b5a28f8ca08f8e20f2af84a2cfccec9ef0000cd27000000af00c8065a2cf05b580459085c0c5d10f8fe3097878292f1d9fced00000080df00008b1ff8cb04f8c303fcdfc83d6aa2f16ff06fabc90ef82f04bf00c8078f01df00000cdf000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff01020304050600070908"
+    ],
+    [
+     0,
+     "0x600da364",
+     "0a0b0c0d0e0f10111213"
+    ],
+    [
+     0,
+     "0x600da377",
+     "141516171819ffffff8d038e038f03900391039203930394039503960397039803ce03d803dc03f301330434043b043c043d0441044204430444044504"
     ]
    ]
   },
@@ -1975,10 +2220,22 @@
      "label": "Icon transparency",
      "default": "50",
      "choices": [
-      ["off", "Off (stock)"],
-      ["25", "25% transparent"],
-      ["50", "50% transparent"],
-      ["75", "75% transparent"]
+      [
+       "off",
+       "Off (stock)"
+      ],
+      [
+       "25",
+       "25% transparent"
+      ],
+      [
+       "50",
+       "50% transparent"
+      ],
+      [
+       "75",
+       "75% transparent"
+      ]
      ]
     }
    }

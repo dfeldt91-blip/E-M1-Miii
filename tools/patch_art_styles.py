@@ -19,8 +19,10 @@ Edit mode applies the proven, safe parts of the art-filter system:
 The colour parameters are proven to be written as A[0..5] then B[0..5] to
 request +100..+122, but no CPU reader was found; their meaning is still unproven
 and they are exposed as raw s16 values for camera experimentation. Coefficient
-records are probe-only. Effect modules are decoded separately in
-docs/ART_FILTER_CHAIN.md but are not editable by this tool yet.
+records: the 12 proven 6-byte windows are editable as `coefficient_windows`
+(experimental; the header/tail bytes are still probe-only). Effect modules are
+decoded separately in docs/ART_FILTER_CHAIN.md but are not editable by this tool
+yet.
 
 Shared tables cannot be given different values per filter: the firmware uses one
 handler for e.g. Pin Hole I/II/III and Diorama I/II. The tool refuses such a config.
@@ -365,6 +367,21 @@ def parse_words(value):
     return list(value)
 
 
+def parse_coeff_windows(value):
+    """Up to 12 entries, each null (leave the group) or 3 signed 16-bit ints."""
+    check(isinstance(value, list) and len(value) <= 12,
+          "coefficient_windows must be a list of at most 12 entries")
+    out = []
+    for i, e in enumerate(value):
+        if e is None:
+            out.append(None)
+            continue
+        check(isinstance(e, list) and len(e) == 3 and all(isinstance(x, int) and -32768 <= x <= 32767 for x in e),
+              "coefficient_windows[%d] must be 3 signed 16-bit integers or null" % i)
+        out.append(list(e))
+    return out
+
+
 def normalise_config(cfg):
     out = {}
     for name, spec in cfg.items():
@@ -385,12 +402,14 @@ def normalise_config(cfg):
             item["matrix"] = parse_ints(spec["matrix"], 9, "matrix")
         if "register_words" in spec:
             item["register_words"] = parse_words(spec["register_words"])
+        if "coefficient_windows" in spec:
+            item["coefficient_windows"] = parse_coeff_windows(spec["coefficient_windows"])
         check(item, "filter '%s': no editable fields" % name)
         out[key] = item
     return out
 
 
-def check_shared(cfg):
+def check_shared(cfg, main):
     """Reject different values for one physical table."""
     checks = [
         ("curve", curve_table, "curve"),
@@ -398,6 +417,7 @@ def check_shared(cfg):
         ("colour B", lambda k: a_tables(k)[1], "colour_b"),
         ("matrix", matrix_table, "matrix"),
         ("register record", register_record, "register_words"),
+        ("coefficient block", lambda k: coeff_block(main, coeff_record(k)), "coefficient_windows"),
     ]
     for label, fn, field in checks:
         by_addr = collections.defaultdict(list)
@@ -415,12 +435,14 @@ def check_shared(cfg):
                       (label, addr, title(uses[0][0]), title(k), field))
 
 
-def warn_shared(cfg):
+def warn_shared(cfg, main):
     for label, fn, field in (("curve", curve_table, "curve"),
                              ("colour A", lambda k: a_tables(k)[0], "colour_a"),
                              ("colour B", lambda k: a_tables(k)[1], "colour_b"),
                              ("matrix", matrix_table, "matrix"),
-                             ("register record", register_record, "register_words")):
+                             ("register record", register_record, "register_words"),
+                             ("coefficient block", lambda k: coeff_block(main, coeff_record(k)),
+                              "coefficient_windows")):
         group = groups(fn)
         seen = set()
         for k, spec in sorted(cfg.items()):
@@ -438,8 +460,8 @@ def warn_shared(cfg):
 
 def patch_main(main, cfg):
     m = bytearray(main)
-    check_shared(cfg)
-    warn_shared(cfg)
+    check_shared(cfg, m)
+    warn_shared(cfg, m)
     for k, spec in sorted(cfg.items()):
         log = []
         if "curve" in spec:
@@ -465,6 +487,14 @@ def patch_main(main, cfg):
             scalar = m[off(addr) + 32]
             m[off(addr):off(addr) + 100] = pack_register_words(spec["register_words"], scalar)
             log.append("registers@%#x" % addr)
+        if "coefficient_windows" in spec:
+            blk = coeff_block(m, coeff_record(k))
+            for n, e in enumerate(spec["coefficient_windows"]):
+                if e is None:
+                    continue
+                at = off(blk) + 0x0c + 0x1c * n
+                m[at:at + 6] = struct.pack("<3h", *e)
+            log.append("coeff@%#x" % blk)
         print("  %-22s %s" % (title(k), " ".join(log)))
     return bytes(m)
 

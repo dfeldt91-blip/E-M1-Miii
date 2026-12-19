@@ -22,6 +22,7 @@ The ratings are estimates from what we know of the firmware so far. A rating onl
 | Art filters in High Res | `hires_art` |
 | SCP button cell opens the main menu | `scp_menu` |
 | Sharpness as a linear scale (−2 = off … +2 = stock +2) | `sharp_scale` |
+| Saturation −5..+5 in single steps (−5 = zero, +5 = stock max) | `sat_range` |
 | Custom Modes C1–C4 save and open video | `cmode_video` |
 | Underscore `_` in Edit Filename | `filename_underscore` |
 | Frame art effect: plain white border (also in Panorama) | `white_frame` |
@@ -105,7 +106,7 @@ The ratings are estimates from what we know of the firmware so far. A rating onl
 | C9 | **Noise reduction per picture mode, or NR fully off** | **Plausible** | |
 | C10 | **Lens shading correction off per mode** | **Plausible** | |
 | C11 | **Look name written into EXIF** | **Plausible** | |
-| C12 | **Wider Contrast / Saturation / Gradation ranges** | **Plausible** | Same approach as the sharpness scale. |
+| C12 | **Wider Contrast / Saturation / Gradation ranges** | **Plausible** | Saturation done (`sat_range`, [SATURATION_RANGE.md](SATURATION_RANGE.md)): −5..+5 in single steps. Contrast and Gradation still open. |
 | C13 | **More white-balance presets / finer Kelvin** | **Plausible** | |
 | C14 | **Art filters: new variations** (e.g. more frame/effect options) | **Plausible** | White frame is an example. |
 | C15 | **On-camera HSL editor** (hue / saturation / lightness per colour, like the E-P7 / PEN-F) | **Idea, being probed** | The hidden Color Profile feature's settings, strings and wheel-drawing code are still in the firmware; no menu opens its editor. Probe 1.712 (`tools/patch_cpc_probe.py`) asks for an unused screen (state 69) from SCP INFO on Color Creator. |

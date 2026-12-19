@@ -93,9 +93,14 @@ N_ART = len(CURVES)
 CURVES = CURVES + [(lab, USER_DATA + 512 * i, sid) for i, (lab, sid) in enumerate(USER)]
 ART_GUI = ART_GUI + [6] * len(USER)
 N = len(CURVES)
-STUB_SRC = """movbu (1797,a0),d0
-extb d0
-cmp 3,d0
+ART_ONLY = "--art-only" in sys.argv
+
+
+def stub_source(art_only):
+    """Hook at the Gradation read. art_only: the extended values apply only to
+    Art Filter keys (0x64-0x6d, 0x77-0x7c); other picture modes keep stock
+    behaviour. Normal (raw 0) always falls through to the stock art curve."""
+    body = """cmp 3,d0
 blt 1f
 cmp %d,d0
 bge 1f
@@ -104,9 +109,30 @@ asl2 d0
 mov tab,a0
 mov (d0,a0),a0
 ret [d2,d3,a2,a3],24
-1:
-jmp back
 """ % (3 + N)
+    if not art_only:
+        return "movbu (1797,a0),d0\nextb d0\n" + body + "1:\njmp back\n"
+    return """mov d1,d0
+and 0xff,d0
+cmp 0x64,d0
+blt 1f
+cmp 0x6e,d0
+blt 2f
+cmp 0x77,d0
+blt 1f
+cmp 0x7d,d0
+bge 1f
+2:
+movbu (1797,a0),d0
+extb d0
+""" + body + """1:
+movbu (1797,a0),d0
+extb d0
+jmp back
+"""
+
+
+STUB_SRC = stub_source(ART_ONLY)
 
 
 LOOKUP = 0x60e08efa

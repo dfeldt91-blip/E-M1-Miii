@@ -36,7 +36,7 @@ that key (or key-8/11). The mapped stages are:
 | Tone curve | `0x603df05c`, switch `0x603df193` (key-11) | 256 x u16, output 0..1023 | yes |
 | Colour params | `0x603dd0c3`, switch `0x603dd128` | 2 x 6 s16, A then B -> request +100..+122 | yes (raw values) |
 | Colour matrix | `0x603dbf28` | 3 x 3 s16, 256 = 1.0 (Pop Art only) | yes |
-| Coefficient record | `0x603de54d`, switch `0x603de57d` | 13-pointer record -> coefficient block | no |
+| Coefficient record | `0x603de54d`, switch `0x603de57d` | 13-pointer record -> coefficient block | yes (the 12 proven windows) |
 | Register record | switch `0x603d88b1` (key-8) | 100-byte packed record | no |
 | Processing chain | switch `0x60384953` (key-11) | extra module entry points | no |
 
@@ -134,7 +134,8 @@ consumed triples are `(0,-768,0)` — the distinctive look is in the *unproven*
 header and per-group tail bytes (`group+0x06..+0x19`), which contain structured
 hue/strength values (e.g. `2c72/2000`, `41c7/2000`, …). Editing only the proven
 coefficient windows would mostly change a constant scaling term for those
-filters. This stage is therefore probe-only in the editor.
+filters. The windows are exposed as `coefficient_windows` (experimental), but
+the visual meaning is unproven.
 
 ### Shared tables
 
@@ -200,6 +201,8 @@ variants; `art_0x64_1` also works. Fields:
 * `matrix`: list of 9 signed 16-bit integers (only for Pop Art).
 * `register_words`: list of 16 integers 0..`0xffffff` (decimal!) for a filter's
   100-byte register record. Experimental; see above.
+* `coefficient_windows`: up to 12 entries, each `null` or `[c0, c1, c2]` signed
+  16-bit values for the proven window at block `+0x0c + 0x1c*n`. Experimental.
 
 ```json
 {

@@ -12,3 +12,9 @@ E1399999_*.BIN
 
 # local editor config
 opencode.jsonc
+
+# local reverse-engineering workspace (large firmware dumps)
+work/
+
+# built firmware output
+out/
