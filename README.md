@@ -29,6 +29,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## This app includes:
 
+- **Highlight/Shadow/Midtones:** can be saved per Picture Profile and ART Filter
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
