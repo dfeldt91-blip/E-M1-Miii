@@ -28,12 +28,10 @@ Art Filter work.
 | [MENU_HIGHLIGHT.md](MENU_HIGHLIGHT.md) | Menu/SCP highlight and live-view overlay palette colours |
 | [FEATURE_LIST.md](FEATURE_LIST.md) | Known firmware features |
 | [MONO_SLOTS.md](MONO_SLOTS.md) | Monochrome/picture-mode slot work |
-| [MONO_CREATOR.md](MONO_CREATOR.md) | Monotone slot -> Monochrome Creator (pipeline 12); SCP 42-cell table and the open grain/vignette cell |
 | [PICTURE_MODE_PATCH.md](PICTURE_MODE_PATCH.md) | Picture Mode table work |
 | [PER_MODE_TONE.md](PER_MODE_TONE.md) | Per-mode tone curves |
 | [HS_PER_MODE.md](HS_PER_MODE.md) | H&S swapped per picture mode at the property layer (`hs_per_mode`); direct flavour camera-tested |
 | [HSL_EDITOR_PLAN.md](HSL_EDITOR_PLAN.md) | HSL editor plan |
-| [SATURATION_RANGE.md](SATURATION_RANGE.md) | Picture Mode Saturation probe and the -5..+5 range patch (`sat_range`) |
 | [ASPECT_PATCH.md](ASPECT_PATCH.md) | Aspect-ratio patching |
 | [BIRD_AF.md](BIRD_AF.md) | Bird AF notes |
 | [DTC_PROBE.md](DTC_PROBE.md) | Digital Teleconverter: settings, restrictions, crop builders, all readers, change levers |

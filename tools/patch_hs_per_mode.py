@@ -56,9 +56,9 @@ SITE = 0x6005fb4d
 STOCK = bytes.fromhex("97878292f1d9fced00000080")
 POST, POST_STOCK, POST_BACK = 0x6005fc02, bytes.fromhex("cd0800f014"), 0x6005fc07
 ORIG_CALL = 0x6005fc0a
-# Owned area: main-block 0xff padding after profile_modes' text list
-# (0x600d9c00 + ~0x33c) and below patch_hsl (0x600dbc00). Checked 0xff.
-STUB, AREA_END = 0x600da000, 0x600da400
+# Owned area: main-block 0xff padding below the XPAN mod (0x600d2b00).
+# Checked 0xff.
+STUB, AREA_END = 0x600d2700, 0x600d2b00
 GETPROP = 0x6005fa9c          # get(property, index, 0) -> value
 GUIGET, GUISET = 0x60cb1b1e, 0x60cb1a73
 

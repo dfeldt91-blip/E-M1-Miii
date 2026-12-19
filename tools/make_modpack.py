@@ -23,12 +23,6 @@ import modcore  # noqa: E402
 
 # id, tool, extra args, title, description, camera status, requires
 MODS = [
-    ("mono_creator", "patch_mono_creator.py", [], "Monochrome Creator picture mode",
-     "The Monotone Picture Mode becomes the Monochrome Creator pipeline (type 12, "
-     "profile SET1), so the creator's level, film grain and vignette (shading) are "
-     "applied. The mode's two SCP cells become Film Grain (Off/Low/Medium/High) and "
-     "Shading (-5..+5) instead of the stock Monotone filter and colour.",
-     "Not tested on the camera yet; built and checked in the E-M1 III emulator.", []),
     ("panorama", "patch_aspect.py", ["--stage18"], "XPAN Aspect (65:24) with XPAN icons",
      "Adds a 65:24 Panorama aspect (menu, live-view frame, AF areas, ORF frame) with its own "
      "\"XPAN\" icons in the Super Control Panel.",
@@ -42,10 +36,6 @@ MODS = [
      "Worked on the camera (1.5 build).", []),
     ("arrow_keys", "patch_buttons.py", [], "More arrow-key functions",
      "The arrow keys can be assigned 25 functions for stills and 15 for movies.",
-     "Not tested on the camera yet.", []),
-    ("joystick_magnify", "patch_joystick_magnify.py", [], "Magnify on the joystick center button",
-     "Adds Magnify as a fourth choice for the joystick center button (next to Off, Home and AF "
-     "Area Select), so the button can enlarge the live view for checking focus.",
      "Not tested on the camera yet.", []),
     ("picture_mode_button", "patch_picture_mode_button.py", [], "Picture Mode on a custom button",
      "Adds 'Picture Mode' to the Button Function picker. Pressing the assigned button cycles "
@@ -83,11 +73,6 @@ MODS = [
      "Picture Mode Saturation -2 becomes zero saturation (fully desaturated) instead of the stock low value. "
      "-1, 0, +1 and +2 stay stock. Flat and Log keep their stock handling.",
      "Camera-tested: -2 is zero saturation, -1 to +2 work as stock.", []),
-    ("sat_range", "patch_sat_range.py", [], "Saturation -5..+5 in single steps",
-     "Picture Mode Saturation gets the full -5..+5 scale in steps of one: -5 is zero saturation "
-     "(monochrome), 0 is the stock neutral and +5 is the stock maximum. -2..+2 keep their stock "
-     "look, in every picture mode. The menu, the SCP and all picture modes use the same 11-step scale.",
-     "Not tested on the camera yet.", []),
     ("hs_per_mode", "patch_hs_per_mode.py", ["--direct"], "Highlight & Shadow per picture mode",
      "Highlight & Shadow Control keeps its own LOW/MIDDLE/HIGH values for every Picture Mode and "
      "swaps them when the mode changes, so each profile comes back with its own shadow, midtone "

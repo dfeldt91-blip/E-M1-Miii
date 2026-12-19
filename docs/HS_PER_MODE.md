@@ -111,14 +111,15 @@ Profile) falls back to stock behaviour, no swap.
 
 ### 3.5 Stub area
 
-`0x600da000-0x600da400` (main-block `0xff` padding between profile_modes'
-text list at `0x600d9c00` and `patch_hsl` at `0x600dbc00`):
+`0x600d2700-0x600d2b00` (main-block `0xff` padding below the XPAN mod at
+`0x600d2b00`; the earlier `0x600da000` placement overlapped `art_gradation`'s
+curve bank `0x600d9600-0x600dbc00`):
 
 | Address | Content |
 |---|---|
-| `0x600da000` | entry stub (both flavours) |
-| `0x600da200` | post stub (call-based flavour only) |
-| `0x600da300` | call-based: `pending` u16, `armed` u16; both: `p2s` 128 B, `slot_tab` 26 x u16 |
+| `0x600d2700` | entry stub (both flavours) |
+| `0x600d2900` | post stub (call-based flavour only) |
+| `0x600d2a00` | call-based: `pending` u16, `armed` u16; both: `p2s` 128 B, `slot_tab` 26 x u16 |
 
 ## 4. Bring-up bugs found in the lab
 
