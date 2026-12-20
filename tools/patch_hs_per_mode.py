@@ -521,6 +521,7 @@ def build_src(direct=False):
     p2s = [0xff] * 128
     for k, p in enumerate(PIPELINES):
         p2s[p] = k
+    p2s[0x6a] = 0xff   # Diorama: slot 0x433 is the 1-byte Color Creator setting at an odd address
     tmpl = SRC_DIRECT if direct else SRC
     return tmpl % (",".join(str(v) for v in p2s),
                    ",".join("%#x" % s for s in SLOTS))
