@@ -44,8 +44,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## BUGS​
 
-For some reason, Diorama I/II are causing the camera to reboot if you scroll to them in the Picture Profile/Art Filter list. I am not sure what is causing it but will look into it. So if you are going to flash the firmware and have the same issue, disable Diorama I/II ART Filters in the menu system:
-- Press MENU > Tab 5 (Gear/Cog) > Page D1 > Picture Mode Settings > uncheck Diorama I/II
+The Diorama I/II bug should be fixed now.
 
 ## Working on
 
