@@ -1,10 +1,3 @@
-You should reach out to those close to you.
-They might need you.
-The world is unkind to a lot of people.
-I'm sorry if you're going through it as well - Daniel
-
-
-
 # E-M1 Mark III Mod Builder
 
 Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III** camera.
@@ -66,10 +59,8 @@ https://www.amazon.com/hz/wishlist/ls/1W2EOKOSMBU49
 
 
 
-
-<img width="980" height="695" alt="Screenshot 2026-12-11 at 10 09 53 AM" src="https://github.com/user-attachments/assets/1565101b-d41d-4f31-805d-39f94b5a04d4" />
-<img width="984" height="694" alt="Screenshot 2026-12-11 at 10 10 07 AM" src="https://github.com/user-attachments/assets/d199aea7-d8ed-4fe6-a6d9-06a702240265" />
-<img width="984" height="695" alt="Screenshot 2026-12-11 at 10 10 30 AM" src="https://github.com/user-attachments/assets/ff522883-f47e-4f1c-b471-03637217ff53" />
-<img width="982" height="692" alt="Screenshot 2026-12-11 at 10 10 50 AM" src="https://github.com/user-attachments/assets/8f76f1d2-d7ec-4053-8dc2-bcc34f209959" />
-<img width="981" height="692" alt="Screenshot 2026-12-11 at 10 11 08 AM" src="https://github.com/user-attachments/assets/79a82a5e-0940-404f-8987-47aea220a240" />
-<img width="906" height="745" alt="Screenshot 2026-12-11 at 10 11 29 AM" src="https://github.com/user-attachments/assets/6e09e48b-4e0e-4fea-a5b1-73339ba4871d" />
+<img width="1080" height="860" alt="Screenshot 2026-12-19 at 5 14 19 PM" src="https://github.com/user-attachments/assets/bb895aad-ab9f-48b3-ae1f-f0ab0b07fc38" />
+<img width="1070" height="856" alt="Screenshot 2026-12-19 at 5 14 28 PM" src="https://github.com/user-attachments/assets/8b3ca75f-1d32-4a2e-be47-4c43674d39aa" />
+<img width="1073" height="852" alt="Screenshot 2026-12-19 at 5 14 37 PM" src="https://github.com/user-attachments/assets/de97f2d8-d35f-441b-ba15-4dff15f8d106" />
+<img width="1077" height="859" alt="Screenshot 2026-12-19 at 5 14 46 PM" src="https://github.com/user-attachments/assets/593ba902-f8a0-4a6b-8315-4a8f12e1cc36" />
+<img width="1072" height="855" alt="Screenshot 2026-12-19 at 5 14 55 PM" src="https://github.com/user-attachments/assets/daec91b2-0838-4c62-8408-8b0b4e7eeace" />
