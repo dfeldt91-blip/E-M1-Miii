@@ -48,11 +48,7 @@ The Diorama I/II bug should be fixed now.
 
 ## Working on
 
-- **Gradation options in Art Filters** - Currently functions, SCP cell is blank but opens on OK press, per filter gradation storage not working yet.
-- HSL (Hue/Saturation/Luminance) Editor is just about ported to the E-M1 MIII. Working on opening the editor.
-- **Red Night Mode** - 100% functional in camera, building switch to enable in real time, then will release.
-- Full-sensor highlight/shadow metering
-- Various picture and art profile mods
+- **HSL Color Profile** - Currently functions but VERY buggy - Not usable - Getting HSL running on the camera then calling it quits for this project.
 
 ## Credits
 
