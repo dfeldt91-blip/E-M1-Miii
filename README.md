@@ -1,5 +1,15 @@
 (Pictured UI not in app yet, next release!)
 
+I no longer have access to the AI model that was used to make this project happen for free.
+I am not in a position to pay for AI usage, so this porject is back on HOLD.
+
+Currently I am sitting at 90 percent porting the PEN-F Color Profiles to the E-M1 MIII.
+They work on the camera, but there is no UI, so no wheel graphic or bars to see what you are changing.
+You can change the saturation of the 12 channels and it takes/saves the photos though.
+So functionality is there, but minor bugs like no label in main menu, no wheel graphic, etc..
+When that is fixed, I will add hue shifting and luminance control for full HSL control in camera. 
+IF you can help financially, this will go much faster because as of right now I do not have access to an AI that is capable of doing this.
+
 # E-M1 Mark III Mod Builder
 
 Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III** camera.
@@ -58,11 +68,3 @@ Thank you to **Olympus**, **GitHub**, **OpenCode**, **Caduceus**, **Fishcu**, **
 
 I don't have PayPal or other money apps for donations, but my three Kitty Kats put together an Amazon wishlist if you'd like to show appreciation for the effort:
 https://www.amazon.com/hz/wishlist/ls/1W2EOKOSMBU49
-
-
-
-<img width="1080" height="860" alt="Screenshot 2026-12-19 at 5 14 19 PM" src="https://github.com/user-attachments/assets/bb895aad-ab9f-48b3-ae1f-f0ab0b07fc38" />
-<img width="1070" height="856" alt="Screenshot 2026-12-19 at 5 14 28 PM" src="https://github.com/user-attachments/assets/8b3ca75f-1d32-4a2e-be47-4c43674d39aa" />
-<img width="1073" height="852" alt="Screenshot 2026-12-19 at 5 14 37 PM" src="https://github.com/user-attachments/assets/de97f2d8-d35f-441b-ba15-4dff15f8d106" />
-<img width="1077" height="859" alt="Screenshot 2026-12-19 at 5 14 46 PM" src="https://github.com/user-attachments/assets/593ba902-f8a0-4a6b-8315-4a8f12e1cc36" />
-<img width="1072" height="855" alt="Screenshot 2026-12-19 at 5 14 55 PM" src="https://github.com/user-attachments/assets/daec91b2-0838-4c62-8408-8b0b4e7eeace" />
