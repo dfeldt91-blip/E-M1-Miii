@@ -58,7 +58,7 @@ The Diorama I/II bug should be fixed now.
 
 ## Working on
 
-- **HSL Color Profile** - Currently functions but VERY buggy - Not usable - Getting HSL running on the camera then calling it quits for this project.
+- **HSL Color Profile** - Currently functions in camera - The wheel graphic is not functional, so while the colors can be edited in camera, you have no visual feedback to tell you which channel you are editing unless you look at a color wheel while making changes. After I get the UI fixed, I will also add Hue Shifting and Luminance control. If this is an important feature to you, you can make it happen by helping to pay for a month subscription to an AI provider. I am disabled and have zero disposable income. Reach out if you want to help.
 
 ## Credits
 
