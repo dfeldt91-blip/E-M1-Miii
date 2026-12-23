@@ -1,5 +1,4 @@
-(Pictured UI not in app yet, next release!)
-
+# **CALL TO ACTION:**
 I no longer have access to the AI model that was used to make this project happen for free.
 I am not in a position to pay for AI usage, so this porject is back on HOLD.
 
