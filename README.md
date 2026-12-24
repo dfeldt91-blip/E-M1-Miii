@@ -53,7 +53,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## BUGS​
 
-The Diorama I/II bug should be fixed now.
+The Diorama I/II bug should be fixed now. If the camera reboots when you pass Diorama I/II in the picture profile menu on the SCP then disable it on Page D1 in the settings by unchecking Diorama I/II.
 
 ## Working on
 
