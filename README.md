@@ -1,6 +1,6 @@
 # **CALL TO ACTION:**
 I no longer have access to the AI model that was used to make this project happen for free.
-I am not in a position to pay for AI usage, so this porject is back on HOLD.
+I am not in a position to pay for AI usage, so this project is back on HOLD.
 
 Currently I am sitting at 90 percent porting the PEN-F Color Profiles to the E-M1 MIII.
 They work on the camera, but there is no UI, so no wheel graphic or bars to see what you are changing.
