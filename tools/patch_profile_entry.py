@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""
+patch_profile_entry.py - dial-less Color Profile entry for the E-M1 Mark III 1.6.
+
+  python3 tools/patch_profile_entry.py IN.BIN OUT.BIN [--version 0x1600]
+
+The E-M1 III has no creative dial, so nothing in stock code requests the Color
+Profile screen.  This patch extends the SCP Picture-Mode INFO branch
+(docs/PENF_EDITOR_PORT.md 4ad):
+
+  0x60e7e5f9  stock  58 08 a0 15 c9 51  MOV (8,SP),d0 ; CMP 21,d0 ; BNE ...
+              patch  DC <disp32>         JMP entry stub (5 bytes; the 0x51 is dead)
+
+The stub at 0x612e6300 reads the PM value at (8,SP).  For PM 0x36..0x38 (Color
+Profile 1-3) it calls
+the stock group dispatcher 0x60e7062d(group 0x12, key 0x13b2) with the stock
+frame [d2,d3,a2,a3],52, installs the returned request object as the current
+screen (0x61ea04d8, the global the stock GUI event loop reads) and returns from
+the INFO handler with the handler's own frame [d2,d3,a2,a3],128, leaving the
+dispatcher's return value in d0 (the request pointer - returning a status word
+instead makes the GUI's next key press fault).  The install store is the step
+every stock caller of the dispatcher does with its result (e.g.
+0x60e7c63b..0x60e7c64c).  PM 0x15 continues at 0x60e7e5ff (the stock creator
+branch); anything else continues at 0x60e7e64e - exactly the stock BNE
+semantics.
+
+The dispatcher scans the group table 0x61243ed8 (entry 6 = group 0x12, 227
+24-byte records at 0x61240310) and then resolves the 48-entry table
+0x6123b450 {key, pending id, factory id}.  Both arrays are relocated into blob
+B's tail and get one added row:
+
+  0x612ea500  group-0x12 records, 228 x 24 B: {0x13b2,0x1b,0x13b2,0x93,0,0}
+              first, then the stock 227.  The key 0x13b2 is the PEN-F Color
+              Profile id and is checked to be absent from both stock tables,
+              so the record shadows no stock user (the stock array has 0x610
+              at index 14, a WB preset, and 0x60f at index 0)
+  0x612e6400  0x6123b450 relocated, 49 x 12 B: 48 stock rows + {0x13b2,0x1b,0x93}
+              (row w1 = pending id, w2 = class id for the registry scan, the
+              same fields the stock rows carry)
+
+The pending id 0x1b then reaches the hooked viewer factory (the gate accepts
+request word 0x13b2, the PEN-F Color Profile id) and class id 0x93 reaches
+the lifted host through the extended class registry.
+
+Every site is byte-checked against the input image's stock content.
+
+Not camera-tested.
+"""
+import hashlib
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import olyfw  # noqa: E402
+import modcore  # noqa: E402
+import patch_color_profile_common as common  # noqa: E402
+
+BASE = 0x60021020
+HOOK = 0x60E7E5F9
+HOOK_STOCK = bytes.fromhex("5808a015c951")
+STOCK_15 = 0x60E7E5FF
+REPLAY = 0x60E7E64E
+EXIT = 0x60E7E704
+SCREEN = 0x61EA04D8          # current screen request object (stock GUI global)
+ACTIVATE = 0x9004
+POST_EVENT = 0x60E7080F
+GROUP_DISPATCH = 0x60E7062D
+REGISTRY = 0x60E08E8B
+GROUP_TABLE = 0x61243ED8
+GROUP_INDEX = 6
+GROUP = 0x12
+# PEN-F Color Profile id: the record key, the word the lifted factory reads
+# (request word = record w2) and the gate's compare value are all 0x13b2.
+KEY = 0x13B2
+RECORDS = 0x61240310
+RECORD_COUNT = 227
+RECORD = (KEY, 0x1B, KEY, 0x93, 0, 0)
+KEY_TABLE = 0x6123B450
+KEY_COUNT = 48
+KEY_ROW = (KEY, 0x1B, 0x93)
+NEW_RECORDS = 0x612EA500
+NEW_KEY_TABLE = 0x612E6400
+BASE_IMM = 0x60E7020E          # imm32 of ADD 0x6123b450,a0 at 0x60e7020c
+BASE_IMM_STOCK = bytes.fromhex("fcd050b42361")
+BOUND = 0x60E70227            # CMP 48,d1
+BOUND_STOCK = bytes.fromhex("a530")
+STUB = common.ENTRY_STUB
+
+
+def check(cond, msg):
+    if not cond:
+        sys.exit("refusing to patch: " + msg)
+
+
+def patch(main, shared=None):
+    img = bytearray(modcore.runtime_image(main))
+    off = lambda a: a - BASE  # noqa: E731
+    u16 = lambda a: struct.unpack_from("<H", img, off(a))[0]  # noqa: E731
+    u32 = lambda a: struct.unpack_from("<I", img, off(a))[0]  # noqa: E731
+
+    # ---- stock checks -----------------------------------------------------
+    check(img[off(HOOK):off(HOOK) + 6] == HOOK_STOCK,
+          "entry site %#x differs from stock" % HOOK)
+    ge = GROUP_TABLE + 12 * GROUP_INDEX
+    check(u32(ge) == GROUP and u32(ge + 4) == RECORDS and u16(ge + 8) == RECORD_COUNT,
+          "group-0x12 table entry differs from stock")
+    keys = tuple(struct.unpack_from("<I", img, off(KEY_TABLE) + 12 * i)[0] for i in range(KEY_COUNT))
+    check(keys[:22] == (0, 1, 2, 4, 5, 6, 7, 8, 3, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10,
+                       0x2b, 0x11, 0x12, 0x13, 0x14),
+          "0x6123b450 keys differ from stock")
+    check(all(struct.unpack_from("<III", img, off(KEY_TABLE) + 12 * i) == (0, 0, 0)
+              for i in range(35, KEY_COUNT)), "0x6123b450 tail differs from stock")
+    check(img[off(BASE_IMM - 2):off(BASE_IMM - 2) + 6] == BASE_IMM_STOCK,
+          "0x60e7020c differs from stock")
+    check(img[off(BOUND):off(BOUND) + 2] == BOUND_STOCK, "0x60e70227 differs from stock")
+    # The dispatcher takes the first record/row whose key matches, so our key
+    # must be absent from the stock tables or we would shadow a stock user.
+    stock_rec = [struct.unpack_from("<I", img, off(RECORDS) + 24 * i)[0]
+                 for i in range(RECORD_COUNT)]
+    check(KEY not in stock_rec, "key %#x collides with a stock group-0x12 record" % KEY)
+    stock_keys = [struct.unpack_from("<I", img, off(KEY_TABLE) + 12 * i)[0]
+                  for i in range(KEY_COUNT)]
+    check(KEY not in stock_keys, "key %#x collides with a stock 0x6123b450 row" % KEY)
+    for a, n, what in ((NEW_RECORDS, (RECORD_COUNT + 1) * 24, "records"),
+                       (NEW_KEY_TABLE, (KEY_COUNT + 1) * 12, "key table")):
+        check(set(img[off(a):off(a) + n]) == {0xFF}, "%s area %#x is not free" % (what, a))
+    stub_len = 0x60
+    check(set(img[off(STUB):off(STUB) + stub_len]) == {0xFF}, "entry stub area is not free")
+
+    # ---- relocated group-0x12 records (ours first; its key is unique) -----
+    stock_records = bytes(img[off(RECORDS):off(RECORDS) + RECORD_COUNT * 24])
+    new_records = struct.pack("<6I", *RECORD) + stock_records
+    img[off(NEW_RECORDS):off(NEW_RECORDS) + len(new_records)] = new_records
+    struct.pack_into("<I", img, off(ge) + 4, NEW_RECORDS)
+    struct.pack_into("<H", img, off(ge) + 8, RECORD_COUNT + 1)
+
+    # ---- relocated 0x6123b450 + row for KEY -------------------------------
+    stock_rows = bytes(img[off(KEY_TABLE):off(KEY_TABLE) + KEY_COUNT * 12])
+    new_rows = stock_rows + struct.pack("<3I", *KEY_ROW)
+    img[off(NEW_KEY_TABLE):off(NEW_KEY_TABLE) + len(new_rows)] = new_rows
+    struct.pack_into("<I", img, off(BASE_IMM), NEW_KEY_TABLE)
+    img[off(BOUND) + 1] = KEY_COUNT + 1
+
+    # ---- entry stub -------------------------------------------------------
+    from patch_color_profile_editor import asm
+    stub = asm([
+        "MOV (8,SP),d0",
+        "CMP 0x36,d0",
+        "BCS low",
+        "CMP 0x38,d0",
+        "BHI low",
+        "MOV 0x12,d0",
+        "MOV 0x%x,d1" % KEY,
+        "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
+        # A failed dispatch (a0 = 0) must not clear the current screen object.
+        "CMP 0,a0",
+        "BEQ replay",
+        # install the request object as the current screen
+        "MOV a0,(0x%x)" % SCREEN,
+        "MOV 4,d2",
+        "MOV 7,a3",
+        "RET [d2,d3,a2,a3],128",
+        "low:",
+        "CMP 0x15,d0",
+        "BEQ stock",
+        "replay:",
+        "JMP 0x%x" % REPLAY,
+        "stock:",
+        "JMP 0x%x" % STOCK_15,
+    ], STUB)
+    check(len(stub) <= stub_len, "entry stub does not fit")
+    img[off(STUB):off(STUB) + len(stub)] = stub
+    img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
+
+    print("  hook  %#x: 5-byte jmp %#x (stock 6th byte %#x left)" % (HOOK, STUB, img[off(HOOK) + 5]))
+    print("  stub  %#x..%#x: PM 0x36..0x38 -> 0x%x(%#x, %#x)" %
+          (STUB, STUB + len(stub), GROUP_DISPATCH, GROUP, KEY))
+    print("  group 0x12 records %#x (%d) -> %#x (%d), record 0 = %s" %
+          (RECORDS, RECORD_COUNT, NEW_RECORDS, RECORD_COUNT + 1,
+           " ".join("%#x" % v for v in RECORD)))
+    print("  0x6123b450 %#x (%d) -> %#x (%d), row 48 = %s" %
+          (KEY_TABLE, KEY_COUNT, NEW_KEY_TABLE, KEY_COUNT + 1,
+           " ".join("%#x" % v for v in KEY_ROW)))
+    return modcore.rebuild_main(main, bytes(img))
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 1
+    src, dst = argv[0], argv[1]
+    fw = olyfw.read(src)
+    try:
+        modcore.verify_stock(fw)
+    except modcore.BuildError as e:
+        sys.exit("refusing to patch: %s" % e)
+    blocks = olyfw.unpack_blocks(fw)
+    check(all(b["stored"] == b["calc"] for b in blocks), "input has a bad block checksum")
+    new_main = patch(blocks[0]["plain"])
+    ver = int(argv[argv.index("--version") + 1], 0) if "--version" in argv else None
+    out = bytearray()
+    for i, b in enumerate(blocks):
+        head, tail = bytearray(b["head"]), bytearray(b["tail"])
+        if i == 0 and ver is not None:
+            struct.pack_into("<H", head, 16, ver)
+            struct.pack_into("<H", tail, 16, ver)
+        out += olyfw.build_block(bytes(head), new_main if i == 0 else b["plain"], bytes(tail))
+    check(len(out) == len(fw), "size changed")
+    again = olyfw.unpack_blocks(bytes(out))
+    check(all(b["stored"] == b["calc"] for b in again), "output checksum check failed")
+    with open(dst, "wb") as fh:
+        fh.write(out)
+    print("wrote %s  sha256 %s  (not camera-tested)" % (dst, hashlib.sha256(out).hexdigest()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
