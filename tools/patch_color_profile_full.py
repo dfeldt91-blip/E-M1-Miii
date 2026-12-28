@@ -259,7 +259,7 @@ def patch_modes(main):
 # the stub's 6-byte install store (MOV a0,(0x61ea04d8)) becomes a JMP to a
 # trampoline that builds the host screen's container (the container ctor asks
 # class 0x13 for the widget), installs the request and jumps back.
-BUILDER_TRAMP = 0x612E6340
+BUILDER_TRAMP = 0x612E63C0
 INSTALL_STORE = bytes.fromhex("fc80d804ea61")
 
 
@@ -267,7 +267,7 @@ def wire_builder(main, shared):
     img = bytearray(modcore.runtime_image(main))
     off = lambda a: a - 0x60021020  # noqa: E731
     stub = common.ENTRY_STUB
-    area = bytes(img[off(stub):off(stub) + 0x60])
+    area = bytes(img[off(stub):off(stub) + 0x90])
     pos = area.find(INSTALL_STORE)
     check(pos >= 0 and area.find(INSTALL_STORE, pos + 1) < 0,
           "entry stub install store not found exactly once")

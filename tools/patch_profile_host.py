@@ -447,7 +447,6 @@ WHEEL_PAL_DONE = 0x612F0C38       # palette uploaded for this editor session
 DEST_VINFO = 0x612F0C3C       # live vinfo the stock OSD flush is drawing into
 CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live-view flush
 INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
-REPLAY_ARM = 0x612F0C48     # post-INFO replay deferred until after GUI state update
 OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT clears)
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
@@ -607,7 +606,7 @@ WHEEL_SEL = 0x612F0C34     # selected channel (editor +0x7a) for the wheel marke
 # routines (BAR_ADDR..) and below the entry stage's records at 0x612ea500.
 TAKE_CODE = 0x612EA300
 # CP_TAKEOVER=0 builds the pre-takeover key stub (direct forward) for A/B.
-TAKEOVER_ON = os.environ.get("CP_TAKEOVER", "1") != "0"
+TAKEOVER_ON = os.environ.get("CP_TAKEOVER", "0") != "0"
 # Ops window (CP_BARS=ops).  One flush builds its bar/digit records AND the
 # static label records into a single heap block of 6-byte records
 # {u16 x, u16 y, u16 word}, then one in-bracket loop draws the block.  The
@@ -725,7 +724,7 @@ BGSEQ_END = 0x612E5000
 # Default 0: the camera froze with the in-session redraw path (buffer-index
 # writes + update-driver calls from the key context), so the camera path only
 # updates on the next stock OSD flush.  CP_REDRAW=1 keeps it for the lab.
-REDRAW = os.environ.get("CP_REDRAW", "0")
+REDRAW = os.environ.get("CP_REDRAW", "1")
 REDRAW_ON = REDRAW != "0"
 REDRAW_REQUEST = REDRAW == "request"
 # CP_FWD_CAP bounds how many key events one editor session may forward into the
@@ -1433,7 +1432,7 @@ def patch_host(main, donor, shared=None):
     MOV d0,(0x%x)
     %s
     CLR d0
-    MOV d0,(0x%x)
+    %s    MOV d0,(0x%x)
     MOV %d,d0
     MOV d0,(0x%x)
     CLR d0
@@ -1441,9 +1440,8 @@ def patch_host(main, donor, shared=None):
     JMP.W 0x%x
     """ % (SESSION,
            ("MOV 1,d0\n    MOV d0,(0x%x)\n    CLR d0\n    MOV d0,(0x%x)"
-            "%s" % (TAKE_ARM, TAKE_FLAG,
-                    ("\n    MOV d0,(0x%x)" % WHEEL_PAL_DONE) if (WHEEL_ART_UI or LEAN_BARS) else ""))
-           if TAKEOVER_ON else "",
+            % (TAKE_ARM, TAKE_FLAG)) if TAKEOVER_ON else "",
+           ("MOV d0,(0x%x)\n    " % WHEEL_PAL_DONE) if (WHEEL_ART_UI or LEAN_BARS) else "",
            LAST_REQ, FWD_CAP if FWD_CAP > 0 else 0x100, DRAW_LEFT, ATTACHED,
            relocate(0x60C84664))).splitlines())
     set_class(table, 0x58, flag_stub)
@@ -3054,7 +3052,7 @@ digit_done:
     MOV (8,SP),a1
     ADD 12,SP
 pal_fn_done:
-    RET [d2,d3,a2,a3],0
+    RET [],0
 """
         pal_src = (pal_src.replace("@DONE@", "%x" % WHEEL_PAL_DONE)
                    .replace("@PALAREA@", "%x" % PAL_AREA)
@@ -3184,8 +3182,8 @@ done:
     check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 16]) == {0xFF},
           "wheel state words at %#x are not free" % WHEEL_PAL_DONE)
     struct.pack_into("<IIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0)
-    check(set(img[off(REPLAY_ARM):off(REPLAY_ARM) + 8]) == {0xFF}, "deferred-replay state words at %#x are not free" % REPLAY_ARM)
-    struct.pack_into("<II", img, off(REPLAY_ARM), 0, 0)
+    check(set(img[off(OUR_REQ):off(OUR_REQ) + 4]) == {0xFF}, "our-request state word at %#x is not free" % OUR_REQ)
+    struct.pack_into("<I", img, off(OUR_REQ), 0)
 
     check(TEXT_STUB + len(stub) <= GLYPH_TAIL, "text shim does not fit below %#x" % GLYPH_TAIL)
     if TEXT_ON:
@@ -3406,72 +3404,67 @@ skip:
     # BARFN -> drawOsdEnd -> pending byte -> driver); the key stub calls it.
     redraw = (trap_asm(("""
     ADD -0x40,SP
-    MOV d0,(0x30,SP)
-    MOV d1,(0x34,SP)
+    MOV d0,(0,SP)
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
     MOV (0x%x),d0
     CMP 0,d0
-    BEQ rret
+    BEQ redraw_bad
     MOV (0x%x),a0
+    CMP 0,a0
+    BEQ redraw_bad
     MOV (a0),a0
     CMP 0,a0
-    BEQ rret
+    BEQ redraw_bad
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
-    BNE rret
+    BEQ redraw_ok
+redraw_bad:
+    JMP rret
+redraw_ok:
+    # Hidden layer-1 buffer for the current double-buffer index.
+    MOV (0x61e8c2a4),d1
+    AND 3,d1
+    XOR 2,d1
+    ASL2 d1
+    ASL2 d1
+    MOV d1,a1
+    MOV 0x621f011c,a0
+    ADD a1,a0
+    MOV a0,(0x%x)
+    MOV a0,(0x%x)
+    CALL 0x%x,[d2,d3,a2,a3],0
     CALL 0x%x,[],4
-    %s
+    CALL 0x%x,[d2,d3,a2,a3],0x24
     CALL 0x%x,[],4
     MOV (0x%x),d0
     LSR 4,d0
     ADD 0xf,d0
     AND 3,d0
     OR 0x100,d0
-    %s
-    CALL 0x%x,[],4
+    MOVHU d0,(0x61e8c2a4)
+redraw_commit:
+    CLR d0
+    CALL 0x%x,[d2,a2],92
 rret:
-    MOV (0x30,SP),d0
-    MOV (0x34,SP),d1
+    MOV (0,SP),d0
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
     ADD 0x40,SP
     RET [],0
-    """ % (SESSION, REQ_SLOT, 0x60844C49, "", 0x60844CBE, VINFO,
-           "MOVHU d0,(0x61e8c2a4)" if REDRAW_INDEX else "", 0x60CFAE82)).splitlines())
+    """ % (SESSION, OUR_REQ, VINFO, DEST_VINFO, CLEAR_CODE, 0x60844C49, BARS_CODE,
+           0x60844CBE, VINFO, 0x60CFB921)).splitlines())
          if REDRAW_ON else 0)
-
-    # Deferred post-INFO replay: run the synthetic zero-detent dial after the
-    # outer GUI event handler has updated 0x61e8bee0, at the end of that
-    # iteration, instead of inside the post hook before the state update.
-    defer_site = 0x60CE5A78
-    defer_stock = bytes.fromhex("fca4e0bee861")
-    check(bytes(img[off(defer_site):off(defer_site) + len(defer_stock)]) == defer_stock,
-          "deferred replay site differs from stock")
-    defer_tramp = trap_asm(("""
-    MOV (0x%x),d0
-    CMP 0,d0
-    BEQ no_replay
-    CLR d0
-    MOV d0,(0x%x)
-    ADD -12,SP
-    MOV d1,(4,SP)
-    MOV a1,(8,SP)
-    ADD -0x30,SP
-    MOV.W 0x9032,d0
-    CLR d1
-    MOV 0x%x,a0
-    MOV 0,a1
-    CALL 0x60cf9ba1,[d2,d3,a2,a3],0x30
-    ADD 0x30,SP
-    MOV (4,SP),d1
-    MOV (8,SP),a1
-    ADD 12,SP
-no_replay:
-    MOV (0x61e8bee0),d0
-    JMP 0x60ce5a7e
-    """ % (REPLAY_ARM, REPLAY_ARM, SS_MODEL)).splitlines())
-    jmp_defer = asm(["JMP 0x%x" % defer_tramp], defer_site)
-    check(len(jmp_defer) == 5, "deferred replay jump is not 5 bytes")
-    img[off(defer_site):off(defer_site) + 5] = jmp_defer
-    img[off(defer_site) + 5:off(defer_site) + len(defer_stock)] = b"\xcb" * (len(defer_stock) - 5)
-    print("  deferred post-INFO replay: %#x -> %#x" % (defer_site, defer_tramp))
 
     # ---- key dispatch into the lifted editor (combined build) ------------
     # The hook keeps the stock CALL's 7-byte shape and return frame, so the
@@ -3785,106 +3778,235 @@ replay:
                 print("  post-INFO open: hook 0x60ce5a37 -> %#x (%d B), arm %#x"
                       % (POST_STUB, len(post_code), INFO_ARM))
         else:
-        # Forwarded-event budget (CP_FWD_CAP): DRAW_LEFT is a diagnostic
-        # counter nothing reads any more, so it doubles as the budget.  The
-        # entry flag stub arms it to CP_FWD_CAP for each session; each
-        # forwarded event spends one, and at 0 the event is consumed without
-        # forwarding or redrawing (the stock frame returns, so the GUI does not
-        # act on it either).  This bounds whatever a forwarded event
-        # accumulates on camera, where the lab model shows no growth.
-            fwd = ""
-            if FWD_CAP > 0:
-                fwd = ("""
-        MOV (0x%x),d2
-        CMP 0,d2
-        BEQ fwd_done
-        ADD -1,d2
-        MOV d2,(0x%x)
-    """ % (DRAW_LEFT, DRAW_LEFT))
-            # Dial coalescing: when the cursor already sits at the end the dial
-            # would move it toward, do not forward - the editor would clamp anyway
-            # but still writes 0x1fd = 8000 and alloc/frees its event object.
-            # a1 = detent count (negative = clockwise = next row), a0 = editor.
+            if POSTOPEN:
+                post_src = """
+        MOV.W (396,SP),d0
+        MOV (@INFO@),a0
+        CMP 0,a0
+        BNE post_do
+        JMP post_replay
+    post_do:
+        CLR d0
+        MOV d0,(@INFO@)
+        ADD -32,SP
+        MOV d1,(4,SP)
+        MOV d2,(8,SP)
+        MOV d3,(12,SP)
+        MOV a0,(16,SP)
+        MOV a1,(20,SP)
+        MOV a2,(24,SP)
+        MOV a3,(28,SP)
+        CALL @PAL@,[],0
+        CALL @REDRAW@,[],0
+        MOV (4,SP),d1
+        MOV (8,SP),d2
+        MOV (12,SP),d3
+        MOV (16,SP),a0
+        MOV (20,SP),a1
+        MOV (24,SP),a2
+        MOV (28,SP),a3
+        ADD 32,SP
+        MOV.W (396,SP),d0
+    post_replay:
+        CMP.W 63599,d0
+        JMP 0x60CE5A41
+        """
+                for a, b in (("@INFO@", "0x%x" % INFO_ARM),
+                             ("@PAL@", "0x%x" % PAL_CODE),
+                             ("@REDRAW@", "0x%x" % redraw)):
+                    post_src = post_src.replace(a, b)
+                post_code = asm(post_src.splitlines(), POST_STUB)
+                check(POST_STUB + len(post_code) <= POST_STUB_END,
+                      "post-event routine (%d B) does not fit before %#x"
+                      % (len(post_code), POST_STUB_END))
+                check(set(img[off(POST_STUB):off(POST_STUB) + len(post_code)]) == {0xFF},
+                      "post-event routine area %#x is not free" % POST_STUB)
+                img[off(POST_STUB):off(POST_STUB) + len(post_code)] = post_code
+                old_post = bytes.fromhex("fab48c01fc")
+                check(bytes(img[off(0x60CE5A37):off(0x60CE5A37) + 5]) == old_post,
+                      "post-event hook site differs from stock")
+                jmp = asm(["JMP 0x%x" % POST_STUB], 0x60CE5A37)
+                img[off(0x60CE5A37):off(0x60CE5A37) + 5] = jmp
+                print("  post-INFO open (no takeover): 0x60ce5a37 -> %#x (%d B)"
+                      % (POST_STUB, len(post_code)))
+
             dial = """
         MOVHU (0x7a,a0),d2
         CMP 0,a1
         BEQ consume
         BLT dial_next
         CMP 0,d2
-        BEQ fwd_done
+        BEQ dial_leave
         BRA consume
     dial_next:
         CMP 11,d2
-        BCC fwd_done
+        BCS consume
+    dial_leave:
+        JMP.W fwd_done
     """ if FWD_COALESCE else "    BRA consume\n"
-            key_stub = asm(("""
+            key_src = """
         MOV d0,(16,SP)
         MOV a0,(8,SP)
-        MOV (0x%x),d0
+        MOV d1,(12,SP)
+        MOV a1,(20,SP)
+        MOV (@SESSION@),d0
         CMP 0,d0
-        BEQ replay
-        MOV (0x%x),a0
+        BNE key_has_session
+        JMP.W replay_restore
+    key_has_session:
+        MOV (@OUR_REQ@),a0
         CMP 0,a0
-        BEQ replay
+        BNE check_obj
+        MOV (@REQ_SLOT@),a0
+        CMP 0,a0
+        BNE check_obj
+        JMP.W replay_restore
+    check_obj:
         MOV (a0),a0
         MOV (0x64,a0),d0
         CMP 0x13b2,d0
-        BNE replay
+        BEQ key_req_ok
+        JMP.W replay_restore
+    key_req_ok:
         MOV (16,SP),d0
+        CMP.W 0x900e,d0
+        BEQ exit_clean
+        CMP.W 0x9014,d0
+        BEQ exit_clean
+        CMP.W 0x9000,d0
+        BEQ exit_clean
+        CMP.W 0x971e,d0
+        BEQ exit_clean
         CMP.W 0x9004,d0
-        BCS replay
+        BCC key_ge_9004
+        JMP.W replay_restore
+    key_ge_9004:
         CMP.W 0x900c,d0
         BLS even
         CMP.W 0x9031,d0
         BEQ dial
         CMP.W 0x9032,d0
         BEQ dial
-        BRA replay
-        even:
+        JMP.W replay_restore
+    exit_clean:
+        CLR d0
+        MOV d0,(@SESSION@)
+        MOV d0,(@OUR_REQ@)
+        CALL @CLEAR@,[d2,d3,a2,a3],0
+        CLR d0
+        CALL 0x60cfb921,[d2,a2],92
+        MOV (16,SP),d0
+        CMP.W 0x9014,d0
+        BNE no_exit_guard
+        MOV 1,d0
+        MOV d0,(@GUARD@)
+    no_exit_guard:
+        JMP.W replay_restore
+    even:
         MOV d0,d2
         AND 1,d2
-        BNE replay
-        BRA consume
-        dial:
+        BEQ consume
+        JMP.W replay_restore
+    dial:
         %s
-        consume:
-        %s
-        %s
+    consume:
+        MOV (16,SP),d0
+        CMP.W 0x9004,d0
+        BNE chk_down
+        MOV.W 0x9006,d0
+        MOV d0,(16,SP)
+        BRA chk_clamp
+    chk_down:
+        CMP.W 0x9006,d0
+        BNE do_call
+        MOV.W 0x9004,d0
+        MOV d0,(16,SP)
+    chk_clamp:
+        MOVHU (0x7a,a0),d0
+        CMP 12,d0
+        BLS clamp_selok
+        CLR d0
+    clamp_selok:
+        ADD d0,d0
+        ADD d0,d0
+        MOV a0,a3
+        ADD 0x7c,a3
+        MOV d0,a1
+        ADD a1,a3
+        MOV (a3),a3
+        CMP 0,a3
+        BEQ do_call
+        MOVHU (0x58,a3),d0
+        MOVHU (0x5a,a3),d1
+        CMP 0,d0
+        BEQ clamp_nolist
+        MOV (0x64,a3),a3
+        MOV d1,d0
+        ADD d0,d0
+        ADD d0,d0
+        MOV d0,a1
+        ADD a1,a3
+        MOV (a3),d0
+        BRA clamp_have
+    clamp_nolist:
+        MOV d1,d0
+    clamp_have:
+        MOV (16,SP),d1
+        CMP.W 0x9006,d1
+        BNE clamp_chk_dec
+        CMP.W 5,d0
+        BLT do_call
+        BRA fwd_done
+    clamp_chk_dec:
+        CMP.W 0x9004,d1
+        BNE do_call
+        CMP.W -5,d0
+        BGT do_call
+        BRA fwd_done
+    do_call:
+        MOV (16,SP),d0
+        MOV (12,SP),d1
+        MOV (20,SP),a1
         MOV a1,d1
         MOV (a0),a1
         MOV (a1),a1
         CALLS (a1)
-        %s
-        %s
-        fwd_done:
+        ADD -4,SP
+        CALL @REDRAW@,[],0
+        ADD 4,SP
+    fwd_done:
+        MOV (12,SP),d1
+        MOV (20,SP),a1
         RET [d2,d3,a2,a3],0x30
-        replay:
+    replay_restore:
+        MOV (12,SP),d1
+        MOV (20,SP),a1
+    replay:
         MOV (8,SP),a0
         MOV (16,SP),d0
-        JMP 0x%x
-        """ % (SESSION, REQ_SLOT,
-               dial,
-               fwd if FWD_CAP > 0 else
-               ("" if REDRAW_REQUEST else ("MOV d0,d2\n    MOV 0x100,d0\n    MOV d0,(0x%x)\n    MOV d2,d0"
-                % DRAW_LEFT)),
-               ("ADD -8,SP\n    MOV d1,(0,SP)\n    MOV a1,(4,SP)"
-                if REDRAW_REQUEST else ""),
-               ("MOV (0,SP),d1\n    MOV (4,SP),a1\n    ADD 8,SP"
-                if REDRAW_REQUEST else ""),
-               ("CALL 0x%x,[],0" % redraw) if REDRAW_ON and not REDRAW_REQUEST else "",
-               KEY_REPLAY)).splitlines(), KEY_DISPATCH)
-        check(KEY_DISPATCH + len(key_stub) <= KEY_DISPATCH_END,
-              "key dispatch stub %#x..%#x (%d B) exceeds its reserved window %#x..%#x"
-              % (KEY_DISPATCH, KEY_DISPATCH + len(key_stub), len(key_stub), KEY_DISPATCH, KEY_DISPATCH_END))
-        check(set(img[off(KEY_DISPATCH):off(KEY_DISPATCH_END)]) == {0xFF},
-              "key dispatch window %#x is not free" % KEY_DISPATCH)
-        img[off(KEY_DISPATCH):off(KEY_DISPATCH) + len(key_stub)] = key_stub
-        hook = asm(["CALL 0x%x,[d2,d3,a2,a3],0x30" % KEY_DISPATCH], KEY_HOOK)
-        check(len(hook) == len(KEY_HOOK_STOCK), "key dispatch call is not 7 bytes")
-        img[off(KEY_HOOK):off(KEY_HOOK) + len(hook)] = hook
-        print("  key dispatch: %#x -> %#x (%d B, window %#x..%#x), replay %#x, fwd cap %s, coalesce %d"
-              % (KEY_HOOK, KEY_DISPATCH, len(key_stub), KEY_DISPATCH, KEY_DISPATCH_END, KEY_REPLAY,
-                 FWD_CAP if FWD_CAP > 0 else "off", FWD_COALESCE))
+        JMP @REPLAY@
+        """
+            for a, b in (("@SESSION@", "0x%x" % SESSION),
+                         ("@OUR_REQ@", "0x%x" % OUR_REQ),
+                         ("@REQ_SLOT@", "0x%x" % REQ_SLOT),
+                         ("@CLEAR@", "0x%x" % CLEAR_CODE),
+                         ("@REDRAW@", "0x%x" % redraw),
+                         ("@GUARD@", "0x%x" % CLEAR_FLAG),
+                         ("@REPLAY@", "0x%x" % KEY_REPLAY)):
+                key_src = key_src.replace(a, b)
+            key_src = key_src.replace("        %s\n    consume:", "        " + dial + "    consume:")
+            key_stub = asm(key_src.splitlines(), KEY_DISPATCH)
+            check(KEY_DISPATCH + len(key_stub) <= KEY_DISPATCH_END,
+                  "key dispatch stub %#x..%#x (%d B) exceeds its reserved window %#x..%#x"
+                  % (KEY_DISPATCH, KEY_DISPATCH + len(key_stub), len(key_stub), KEY_DISPATCH, KEY_DISPATCH_END))
+            check(set(img[off(KEY_DISPATCH):off(KEY_DISPATCH_END)]) == {0xFF},
+                  "key dispatch window %#x is not free" % KEY_DISPATCH)
+            img[off(KEY_DISPATCH):off(KEY_DISPATCH) + len(key_stub)] = key_stub
+            hook = asm(["CALL 0x%x,[d2,d3,a2,a3],0x30" % KEY_DISPATCH], KEY_HOOK)
+            check(len(hook) == len(KEY_HOOK_STOCK), "key dispatch call is not 7 bytes")
+            img[off(KEY_HOOK):off(KEY_HOOK) + len(hook)] = hook
+            print("  key dispatch (direct): %#x -> %#x (%d B, window %#x..%#x), replay %#x"
+                  % (KEY_HOOK, KEY_DISPATCH, len(key_stub), KEY_DISPATCH, KEY_DISPATCH_END, KEY_REPLAY))
 
     # ---- C3D CPU-0 bridge start ------------------------------------------
     # The two bridge tasks are created at boot but never activated, so the

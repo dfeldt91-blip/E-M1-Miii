@@ -2772,3 +2772,37 @@ sha256 `c463feef29d7dd2fb5feefec85766ebe48b248968fc96a92568cae55cf3c563f`
 (two builds byte-identical).  Lab E139 passed: INFO opened directly with bars;
 UP/DOWN updated and clamped at +5/-5 (also with 0x61ea04d8/0x612f0c14 cleared
 post-INFO); MENU, S1 and INFO exits were clean; no OSD errors or CPU faults.
+
+
+
+## 0x2200: no SS takeover, direct key forwarding
+
+The 0x1872 SS takeover (`TAKE`) hand-wrote `0x6233adb0={2,2}` and
+`0x61ea054c` and replayed `0x9032`; on camera that produced intermittent
+INFO reboots.  0x2200 leaves both SS words untouched:
+
+- Direct INFO entry hook at `0x60e7e4e6`: on INFO (`0x9014`) when the stock
+  getter `0x602cb8f4(0x6f)` returns `0x36..0x38`, it runs the stock screen INFO
+  handler, `GROUP_DISPATCH(0x12, 0x13b2)`, installs the request through the
+  builder trampoline (which writes `OUR_REQ 0x612f0c4c`), sets
+  `SESSION 0x612f0c08 = 1` and `INFO_ARM 0x612f0c40 = 1`.
+- POST_STUB (`0x60ce5a37`) on `INFO_ARM` clears it, calls `PAL_CODE` and
+  `REDRAW` (direct `gpiUpdateDisplay 0x60cfb921`) to paint the first INFO frame.
+- `KEY_DISPATCH` (`0x60ce5a30` -> `0x612e9d20`) resolves `OUR_REQ` first,
+  then `REQ_SLOT`, checks `+0x64 == 0x13b2`, swaps UP/DOWN, clamps with
+  `CMP.W 5/-5`, calls the editor filter `CALLS (a1)`, calls `REDRAW`, and
+  returns consumed (`RET [d2,d3,a2,a3],0x30`).  Dials `0x9031/0x9032` use the
+  same route.  MENU/INFO/S1 (`0x900e/0x9014/0x9000/0x971e`) clear
+  `SESSION` and `OUR_REQ`, clear both layer-1 overlay buffers, commit via
+  `gpiUpdateDisplay`, and replay the original key untouched.
+- `TAKEOVER_ON` defaults to `0`; the deferred `0x60ce5a78` replay and
+  `REPLAY_ARM` are not emitted.  `REDRAW` early exits do not call
+  `gpiUpdateDisplay`; only exit cleanup commits the cleared buffers directly.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2200_direct_no_takeover.BIN`), version `0x2200`,
+sha256 `8d2f73e9ae62b58c1fe3bea4dfa856ff0d34df578adf2d8cce62a2e6f6addc5e`
+(two builds byte-identical).  Lab E139 passed: first INFO opened directly with
+bars; UP/DOWN clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1 and INFO
+exits ran; editing continued after clearing `0x61ea04d8`/`0x612f0c14`; no OSD
+errors or CPU faults.

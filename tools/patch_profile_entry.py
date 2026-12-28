@@ -57,8 +57,8 @@ import modcore  # noqa: E402
 import patch_color_profile_common as common  # noqa: E402
 
 BASE = 0x60021020
-HOOK = 0x60E7E5F9
-HOOK_STOCK = bytes.fromhex("5808a015c951")
+HOOK = 0x60E7E4E6
+HOOK_STOCK = bytes.fromhex("fca0d804ea61")
 STOCK_15 = 0x60E7E5FF
 REPLAY = 0x60E7E64E
 EXIT = 0x60E7E704
@@ -66,6 +66,9 @@ SCREEN = 0x61EA04D8          # current screen request object (stock GUI global)
 ACTIVATE = 0x9004
 POST_EVENT = 0x60E7080F
 GROUP_DISPATCH = 0x60E7062D
+GETTER = 0x602CB8F4
+SESSION = 0x612F0C08
+EXIT_GUARD = 0x612F0C44
 REGISTRY = 0x60E08E8B
 GROUP_TABLE = 0x61243ED8
 GROUP_INDEX = 6
@@ -100,7 +103,7 @@ def patch(main, shared=None):
     u32 = lambda a: struct.unpack_from("<I", img, off(a))[0]  # noqa: E731
 
     # ---- stock checks -----------------------------------------------------
-    check(img[off(HOOK):off(HOOK) + 6] == HOOK_STOCK,
+    check(img[off(HOOK):off(HOOK) + len(HOOK_STOCK)] == HOOK_STOCK,
           "entry site %#x differs from stock" % HOOK)
     ge = GROUP_TABLE + 12 * GROUP_INDEX
     check(u32(ge) == GROUP and u32(ge + 4) == RECORDS and u16(ge + 8) == RECORD_COUNT,
@@ -125,7 +128,7 @@ def patch(main, shared=None):
     for a, n, what in ((NEW_RECORDS, (RECORD_COUNT + 1) * 24, "records"),
                        (NEW_KEY_TABLE, (KEY_COUNT + 1) * 12, "key table")):
         check(set(img[off(a):off(a) + n]) == {0xFF}, "%s area %#x is not free" % (what, a))
-    stub_len = 0x60
+    stub_len = 0x90
     check(set(img[off(STUB):off(STUB) + stub_len]) == {0xFF}, "entry stub area is not free")
 
     # ---- relocated group-0x12 records (ours first; its key is unique) -----
@@ -145,39 +148,64 @@ def patch(main, shared=None):
     # ---- entry stub -------------------------------------------------------
     from patch_color_profile_editor import asm
     stub = asm([
-        "MOV (8,SP),d0",
-        "CMP 0x36,d0",
-        "BCS low",
-        "CMP 0x38,d0",
-        "BHI low",
+        # SCP INFO handler body entry (after its prologue).  INFO (0x9014) on
+        # Picture Mode 0x6f = Color Profile 1/2/3 (0x36..0x38) constructs the
+        # 0x13b2 request, installs it, sets SESSION, and arms the post hook.
+        "CMP.W 0x9014,d0",
+        "BNE stock_replay",
+        "MOV (0x%x),d1" % EXIT_GUARD,
+        "CMP 0,d1",
+        "BEQ entry_no_guard",
+        "CLR d1",
+        "MOV d1,(0x%x)" % EXIT_GUARD,
+        "JMP stock_replay",
+        "entry_no_guard:",
+        "ADD -12,SP",
+        "MOV d0,(4,SP)",
+        "MOV a1,(8,SP)",
+        "MOV 0x6f,d0",
+        "CALL 0x%x,[d2,d3,a2,a3],20" % GETTER,
+        "MOV d0,d1",
+        "MOV (4,SP),d0",
+        "MOV (8,SP),a1",
+        "ADD 12,SP",
+        "ADD -0x36,d1",
+        "CMP 2,d1",
+        "BLS open",
+        "stock_replay:",
+        "MOV (0x61ea04d8),a0",
+        "JMP 0x60e7e4ec",
+        "open:",
+        "MOV (0x61ea04d8),a0",
+        "MOV a1,d1",
+        "CALL 0x60e7080f,[d2,d3,a2,a3],60",
         "MOV 0x12,d0",
         "MOV 0x%x,d1" % KEY,
         "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
-        # A failed dispatch (a0 = 0) must not clear the current screen object.
         "CMP 0,a0",
-        "BEQ replay",
-        # install the request object as the current screen
+        "BEQ stock_cont",
+        # install the request object as the current screen; wire_builder
+        # replaces this store with the builder trampoline, which also saves
+        # OUR_REQ.
         "MOV a0,(0x%x)" % SCREEN,
     ] + ([
-        "MOV 1,d3",
-        "MOV d3,(0x%x)" % shared["info_arm"],
+        "MOV 1,d0",
+        "MOV d0,(0x%x)" % SESSION,
+        "MOV d0,(0x%x)" % shared["info_arm"],
     ] if shared and shared.get("info_arm") else []) + [
+        "CLR d0",
         "MOV 4,d2",
         "MOV 7,a3",
         "RET [d2,d3,a2,a3],128",
-        "low:",
-        "CMP 0x15,d0",
-        "BEQ stock",
-        "replay:",
-        "JMP 0x%x" % REPLAY,
-        "stock:",
-        "JMP 0x%x" % STOCK_15,
+        "stock_cont:",
+        "JMP 0x60e7e4ec",
     ], STUB)
     check(len(stub) <= stub_len, "entry stub does not fit")
     img[off(STUB):off(STUB) + len(stub)] = stub
     img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
+    img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
 
-    print("  hook  %#x: 5-byte jmp %#x (stock 6th byte %#x left)" % (HOOK, STUB, img[off(HOOK) + 5]))
+    print("  hook  %#x: 5-byte jmp %#x (rest nop)" % (HOOK, STUB))
     print("  stub  %#x..%#x: PM 0x36..0x38 -> 0x%x(%#x, %#x)" %
           (STUB, STUB + len(stub), GROUP_DISPATCH, GROUP, KEY))
     print("  group 0x12 records %#x (%d) -> %#x (%d), record 0 = %s" %
