@@ -283,6 +283,7 @@ def wire_builder(main, shared):
         "CALL 0x%x,[d2,d3],12" % shared["builder"],
         "MOV d2,a0",
         "MOV a0,(0x61ea04d8)",
+        "MOV a0,(0x%x)" % shared["our_req"],
         "MOVM (SP),[d2,a2,a3]",
         "JMP 0x%x" % back,
     ], BUILDER_TRAMP)

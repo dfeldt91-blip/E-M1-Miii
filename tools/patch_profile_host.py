@@ -445,8 +445,11 @@ WHEEL_ART_PAL_UPLOAD_BASE = 0x5B
 WHEEL_ART_PAL_UPLOAD_COUNT = 31
 WHEEL_PAL_DONE = 0x612F0C38       # palette uploaded for this editor session
 DEST_VINFO = 0x612F0C3C       # live vinfo the stock OSD flush is drawing into
-CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live-view flush
+CLEAR_FLAG = 0x612F0C44       # legacy unused word; reused below as REDRAW_ARM
 INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
+REDRAW_ARM = 0x612F0C44     # edit key consumed: redraw after stock key replay
+S1_SYNTH = 0x612F0C48       # INFO exit synthesised an S1 down; translate its release to S1 up
+OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT changes)
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
 # Free hole of the lifted host code, after the ops builder (0x612e9d20, 641 B)
@@ -723,7 +726,7 @@ BGSEQ_END = 0x612E5000
 # Default 0: the camera froze with the in-session redraw path (buffer-index
 # writes + update-driver calls from the key context), so the camera path only
 # updates on the next stock OSD flush.  CP_REDRAW=1 keeps it for the lab.
-REDRAW = os.environ.get("CP_REDRAW", "0")
+REDRAW = os.environ.get("CP_REDRAW", "1")
 REDRAW_ON = REDRAW != "0"
 REDRAW_REQUEST = REDRAW == "request"
 # CP_FWD_CAP bounds how many key events one editor session may forward into the
@@ -2476,8 +2479,9 @@ nobody:
     plus_rel = glyph_rel(plus)
     space_rel = glyph_rel(space)
     mark_rel = glyph_rel(mark)
-    req1 = (("MOV (0x%x),a0\n    CMP 0,a0\n    BNE req_ok\n    MOV (0x%x),a0"
-             % (OLD_REQ, REQ_SLOT)) if OLDREQ_SHADOW else ("MOV (0x%x),a0" % REQ_SLOT))
+    req1 = (("MOV (0x%x),a0\n    CMP 0,a0\n    BNE req_ok\n    MOV (0x%x),a0\n    CMP 0,a0\n    BNE req_ok\n    MOV (0x%x),a0"
+             % (OUR_REQ, OLD_REQ, REQ_SLOT)) if OLDREQ_SHADOW else (
+             "MOV (0x%x),a0\n    CMP 0,a0\n    BNE req_ok\n    MOV (0x%x),a0" % (OUR_REQ, REQ_SLOT)))
     req2 = (("MOV (0x%x),a0\n    CMP 0,a0\n    BNE have_req\n    MOV (0x%x),a0\nhave_req:"
              % (OLD_REQ, REQ_SLOT)) if OLDREQ_SHADOW else ("MOV (0x%x),a0" % REQ_SLOT))
     # Text colour from the live layer-1 palette.  The palette set changes with
@@ -2688,13 +2692,18 @@ labels_done:""" % (CHAR_OPS, GLYPH_BASE,
 bars_try2:
     MOV (0x%x),a0
     CMP 0,a0
-    BEQ bars_fail
+    BNE bars_req2_ok
+    JMP.W bars_done
+bars_req2_ok:
     MOV (a0),a0
     CMP 0,a0
-    BEQ bars_fail
+    BNE bars_req3_ok
+    JMP.W bars_done
+bars_req3_ok:
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
-    BNE bars_fail
+    BEQ bars_req_ok
+    JMP.W bars_done
 bars_req_ok:
     MOVHU (0x7a,a0),d1
     CMP 12,d1
@@ -2777,7 +2786,7 @@ bars_tcol_store:
     ADD d0,d0
     MOV d0,(4,SP)
     MOV a3,(8,SP)
-    MOV 2,d0
+    MOV 1,d0
     MOV d0,(12,SP)
     MOV d2,d0
     ADD 21,d0
@@ -2802,7 +2811,7 @@ bars_hok:
     MOV d0,a3
     CMP 0,d0
     BNE bars_fill
-    JMP bars_next
+    JMP bars_after_fill
 bars_fill:
     MOV 0x118,d3
     MOV a3,d0
@@ -2811,7 +2820,7 @@ bars_fill:
     MOV a3,(4,SP)
     MOV (116,SP),d0
     MOV d0,(8,SP)
-    MOV 2,d0
+    MOV 1,d0
     MOV d0,(12,SP)
     MOV (112,SP),d0
     MOV d3,d1
@@ -2819,6 +2828,7 @@ bars_fill:
     MOV a2,a0
     CALL 0x%x,[d2,d3,a2,a3],92
     ADD 92,SP
+bars_after_fill:
     # selected bar underline (white, 44x3 at y 0x11c), then the value digit
     MOV (4,SP),d0
     MOV (12,SP),d1
@@ -2830,7 +2840,7 @@ bars_fill:
     MOV d0,(4,SP)
     MOV (0x%x),d0
     MOV d0,(8,SP)
-    MOV 2,d0
+    MOV 1,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV 0x11c,d1
@@ -2853,7 +2863,7 @@ bars_digit:
     MOV d0,(4,SP)
     MOV (0x%x),d0
     MOV d0,(8,SP)
-    MOV 2,d0
+    MOV 1,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV 0x131,d1
@@ -2887,10 +2897,7 @@ bars_next:
 bars_done:
     ADD 0x28,SP
     RET [d2,d3,a2,a3],0x24
-bars_fail:
-    ADD 0x28,SP
-    RET [d2,d3,a2,a3],0x24
-""" % (REQ_SLOT, OLD_REQ, OSD_RECT, OSD_RECT, TEXT_COLOUR, OSD_RECT,
+""" % (OUR_REQ, REQ_SLOT, OSD_RECT, OSD_RECT, TEXT_COLOUR, OSD_RECT,
        TEXT_COLOUR, OSD_RECT, DIGIT_CODE)
         bars_lean_code = asm(bars_lean.splitlines(), BARS_CODE)
         check(BARS_CODE + len(bars_lean_code) <= BARS_CODE_END,
@@ -2970,7 +2977,7 @@ digit_seg:
     MOV d0,(4,SP)
     MOV (0x%x),d0
     MOV d0,(8,SP)
-    MOV 2,d0
+    MOV 1,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV d3,d1
@@ -3051,7 +3058,7 @@ digit_done:
     MOV (8,SP),a1
     ADD 12,SP
 pal_fn_done:
-    RET [d2,d3,a2,a3],0
+    RET [],0
 """
         pal_src = (pal_src.replace("@DONE@", "%x" % WHEEL_PAL_DONE)
                    .replace("@PALAREA@", "%x" % PAL_AREA)
@@ -3134,26 +3141,6 @@ req_ok:
     BEQ target_ok
     JMP.W gone
 target_ok:
-    MOV ({REQ_SLOT}),d0
-    CMP 0,d0
-    BNE req_slot_ok
-    JMP.W done
-req_slot_ok:
-    MOV ({SESSION}),d0
-    CMP 0,d0
-    BNE sess_ok
-    JMP.W done
-sess_ok:
-    MOVBU (0x6233adb0),d0
-    CMP 2,d0
-    BEQ ss_state0_ok
-    JMP.W done
-ss_state0_ok:
-    MOVBU (0x6233adb1),d0
-    CMP 2,d0
-    BEQ ss_state_ok
-    JMP.W done
-ss_state_ok:
     {gate}
 {scan}
     MOV ({LAST_REQ}),d0
@@ -3201,9 +3188,9 @@ done:
     if OLDREQ_ON:
         check(set(img[off(OLD_REQ):off(OLD_REQ) + 4]) == {0xFF}, "old-request state word at %#x is not free" % OLD_REQ)
     check(set(img[off(VINFO):off(VINFO) + 8]) == {0xFF}, "vinfo state word at %#x is not free" % VINFO)
-    check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 16]) == {0xFF},
+    check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 24]) == {0xFF},
           "wheel state words at %#x are not free" % WHEEL_PAL_DONE)
-    struct.pack_into("<IIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0)
+    struct.pack_into("<IIIIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0, 0, 0)
 
     check(TEXT_STUB + len(stub) <= GLYPH_TAIL, "text shim does not fit below %#x" % GLYPH_TAIL)
     if TEXT_ON:
@@ -3428,31 +3415,54 @@ skip:
     MOV d1,(0x34,SP)
     MOV (0x%x),d0
     CMP 0,d0
-    BEQ rret
+    BNE redraw_s1
+    JMP.W rret
+redraw_s1:
     MOV (0x%x),a0
+    CMP 0,a0
+    BNE redraw_s2
+    JMP.W rret
+redraw_s2:
     MOV (a0),a0
     CMP 0,a0
-    BEQ rret
+    BNE redraw_s3
+    JMP.W rret
+redraw_s3:
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
-    BNE rret
+    BEQ redraw_ok
+    JMP.W rret
+redraw_ok:
+    # Hidden layer-1 buffer for the current double-buffer index.
+    MOV (0x61e8c2a4),d1
+    AND 3,d1
+    XOR 2,d1
+    ASL2 d1
+    ASL2 d1
+    MOV d1,a1
+    MOV 0x621f011c,a0
+    ADD a1,a0
+    MOV a0,(0x%x)
+    MOV a0,(0x%x)
+    CALL 0x%x,[d2,d3,a2,a3],0
     CALL 0x%x,[],4
-    %s
+    CALL 0x%x,[d2,d3,a2,a3],0x24
     CALL 0x%x,[],4
     MOV (0x%x),d0
     LSR 4,d0
     ADD 0xf,d0
     AND 3,d0
     OR 0x100,d0
-    %s
-    CALL 0x%x,[],4
+    MOVHU d0,(0x61e8c2a4)
+    CLR d0
+    CALL 0x%x,[d2,a2],92
 rret:
     MOV (0x30,SP),d0
     MOV (0x34,SP),d1
     ADD 0x40,SP
     RET [],0
-    """ % (SESSION, REQ_SLOT, 0x60844C49, "", 0x60844CBE, VINFO,
-           "MOVHU d0,(0x61e8c2a4)" if REDRAW_INDEX else "", 0x60CFAE82)).splitlines())
+    """ % (SESSION, OUR_REQ, VINFO, DEST_VINFO, CLEAR_CODE, 0x60844C49, BARS_CODE,
+           0x60844CBE, VINFO, 0x60CFB921)).splitlines())
          if REDRAW_ON else 0)
 
     # ---- key dispatch into the lifted editor (combined build) ------------
@@ -3510,7 +3520,7 @@ tdone:
     ADD 8,SP
     RET [],0
     """ % (TAKE_ARM, TAKE_FLAG, SS_MODEL, TAKE_MODEL, SS_FOCUS, TAKE_FOCUS,
-           TAKE_FLAG, REQ_SLOT, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_ARM)).splitlines(), TAKE_CODE)
+           TAKE_FLAG, OUR_REQ, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_ARM)).splitlines(), TAKE_CODE)
             rest = asm(("""
     ADD -8,SP
     MOV d1,(0,SP)
@@ -3542,13 +3552,14 @@ rclear:
     MOV d0,(0x%x)
     MOV d0,(0x%x)
     MOV d0,(0x%x)
+    MOV d0,(0x%x)
     MOV (0,SP),d1
     MOV (4,SP),a1
     ADD 8,SP
     RET [],0
-    """ % (TAKE_FLAG, SS_MODEL, SS_FOCUS, REQ_SLOT, TAKE_FOCUS, SS_FOCUS,
+    """ % (TAKE_FLAG, SS_MODEL, SS_FOCUS, OUR_REQ, TAKE_FOCUS, SS_FOCUS,
            TAKE_MODEL, SS_MODEL, SS_MODEL + 1, TAKE_FLAG, TAKE_ARM,
-           SESSION, OLD_REQ, LAST_REQ, ATTACHED)).splitlines(), TAKE_CODE + len(take))
+           SESSION, OLD_REQ, LAST_REQ, ATTACHED, OUR_REQ)).splitlines(), TAKE_CODE + len(take))
             check(set(img[off(TAKE_CODE):off(TAKE_CODE) + len(take) + len(rest)]) == {0xFF},
                   "takeover routine area %#x..%#x is not free"
                   % (TAKE_CODE, TAKE_CODE + len(take) + len(rest)))
@@ -3556,21 +3567,43 @@ rclear:
                   "takeover routines reach the reserved area %#x" % RESERVED[0])
             img[off(TAKE_CODE):off(TAKE_CODE) + len(take)] = take
             img[off(TAKE_CODE) + len(take):off(TAKE_CODE) + len(take) + len(rest)] = rest
-            pal_key_code = ("    CALL 0x%x,[d2,d3,a2,a3],0\n" % PAL_CODE
+            pal_key_code = ("    CALL 0x%x,[],0\n" % PAL_CODE
                              if LEAN_BARS else "")
+            arm_redraw_code = ("    MOV 1,d0\n    MOV d0,(0x%x)\n" % REDRAW_ARM
+                                if REDRAW_ON else "")
             key_src = """
     MOV d0,(16,SP)
     MOV a0,(8,SP)
+    CMP.W 0x9015,d0
+    BNE key_not_s1release
+    MOV (@S1SYNTH@),d1
+    CMP 0,d1
+    BEQ key_not_s1release
+    CLR d1
+    MOV d1,(@S1SYNTH@)
+    MOV.W 0x9001,d0
+    MOV d0,(16,SP)
+key_not_s1release:
     MOV (@SESSION@),d0
     CMP 0,d0
     BNE key_session
     JMP mayberest
 key_session:
+    MOV (@OUR_REQ@),a0
+    CMP 0,a0
+    BEQ key_try_slot
+    MOV (a0),a0
+    CMP 0,a0
+    BEQ key_try_slot
+    MOV (0x64,a0),d0
+    CMP 0x13b2,d0
+    BEQ key_gate_ok
+key_try_slot:
     MOV (@REQ_SLOT@),a0
     CMP 0,a0
-    BNE key_req_ok
-    JMP mayberest
-key_req_ok:
+    BNE key_slot_ok
+    JMP.W mayberest
+key_slot_ok:
     MOV (a0),a0
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
@@ -3656,13 +3689,13 @@ clamp_have:
     MOV (16,SP),d1
     CMP.W 0x9006,d1
     BNE clamp_chk_dec
-    CMP 5,d0
+    CMP.W 5,d0
     BLT clamp_ok
     JMP.W clamp_block
 clamp_chk_dec:
     CMP.W 0x9004,d1
     BNE clamp_ok
-    CMP -5,d0
+    CMP.W -5,d0
     BGT clamp_ok
 clamp_block:
     MOV.W 0x9015,d0
@@ -3670,9 +3703,15 @@ clamp_block:
 clamp_ok:
 @PALKEY@    MOV (12,SP),d1
     MOV (20,SP),a1
-    JMP.W replay
+@ARMREDRAW@    JMP.W replay
 close:
     CALL @CLEAR@,[d2,d3,a2,a3],0
+    MOV (16,SP),d0
+    CMP.W 0x9014,d0
+    BNE close_no_synth
+    MOV 1,d0
+    MOV d0,(@S1SYNTH@)
+close_no_synth:
     MOV (16,SP),d0
     CMP.W 0x9000,d0
     BEQ close_ready
@@ -3694,13 +3733,13 @@ replay:
     MOV (16,SP),d0
     JMP @REPLAY@
 """
-            for a, b in (("@SESSION@", "0x%x" % SESSION), ("@REQ_SLOT@", "0x%x" % REQ_SLOT),
+            for a, b in (("@SESSION@", "0x%x" % SESSION), ("@REQ_SLOT@", "0x%x" % REQ_SLOT), ("@OUR_REQ@", "0x%x" % OUR_REQ), ("@S1SYNTH@", "0x%x" % S1_SYNTH),
                          ("@TAKE@", "0x%x" % TAKE_CODE), ("@REST@", "0x%x" % (TAKE_CODE + len(take))),
                          ("@CLEAR@", "0x%x" % CLEAR_CODE), ("@REPLAY@", "0x%x" % KEY_REPLAY),
                          ("@SSMODEL@", "%x" % SS_MODEL),
                          ("@LAST_REQ@", "0x%x" % LAST_REQ), ("@OLD_REQ@", "0x%x" % OLD_REQ),
                          ("@ATTACHED@", "0x%x" % ATTACHED),
-                         ("@PALKEY@", pal_key_code),
+                         ("@PALKEY@", pal_key_code), ("@ARMREDRAW@", arm_redraw_code),
                          ("@EVENT@", "0x%x" % EVENT_CODE), ("@RESOLVE@", "0x%x" % RESOLVE_CODE)):
                 key_src = key_src.replace(a, b)
             key_stub = asm(key_src.splitlines(), KEY_DISPATCH)
@@ -3714,37 +3753,54 @@ replay:
             if POSTOPEN:
                 # Post-INFO opener: after the stock SCP INFO handler has built and
                 # installed the request (INFO_ARM), take over the SS state and
-                # deliver a zero-detent dial event under SS_REC so the stock redraw
-                # paints the bars on the same INFO press.  Runs after the stock
-                # event processor returns, before the state word is resolved.
+                # draw the first editor frame.  The redraw runs in the common
+                # post hook path so edit keys can request the same redraw.
                 post_src = """
         MOV.W (396,SP),d0
-        MOV (0x%x),a0
+        MOV (@INFO@),a0
         CMP 0,a0
         BNE post_do
-        JMP post_replay
+        JMP post_check_redraw
     post_do:
         CLR d0
-        MOV d0,(0x%x)
-        ADD -12,SP
-        MOV d1,(4,SP)
-        MOV a1,(8,SP)
-        CALL 0x%x,[],0
-        ADD -0x30,SP
-        MOV.W 0x9032,d0
-        CLR d1
-        MOV 0x%x,a0
-        MOV 0,a1
-        CALL 0x60cf9ba1,[d2,d3,a2,a3],0x30
-        ADD 0x30,SP
-        MOV (4,SP),d1
-        MOV (8,SP),a1
-        ADD 12,SP
-        MOV.W (396,SP),d0
+        MOV d0,(@INFO@)
+        CALL @TAKE@,[],0
+        MOV 1,d0
+        MOV d0,(@ARM@)
+    post_check_redraw:
+        MOV (@ARM@),d0
+        CMP 0,d0
+        BEQ post_replay
+        CLR d0
+        MOV d0,(@ARM@)
+        ADD -32,SP
+        MOV d1,(0,SP)
+        MOV d2,(4,SP)
+        MOV d3,(8,SP)
+        MOV a0,(12,SP)
+        MOV a1,(16,SP)
+        MOV a2,(20,SP)
+        MOV a3,(24,SP)
+        CALL @REDRAW@,[],0
+        MOV (0,SP),d1
+        MOV (4,SP),d2
+        MOV (8,SP),d3
+        MOV (12,SP),a0
+        MOV (16,SP),a1
+        MOV (20,SP),a2
+        MOV (24,SP),a3
+        ADD 32,SP
     post_replay:
+        MOV.W (396,SP),d0
         CMP.W 63599,d0
         JMP 0x60CE5A41
-        """ % (INFO_ARM, INFO_ARM, TAKE_CODE, SS_MODEL)
+        """
+                for a, b in (("@INFO@", "0x%x" % INFO_ARM),
+                             ("@TAKE@", "0x%x" % TAKE_CODE),
+                             ("@PAL@", "0x%x" % PAL_CODE),
+                             ("@ARM@", "0x%x" % REDRAW_ARM),
+                             ("@REDRAW@", "0x%x" % redraw)):
+                    post_src = post_src.replace(a, b)
                 post_code = asm(post_src.splitlines(), POST_STUB)
                 check(POST_STUB + len(post_code) <= POST_STUB_END,
                       "post-event routine (%d B) does not fit before %#x"
@@ -3951,6 +4007,7 @@ replay:
             "container_draw": relocate(0x60CB7721),
             "widget_factory": relocate(0x60C9223C),
             "take": TAKE_CODE if TAKEOVER_ON else None,
+            "our_req": OUR_REQ,
             "info_arm": INFO_ARM if POSTOPEN else None,
             "builder": relocate(0x60CD0225),
             "builder_init": relocate(0x60CD1367),

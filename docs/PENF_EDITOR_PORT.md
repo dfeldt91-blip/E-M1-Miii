@@ -2698,3 +2698,59 @@ sha256 `c65d73d326d5b198c97523dbcc8b56ffb99bc41fd7569ac5369a8eddbdbc4a6f`
 (0 differing runtime bytes).  The `0x1872` source is the base for the next
 investigation: SCP-picker INFO reboot, direct INFO entry, and Menu/Info/Shutter
 exit reboot.
+
+
+
+## 0x1902 fixes on the exact 0x1872 base
+
+The exact `0x1872` source was restored first and verified: a build with
+`--version 0x1872` is byte-identical to
+`out/E1399999_cp_1872_bars_open.BIN` (`c65d73d3...`, 0 runtime bytes
+differing).  The following changes were then probed and applied on top of that
+base.
+
+- **INFO press reboot:** the 0x1872 post-INFO hook called `KEY_REPLAY`
+  (`0x60cf9ba1`) recursively with a synthetic zero-detent `0x9032` while the
+  outer key handler was still active.  The post hook now only performs `TAKE`
+  (sets the direct-mode SS state) and draws; the nested key replay is removed.
+- **INFO enters directly:** after `TAKE`, the post hook runs the redraw: it
+  targets the hidden layer-1 buffer, opens the draw batch, runs `BARS_CODE`
+  and closes it, sets the drawn buffer/pending word, and calls
+  `gpiUpdateDisplay 0x60cfb921` directly.  The stock update driver
+  `0x60cfae82` is not called from the hook.  The first INFO frame shows white
+  bars using the stock text entry; the first edit key uploads the 12 channel
+  colours through `PAL_CODE`.
+- **Exit reboot:** `OUR_REQ` (`0x612f0c4c`) saves the request pointer in the
+  builder trampoline, so `TAKE`, `REST`, the key stub, the shim gate, the bar
+  routine and the redraw survive the hardware clearing `0x61ea04d8`/`OLD_REQ`.
+  INFO exit sets `S1_SYNTH` (`0x612f0c48`) and translates the following `0x9015`
+  release into `0x9001`; MENU/Info/Shutter exits clear the overlay and restore
+  the saved SS state.  Lab tests also passed after poking `0x61ea04d8` and
+  `0x612f0c14` to zero after INFO.
+- **Clamp:** restored the 32-bit `CMP.W 5,d0` / `CMP.W -5,d0` compares, and the
+  zero-height `-5` path now draws the underline and digit.
+- **Draw layer:** stock E139 OSD traces show layer-1 vinfo uses layer argument
+  `1` (layer 0 -> `0`, layer 2 -> `2`); all bar/digit rectangle calls use `1`.
+- **Assembler:** PC-relative `d8` branches are range-checked as signed
+  -128..127; the far `bars_fail` branches now use inverse-branch + `JMP.W`,
+  merged with `bars_done`.
+- **`PAL_CODE` frame:** `GPISetPalette` has its own `movm` prologue and
+  `RET [d2,d3,a2,a3],52`, so it is called with an empty CALL frame.
+  `PAL_CODE` now ends with `RET [],0`.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_1902_1872base_fixes.BIN`), version `0x1902`,
+sha256 `c30a2fb5c6327b6defc2b346e849b061caa61406316ee4c6afc654b9e3e9ffe5`
+(two builds byte-identical).
+
+Lab verification (E139, `--nvram off --osd-errors fail`):
+
+- First INFO opens `SS_REC/ID_ST_SETVAL` and shows the 12 bars without a second
+  button.
+- UP/DOWN update live and clamp at `+5` / `-5`; `-5` renders its digit and
+  underline; LEFT/RIGHT select channels and channels edit independently.
+- MENU, S1 and INFO exits return cleanly to menu/live view with no leftover
+  overlay.
+- After clearing `0x61ea04d8` and `0x612f0c14` post-INFO, editing and redraw
+  continue through `OUR_REQ`.
+- No OSD errors, no CPU faults; the normal runs make no pokes.
