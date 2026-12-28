@@ -2806,3 +2806,39 @@ sha256 `8d2f73e9ae62b58c1fe3bea4dfa856ff0d34df578adf2d8cce62a2e6f6addc5e`
 bars; UP/DOWN clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1 and INFO
 exits ran; editing continued after clearing `0x61ea04d8`/`0x612f0c14`; no OSD
 errors or CPU faults.
+
+
+
+## 0x2201: defer the direct INFO draw until the GUI state update completes
+
+The 0x2200 camera report was that INFO reboots on the first attempt after
+power-up (even after switching profiles on that first boot), but after the
+reboot it works reliably after switching profiles.  In 0x2200 the entry stub
+called the stock SCP screen INFO handler and the post hook at 0x60ce5a37 then
+called `PAL_CODE` and `REDRAW` before the outer GUI event loop stored the new
+state word at 0x61e8bee0.  That draw/palette activity from inside the key event
+is the only new OSD work on INFO.
+
+0x2201 changes only that open path:
+
+- The entry stub at 0x60e7e4e6 no longer calls the stock SCP screen INFO handler;
+  it checks INFO/0x6f and runs `GROUP_DISPATCH(0x12, 0x13b2)`, installs the
+  request (builder trampoline writes `OUR_REQ`), and sets `SESSION`/`INFO_ARM`.
+- POST_STUB at 0x60ce5a37 only clears `INFO_ARM` and sets `DRAW_ARM`
+  (0x612f0c48).  It does not draw.
+- A hook at 0x60ce5a78, at the end of the same GUI event after 0x61e8bee0 has
+  been updated, sees `DRAW_ARM`, clears it, and calls `REDRAW`.  `REDRAW` is the
+  only OSD draw on INFO; it uploads no palette on the first INFO (the first edit
+  uploads the channel palette) and calls `gpiUpdateDisplay` only on the valid
+  draw path.
+- The edit/exit routing from 0x2200 is unchanged, including the 32-bit clamp,
+  `OUR_REQ` resolution, clean exit clearing, and original-key replay.  The SS
+  words 0x6233adb0 and 0x61ea054c remain untouched.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2201_deferred_draw.BIN`), version `0x2201`, sha256
+`f4f2c2e6d5bdcb7858e3e1284e9a30d25ea6a85e595070e7135cbf672656ee09`
+(two builds byte-identical).  Lab E139 passed: direct INFO opened with bars;
+UP/DOWN updated and clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1
+and INFO exits ran; editing continued after clearing 0x61ea04d8/0x612f0c14; no
+OSD errors or CPU faults.
