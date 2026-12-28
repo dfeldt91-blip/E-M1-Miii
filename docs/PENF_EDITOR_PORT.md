@@ -2842,3 +2842,26 @@ Final file: `out/E1399999.BIN` (copy of
 UP/DOWN updated and clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1
 and INFO exits ran; editing continued after clearing 0x61ea04d8/0x612f0c14; no
 OSD errors or CPU faults.
+
+
+
+## 0x2202: restore the 0x2200 INFO path; upload palette on first edit only
+
+The 0x2201 experiment (no stock SCP handler call from the entry stub, draw
+deferred to 0x60ce5a78) was rejected on the camera: INFO did nothing and the
+next key rebooted.  The stock handler call and immediate post-INFO draw in
+0x2200 are required for entry.
+
+0x2202 restores the 0x2200 entry/post/draw path exactly, and changes only the
+palette timing: the post-INFO open no longer calls `PAL_CODE` (so no
+`GPISetPalette` OSD-control transaction is made on the first INFO).  The first
+INFO frame uses the stock fallback colour; the first edit key calls `PAL_CODE`
+once and the next redraw shows the 12 channel colours.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2202_no_info_pal.BIN`), version `0x2202`, sha256
+`eafd054dcc00651dc1891bbe94654b0f5d467d98bc6ef60f3022b3674e4e475c`
+(two builds byte-identical).  Lab E139 passed: direct INFO opened with bars;
+UP/DOWN updated and clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1
+and INFO exits ran; editing continued after clearing
+0x61ea04d8/0x612f0c14; no OSD errors or CPU faults.
