@@ -2908,3 +2908,45 @@ Final file: `out/E1399999.BIN` (copy of
 UP/DOWN clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1 and INFO
 exits ran; clearing 0x61ea04d8/0x612f0c14 still allowed editing through
 `OUR_REQ`; no OSD errors or CPU faults.
+
+
+
+## 0x2204 (final): stale-state invalidation after shutter exit; entry without stock INFO call
+
+Camera feedback on 0x2203: INFO opens the editor right after boot, edits and
+-5/+5 clamps work, and shutter half-press exits to Live View and takes a photo.
+Two cases still rebooted: INFO after exiting via shutter half-press (or after
+other buttons), and INFO re-entry after editing.  Root cause: the shutter
+half-press can bypass `0x60ce5a30`, so `exit_clean` did not run and
+`SESSION`/`OUR_REQ` stayed live pointing at a freed request.  On the next key,
+`KEY_DISPATCH`/redraw dereferenced the stale request.
+
+Changes:
+- `KEY_DISPATCH` and `REDRAW` validate both the focused-cell id
+  `(0x61ea0508) == 0x6f` and the SS major state byte
+  `(0x6233adb0) == 0x04` (SS_MENU_LV).  If either fails (Live View is
+  SS_COMMON major 1, while `0x61ea0508` can still read 0x6f), they clear
+  `SESSION (0x612f0c08)`, `OUR_REQ (0x612f0c4c)`, `INFO_ARM (0x612f0c40)` and
+  `DRAW_ARM (0x612f0c48)` before doing anything with the request.
+- `patch_profile_entry.py` no longer calls `0x60e7080f` in `open:`; it checks
+  INFO/`0x6f`, runs `GROUP_DISPATCH(0x12, 0x13b2)`, installs the request and
+  sets `SESSION`/`INFO_ARM`.
+- The deferred draw at `0x60ce5a78` calls `PAL_CODE` + `REDRAW`, so the bars
+  are channel-coloured again; `REDRAW` skips `gpiUpdateDisplay` on invalid
+  early exits, and exit cleanup calls `gpiUpdateDisplay` after `CLEAR_CODE`.
+- The SS words `0x6233adb0` and `0x61ea054c` stay untouched; `TAKEOVER_ON`
+  remains false and no `TAKE`/`REST`/`REPLAY_ARM`/`0x9032` replay is emitted.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2204_shutter_exit_fix.BIN`), version `0x2204`, sha256
+`9b7cc74e6100a75d7ba5aae78af1cccf80a66b57cfc43c3cc18d4fb849087b8b`
+(two builds byte-identical).  Lab E139 passed:
+- direct INFO opened the editor with channel colours;
+- UP/DOWN clamped at +5 and -5; -5 rendered;
+- LEFT/RIGHT selected channels;
+- shutter half-press exited to Live View;
+- after exit, navigating back and pressing INFO reopened the editor and UP
+  edited the previous -5 value to -4;
+- simulated stale state in Live View (nonzero SESSION/OUR_REQ/INFO_ARM/DRAW_ARM)
+  was cleared on the next INFO key without a crash;
+- MENU exit was clean; no OSD errors or CPU faults.

@@ -54,7 +54,7 @@ The Diorama I/II bug should be fixed now. If the camera reboots when you pass Di
 
 ## Working on
 
-- **HSL Color Profile** - The saturation editor for Color Profile 1/2/3 works. INFO in the SCP Picture Mode picker arms the editor (the first dial or arrow key opens it), which draws 12 full-width, channel-coloured bars with the signed value under each bar; the selected channel is solid and the other channels are nearly fully transparent (about 95%) so the live image shows through. The bar-only code uses the no-takeover direct-key path in `out/E1399999_cp_2204_stock_palette.BIN` (also `out/E1399999.BIN`, version `0x2204`); camera testing is pending. Hue shifting and luminance control are the next HSL step.
+- **HSL Color Profile** - The saturation editor for Color Profile 1/2/3 works. INFO in the SCP Picture Mode picker arms the editor (the first dial or arrow key opens it), which draws 12 full-width, channel-coloured bars with the signed value under each bar; the selected channel is solid and the other channels are nearly fully transparent (about 95%) so the live image shows through. The bar-only code uses the no-takeover direct-key path in `out/E1399999_cp_2204_shutter_exit_fix.BIN` (also `out/E1399999.BIN`, version `0x2204`); camera testing is pending. Hue shifting and luminance control are the next HSL step.
 
 ## Credits
 

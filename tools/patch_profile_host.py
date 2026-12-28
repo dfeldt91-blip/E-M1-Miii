@@ -464,6 +464,8 @@ CLEAR_CODE = 0x612EA0C0
 CLEAR_CODE_END = 0x612EA108
 PAL_CODE = 0x612EA180
 PAL_CODE_END = 0x612EA200
+REDRAW_CODE = 0x612EA300     # free when TAKEOVER_ON is False (old TAKE/REST area)
+REDRAW_CODE_END = 0x612EA500
 EVENT_CODE = 0x612EA108
 EVENT_CODE_END = 0x612EA130
 RESOLVE_CODE = 0x612EA130
@@ -3401,7 +3403,7 @@ skip:
     # never flushes again, so the overlay is frozen.  A key the editor consumed
     # replays one OSD batch from the live editor state here (drawOsdStart ->
     # BARFN -> drawOsdEnd -> pending byte -> driver); the key stub calls it.
-    redraw = (trap_asm(("""
+    redraw_code = (asm(("""
     ADD -0x40,SP
     MOV d0,(0,SP)
     MOV d1,(4,SP)
@@ -3411,6 +3413,20 @@ skip:
     MOV a1,(20,SP)
     MOV a2,(24,SP)
     MOV a3,(28,SP)
+    MOVHU (0x61ea0508),d0
+    CMP.W 0x6f,d0
+    BNE redraw_state_bad
+    MOVBU (0x6233adb0),d0
+    CMP 4,d0
+    BEQ redraw_state_ok
+redraw_state_bad:
+    CLR d0
+    MOV d0,(0x%x)
+    MOV d0,(0x%x)
+    MOV d0,(0x%x)
+    MOV d0,(0x%x)
+    JMP rret
+redraw_state_ok:
     MOV (0x%x),d0
     CMP 0,d0
     BEQ redraw_bad
@@ -3461,9 +3477,16 @@ rret:
     MOV (28,SP),a3
     ADD 0x40,SP
     RET [],0
-    """ % (SESSION, OUR_REQ, VINFO, DEST_VINFO, CLEAR_CODE, 0x60844C49, BARS_CODE,
-           0x60844CBE, VINFO, 0x60CFB921)).splitlines())
+    """ % (SESSION, OUR_REQ, INFO_ARM, DRAW_ARM, SESSION, OUR_REQ, VINFO, DEST_VINFO,
+           CLEAR_CODE, 0x60844C49, BARS_CODE, 0x60844CBE, VINFO, 0x60CFB921)).splitlines(), REDRAW_CODE)
          if REDRAW_ON else 0)
+    if REDRAW_ON:
+        check(set(img[off(REDRAW_CODE):off(REDRAW_CODE) + len(redraw_code)]) == {0xFF},
+              "redraw routine area %#x is not free" % REDRAW_CODE)
+        img[off(REDRAW_CODE):off(REDRAW_CODE) + len(redraw_code)] = redraw_code
+        redraw = REDRAW_CODE
+    else:
+        redraw = 0
 
     # ---- key dispatch into the lifted editor (combined build) ------------
     # The hook keeps the stock CALL's 7-byte shape and return frame, so the
@@ -3811,7 +3834,7 @@ replay:
         MOV a1,(20,SP)
         MOV a2,(24,SP)
         MOV a3,(28,SP)
-%s
+        CALL 0x%x,[],0
         CALL 0x%x,[],0
         MOV (4,SP),d1
         MOV (8,SP),d2
@@ -3824,7 +3847,7 @@ replay:
     no_draw:
         MOV (0x61e8bee0),d0
         JMP 0x60ce5a7e
-        """ % (DRAW_ARM, DRAW_ARM, scan.strip(), redraw)).splitlines(), POST_STUB + 0x40)
+        """ % (DRAW_ARM, DRAW_ARM, PAL_CODE, redraw)).splitlines(), POST_STUB + 0x40)
                 check(POST_STUB + len(post_code) <= POST_STUB + 0x40,
                       "post-event routine overlaps the deferred draw")
                 check(POST_STUB + 0x40 + len(deferred_code) <= POST_STUB_END,
@@ -3868,6 +3891,20 @@ replay:
         MOV a0,(8,SP)
         MOV d1,(12,SP)
         MOV a1,(20,SP)
+        MOVHU (0x61ea0508),d0
+        CMP.W 0x6f,d0
+        BNE key_state_bad
+        MOVBU (0x6233adb0),d0
+        CMP 4,d0
+        BEQ key_state_ok
+    key_state_bad:
+        CLR d0
+        MOV d0,(@SESSION@)
+        MOV d0,(@OUR_REQ@)
+        MOV d0,(@INFOARM@)
+        MOV d0,(@DRAWARM@)
+        JMP.W replay_restore
+    key_state_ok:
         MOV (@SESSION@),d0
         CMP 0,d0
         BNE key_has_session
@@ -4008,6 +4045,8 @@ replay:
             for a, b in (("@SESSION@", "0x%x" % SESSION),
                          ("@OUR_REQ@", "0x%x" % OUR_REQ),
                          ("@REQ_SLOT@", "0x%x" % REQ_SLOT),
+                         ("@INFOARM@", "0x%x" % INFO_ARM),
+                         ("@DRAWARM@", "0x%x" % DRAW_ARM),
                          ("@CLEAR@", "0x%x" % CLEAR_CODE),
                          ("@PAL@", "0x%x" % PAL_CODE),
                          ("@REDRAW@", "0x%x" % redraw),
