@@ -447,6 +447,7 @@ WHEEL_PAL_DONE = 0x612F0C38       # palette uploaded for this editor session
 DEST_VINFO = 0x612F0C3C       # live vinfo the stock OSD flush is drawing into
 CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live-view flush
 INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
+DRAW_ARM = 0x612F0C48       # post-INFO draw deferred to the end of the GUI event
 OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT clears)
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
@@ -3179,11 +3180,9 @@ done:
     if OLDREQ_ON:
         check(set(img[off(OLD_REQ):off(OLD_REQ) + 4]) == {0xFF}, "old-request state word at %#x is not free" % OLD_REQ)
     check(set(img[off(VINFO):off(VINFO) + 8]) == {0xFF}, "vinfo state word at %#x is not free" % VINFO)
-    check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 16]) == {0xFF},
+    check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 24]) == {0xFF},
           "wheel state words at %#x are not free" % WHEEL_PAL_DONE)
-    struct.pack_into("<IIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0)
-    check(set(img[off(OUR_REQ):off(OUR_REQ) + 4]) == {0xFF}, "our-request state word at %#x is not free" % OUR_REQ)
-    struct.pack_into("<I", img, off(OUR_REQ), 0)
+    struct.pack_into("<IIIIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0, 0, 0)
 
     check(TEXT_STUB + len(stub) <= GLYPH_TAIL, "text shim does not fit below %#x" % GLYPH_TAIL)
     if TEXT_ON:
@@ -3783,11 +3782,27 @@ replay:
         MOV.W (396,SP),d0
         MOV (@INFO@),a0
         CMP 0,a0
-        BNE post_do
-        JMP post_replay
-    post_do:
+        BEQ post_replay
         CLR d0
         MOV d0,(@INFO@)
+        MOV 1,d0
+        MOV d0,(@ARM@)
+    post_replay:
+        MOV.W (396,SP),d0
+        CMP.W 63599,d0
+        JMP 0x60CE5A41
+        """
+                post_src = (post_src.replace("@INFO@", "0x%x" % INFO_ARM)
+                            .replace("@ARM@", "0x%x" % DRAW_ARM))
+                post_code = asm(post_src.splitlines(), POST_STUB)
+                check(len(post_code) <= 0x80,
+                      "post-event routine (%d B) does not exceed 0x80" % len(post_code))
+                deferred_code = asm(("""
+        MOV (0x%x),d0
+        CMP 0,d0
+        BEQ no_draw
+        CLR d0
+        MOV d0,(0x%x)
         ADD -32,SP
         MOV d1,(4,SP)
         MOV d2,(8,SP)
@@ -3796,7 +3811,8 @@ replay:
         MOV a1,(20,SP)
         MOV a2,(24,SP)
         MOV a3,(28,SP)
-        CALL @REDRAW@,[],0
+        CALL 0x%x,[],0
+        CALL 0x%x,[],0
         MOV (4,SP),d1
         MOV (8,SP),d2
         MOV (12,SP),d3
@@ -3805,29 +3821,33 @@ replay:
         MOV (24,SP),a2
         MOV (28,SP),a3
         ADD 32,SP
-        MOV.W (396,SP),d0
-    post_replay:
-        CMP.W 63599,d0
-        JMP 0x60CE5A41
-        """
-                for a, b in (("@INFO@", "0x%x" % INFO_ARM),
-                             ("@PAL@", "0x%x" % PAL_CODE),
-                             ("@REDRAW@", "0x%x" % redraw)):
-                    post_src = post_src.replace(a, b)
-                post_code = asm(post_src.splitlines(), POST_STUB)
-                check(POST_STUB + len(post_code) <= POST_STUB_END,
-                      "post-event routine (%d B) does not fit before %#x"
-                      % (len(post_code), POST_STUB_END))
-                check(set(img[off(POST_STUB):off(POST_STUB) + len(post_code)]) == {0xFF},
+    no_draw:
+        MOV (0x61e8bee0),d0
+        JMP 0x60ce5a7e
+        """ % (DRAW_ARM, DRAW_ARM, PAL_CODE, redraw)).splitlines(), POST_STUB + 0x80)
+                check(POST_STUB + len(post_code) <= POST_STUB + 0x80,
+                      "post-event routine overlaps the deferred draw")
+                check(POST_STUB + 0x80 + len(deferred_code) <= POST_STUB_END,
+                      "deferred draw does not fit")
+                check(set(img[off(POST_STUB):off(POST_STUB_END)]) == {0xFF},
                       "post-event routine area %#x is not free" % POST_STUB)
                 img[off(POST_STUB):off(POST_STUB) + len(post_code)] = post_code
+                img[off(POST_STUB) + 0x80:off(POST_STUB) + 0x80 + len(deferred_code)] = deferred_code
+                draw_site = 0x60CE5A78
+                draw_stock = bytes.fromhex("fca4e0bee861")
+                check(bytes(img[off(draw_site):off(draw_site) + len(draw_stock)]) == draw_stock,
+                      "deferred draw site differs from stock")
+                jmp_draw = asm(["JMP 0x%x" % (POST_STUB + 0x80)], draw_site)
+                check(len(jmp_draw) == 5, "deferred draw jump is not 5 bytes")
+                img[off(draw_site):off(draw_site) + 5] = jmp_draw
+                img[off(draw_site) + 5:off(draw_site) + len(draw_stock)] = b"\xcb"
                 old_post = bytes.fromhex("fab48c01fc")
                 check(bytes(img[off(0x60CE5A37):off(0x60CE5A37) + 5]) == old_post,
                       "post-event hook site differs from stock")
                 jmp = asm(["JMP 0x%x" % POST_STUB], 0x60CE5A37)
                 img[off(0x60CE5A37):off(0x60CE5A37) + 5] = jmp
-                print("  post-INFO open (no takeover): 0x60ce5a37 -> %#x (%d B)"
-                      % (POST_STUB, len(post_code)))
+                print("  post-INFO open (no takeover): 0x60ce5a37 -> %#x (%d B), deferred draw %#x"
+                      % (POST_STUB, len(post_code), POST_STUB + 0x80))
 
             dial = """
         MOVHU (0x7a,a0),d2
@@ -3963,9 +3983,6 @@ replay:
         BGT do_call
         BRA fwd_done
     do_call:
-        MOV a0,(24,SP)
-        CALL @PAL@,[],0
-        MOV (24,SP),a0
         MOV (16,SP),d0
         MOV (12,SP),d1
         MOV (20,SP),a1

@@ -2865,3 +2865,24 @@ Final file: `out/E1399999.BIN` (copy of
 UP/DOWN updated and clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1
 and INFO exits ran; editing continued after clearing
 0x61ea04d8/0x612f0c14; no OSD errors or CPU faults.
+
+
+
+## 0x2203: keep PAL_CODE on INFO, defer PAL_CODE + REDRAW after GUI state update
+
+The 0x2202 camera report matched 0x2201 (INFO did nothing, next key rebooted),
+which showed that removing `PAL_CODE` from the INFO open path was itself wrong:
+the palette upload is needed for the first INFO to draw.  0x2203 restores the
+0x2200 stock SCP handler call and `PAL_CODE`, but moves both `PAL_CODE` and
+`REDRAW` out of the post hook at 0x60ce5a37 to a deferred hook at 0x60ce5a78,
+after the outer GUI handler has updated 0x61e8bee0.  The deferred hook is
+guarded by `DRAW_ARM` (0x612f0c48) and replays
+`MOV (0x61e8bee0),d0` before jumping to 0x60ce5a7e.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2203_deferred_pal_draw.BIN`), version `0x2203`, sha256
+`4495a718beb132f5542e724fc18ed6bb249b818421ecf9d41148a40205be7e9f`
+(two builds byte-identical).  Lab E139 passed: direct INFO opened with the 12
+bars; UP/DOWN updated and clamped at +5/-5; LEFT/RIGHT selected channels;
+MENU, S1 and INFO exits ran; clearing 0x61ea04d8/0x612f0c14 post-INFO still
+edited; no OSD errors or CPU faults.
