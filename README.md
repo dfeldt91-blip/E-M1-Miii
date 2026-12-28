@@ -36,6 +36,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
+- **Color Profile 1-3 editor:** 12-channel saturation bars with signed -5..+5 values; select COLOR 1/2/3 in the SCP Picture Mode picker and press INFO (experimental: INFO entry can still reboot in some cases)
 - **Tone Curves:** a large selection added to the Gradation menu, two configurable custom slots via the app
 - **High Res Mode:** Manual/Fill Flash in Handheld (TTL lens required)
 - **Digital Teleconverter:** works in High Res Mode (best results with sharpness set lower), Enabled 3x DTC, DTC button cycles through OFF/2x/3x

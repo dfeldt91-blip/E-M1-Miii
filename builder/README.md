@@ -99,6 +99,7 @@ The download and your settings are kept in `~/.em1iii-mod-builder/`.
 | `underwater_mono` | Underwater picture mode in black and white; tint setting | worked (1.6, 1.674) |
 | `menu_colour` | Menu Highlight Color (yellow stock, or green/blue/red/purple/cyan/pink) | experimental: not camera-tested |
 | `lv_overlay_alpha` | Live View Overlay Transparency (25/50/75 % opacity) | experimental: not camera-tested |
+| `color_profile` | Color Profile 1-3 editor: 12-channel saturation bars with -5..+5 clamp; INFO in the SCP Picture Mode picker opens it (conflicts with `panorama`, `sharp_scale`, `cmode_video`, `art_gradation`) | Editor, editing and clamp work on camera; INFO entry can still reboot in some cases (`0x2204`) |
 
 All mods were developed and tested on a 1.5-based file. For 1.6 each one was checked byte by byte:
 every changed byte, the code and data around it, and every firmware address the new code uses are
