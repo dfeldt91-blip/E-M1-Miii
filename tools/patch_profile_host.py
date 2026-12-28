@@ -3811,7 +3811,7 @@ replay:
         MOV a1,(20,SP)
         MOV a2,(24,SP)
         MOV a3,(28,SP)
-        CALL 0x%x,[],0
+%s
         CALL 0x%x,[],0
         MOV (4,SP),d1
         MOV (8,SP),d2
@@ -3824,20 +3824,20 @@ replay:
     no_draw:
         MOV (0x61e8bee0),d0
         JMP 0x60ce5a7e
-        """ % (DRAW_ARM, DRAW_ARM, PAL_CODE, redraw)).splitlines(), POST_STUB + 0x80)
-                check(POST_STUB + len(post_code) <= POST_STUB + 0x80,
+        """ % (DRAW_ARM, DRAW_ARM, scan.strip(), redraw)).splitlines(), POST_STUB + 0x40)
+                check(POST_STUB + len(post_code) <= POST_STUB + 0x40,
                       "post-event routine overlaps the deferred draw")
-                check(POST_STUB + 0x80 + len(deferred_code) <= POST_STUB_END,
+                check(POST_STUB + 0x40 + len(deferred_code) <= POST_STUB_END,
                       "deferred draw does not fit")
                 check(set(img[off(POST_STUB):off(POST_STUB_END)]) == {0xFF},
                       "post-event routine area %#x is not free" % POST_STUB)
                 img[off(POST_STUB):off(POST_STUB) + len(post_code)] = post_code
-                img[off(POST_STUB) + 0x80:off(POST_STUB) + 0x80 + len(deferred_code)] = deferred_code
+                img[off(POST_STUB) + 0x40:off(POST_STUB) + 0x40 + len(deferred_code)] = deferred_code
                 draw_site = 0x60CE5A78
                 draw_stock = bytes.fromhex("fca4e0bee861")
                 check(bytes(img[off(draw_site):off(draw_site) + len(draw_stock)]) == draw_stock,
                       "deferred draw site differs from stock")
-                jmp_draw = asm(["JMP 0x%x" % (POST_STUB + 0x80)], draw_site)
+                jmp_draw = asm(["JMP 0x%x" % (POST_STUB + 0x40)], draw_site)
                 check(len(jmp_draw) == 5, "deferred draw jump is not 5 bytes")
                 img[off(draw_site):off(draw_site) + 5] = jmp_draw
                 img[off(draw_site) + 5:off(draw_site) + len(draw_stock)] = b"\xcb"
@@ -3847,7 +3847,7 @@ replay:
                 jmp = asm(["JMP 0x%x" % POST_STUB], 0x60CE5A37)
                 img[off(0x60CE5A37):off(0x60CE5A37) + 5] = jmp
                 print("  post-INFO open (no takeover): 0x60ce5a37 -> %#x (%d B), deferred draw %#x"
-                      % (POST_STUB, len(post_code), POST_STUB + 0x80))
+                      % (POST_STUB, len(post_code), POST_STUB + 0x40))
 
             dial = """
         MOVHU (0x7a,a0),d2
