@@ -523,10 +523,6 @@ def _enc(text, pc=0, labels=None):
                 inner = [p.strip() for p in d[1:-1].split(",")]
                 if not (opnd.startswith("(") and opnd.endswith(")")):
                     if len(inner) == 2 and inner[1] == "PC" and v is not None:
-                        w2 = next((w3 for k3, n3, p3, w3 in o.fields if n3 == inner[0]), 32)
-                        if not -(1 << (w2 - 1)) <= v - pc < (1 << (w2 - 1)):
-                            ok = False
-                            break
                         imms[inner[0]] = v
                         imms["_rel"] = True
                         continue
@@ -587,7 +583,7 @@ def _enc(text, pc=0, labels=None):
                 # Range-check the PC-relative displacement so a far target falls
                 # through to the wider encoding of the same mnemonic (JMP d16/d32).
                 fw = next((w2 for k2, n2, p2, w2 in o.fields if n2.startswith("d")), 32)
-                if not -(1 << (fw - 1)) <= v - pc < (1 << (fw - 1)):
+                if not -(1 << (fw - 1)) <= v - pc < (1 << fw):
                     ok = False
                     break
                 imms["label"] = v

@@ -259,7 +259,7 @@ def patch_modes(main):
 # the stub's 6-byte install store (MOV a0,(0x61ea04d8)) becomes a JMP to a
 # trampoline that builds the host screen's container (the container ctor asks
 # class 0x13 for the widget), installs the request and jumps back.
-BUILDER_TRAMP = 0x612E6380
+BUILDER_TRAMP = 0x612E6340
 INSTALL_STORE = bytes.fromhex("fc80d804ea61")
 
 
@@ -283,8 +283,6 @@ def wire_builder(main, shared):
         "CALL 0x%x,[d2,d3],12" % shared["builder"],
         "MOV d2,a0",
         "MOV a0,(0x61ea04d8)",
-        "MOV a0,(0x%x)" % shared["our_req"],
-        "CALL 0x%x,[],0" % shared["take"],
         "MOVM (SP),[d2,a2,a3]",
         "JMP 0x%x" % back,
     ], BUILDER_TRAMP)
