@@ -3413,9 +3413,6 @@ skip:
     MOV a1,(20,SP)
     MOV a2,(24,SP)
     MOV a3,(28,SP)
-    MOVHU (0x61ea0508),d0
-    CMP.W 0x6f,d0
-    BNE redraw_state_bad
     MOVBU (0x6233adb0),d0
     CMP 4,d0
     BEQ redraw_state_ok
@@ -3891,9 +3888,6 @@ replay:
         MOV a0,(8,SP)
         MOV d1,(12,SP)
         MOV a1,(20,SP)
-        MOVHU (0x61ea0508),d0
-        CMP.W 0x6f,d0
-        BNE key_state_bad
         MOVBU (0x6233adb0),d0
         CMP 4,d0
         BEQ key_state_ok
