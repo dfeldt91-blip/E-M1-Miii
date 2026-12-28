@@ -1,6 +1,8 @@
 # **CALL TO ACTION:**
 I no longer have access to the AI model that was used to make this project happen for free.
 I am not in a position to pay for AI usage, so this project is back on HOLD.
+If you would like to support the project, I am setting up a way to donate to the AI fund.
+A one month subscription to SubQ AI is $50.
 
 I am porting the PEN-F Color Profiles to the E-M1 MIII. The Color Profile editor opens on INFO in the SCP Profile picker and shows 12 full-width, channel-coloured bars with each channel's value below it. The selected channel is highlighted, and the other channels are nearly fully transparent so live view shows through. The bar-only build is lab-verified in OM-Emu and needs camera testing. Saturation editing for the 12 channels of Color Profile 1/2/3 works and takes/saves the photos.
 The next step is hue shifting and luminance control for full HSL control in camera. 
