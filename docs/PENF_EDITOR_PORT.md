@@ -2698,3 +2698,29 @@ sha256 `c65d73d326d5b198c97523dbcc8b56ffb99bc41fd7569ac5369a8eddbdbc4a6f`
 (0 differing runtime bytes).  The `0x1872` source is the base for the next
 investigation: SCP-picker INFO reboot, direct INFO entry, and Menu/Info/Shutter
 exit reboot.
+
+
+
+## 0x2101: clamp and request-pointer fix only (on the 0x1872 INFO path)
+
+The control build (`0x2100`) was verified to match exact `0x1872` runtime code
+and behaviour.  This next build changes only the request lookup and clamp:
+
+- `OUR_REQ` (`0x612f0c4c`) is written by the builder trampoline when the request
+  is installed.  The key stub, `TAKE`/`REST`, the text shim and `bars_lean`
+  resolve `OUR_REQ` first, with `REQ_SLOT` fallback.
+- `REST` clears `OUR_REQ` together with the other session words.
+- The clamp uses 32-bit `CMP.W 5,d0` and `CMP.W -5,d0`.
+- The zero-height `-5` path draws the selected underline and digit
+  (`bars_after_fill`).
+
+The INFO entry hook remains exactly `0x60e7e5f9` with the original `0x1872`
+stub and post hook; no layer, redraw or palette changes are included.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2101_clamp_fix.BIN`), version `0x2101` (2.1.0.1), sha256
+`c03c0962b17ffece672ff619bab5a5b3ccb89f86429182b335ba977f7c639838`
+(two builds byte-identical).  Lab E139: INFO opened the editor, UP clamped at
+`+5`, DOWN clamped at `-5`, `-5` rendered, and the same clamps worked after
+clearing `0x61ea04d8` and `0x612f0c14` post-INFO; MENU and S1 exits were clean;
+no OSD errors or CPU faults.

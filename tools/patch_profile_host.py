@@ -447,6 +447,7 @@ WHEEL_PAL_DONE = 0x612F0C38       # palette uploaded for this editor session
 DEST_VINFO = 0x612F0C3C       # live vinfo the stock OSD flush is drawing into
 CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live-view flush
 INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
+OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT clears)
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
 # Free hole of the lifted host code, after the ops builder (0x612e9d20, 641 B)
@@ -2802,7 +2803,7 @@ bars_hok:
     MOV d0,a3
     CMP 0,d0
     BNE bars_fill
-    JMP bars_next
+    JMP bars_after_fill
 bars_fill:
     MOV 0x118,d3
     MOV a3,d0
@@ -2819,6 +2820,7 @@ bars_fill:
     MOV a2,a0
     CALL 0x%x,[d2,d3,a2,a3],92
     ADD 92,SP
+bars_after_fill:
     # selected bar underline (white, 44x3 at y 0x11c), then the value digit
     MOV (4,SP),d0
     MOV (12,SP),d1
@@ -2890,7 +2892,7 @@ bars_done:
 bars_fail:
     ADD 0x28,SP
     RET [d2,d3,a2,a3],0x24
-""" % (REQ_SLOT, OLD_REQ, OSD_RECT, OSD_RECT, TEXT_COLOUR, OSD_RECT,
+""" % (OUR_REQ, REQ_SLOT, OSD_RECT, OSD_RECT, TEXT_COLOUR, OSD_RECT,
        TEXT_COLOUR, OSD_RECT, DIGIT_CODE)
         bars_lean_code = asm(bars_lean.splitlines(), BARS_CODE)
         check(BARS_CODE + len(bars_lean_code) <= BARS_CODE_END,
@@ -3124,36 +3126,19 @@ pal_fn_done:
     MOV a0,({VINFO})
     MOV a1,({DEST_VINFO})
     CALL {OSD_COPY},[d2,d3,a2,a3],0x6c
-    {req1}
-    CMP 0,a0
-    BNE req_ok
-    JMP.W gone
-req_ok:
-    MOVHU (8,a0),d0
-    CMP 0x1b,d0
-    BEQ target_ok
-    JMP.W gone
-target_ok:
-    MOV ({REQ_SLOT}),d0
+    MOV ({OUR_REQ}),d0
     CMP 0,d0
-    BNE req_slot_ok
+    BNE req_ok
     JMP.W done
-req_slot_ok:
+req_ok:
     MOV ({SESSION}),d0
     CMP 0,d0
     BNE sess_ok
+    MOV (0x61e8bee0),d0
+    CMP.W 0x202,d0
+    BEQ sess_ok
     JMP.W done
 sess_ok:
-    MOVBU (0x6233adb0),d0
-    CMP 2,d0
-    BEQ ss_state0_ok
-    JMP.W done
-ss_state0_ok:
-    MOVBU (0x6233adb1),d0
-    CMP 2,d0
-    BEQ ss_state_ok
-    JMP.W done
-ss_state_ok:
     {gate}
 {scan}
     MOV ({LAST_REQ}),d0
@@ -3168,15 +3153,9 @@ bars:
     {bars_lean_call}
     {wheel_call}
     JMP.W {OSD_BACK}
-gone:
-    CLR d0
-    MOV {SESSION},a1
-    MOV d0,(a1)
-    MOV d0,(-8,a1)
-    MOV d0,(-4,a1)
 done:
     JMP.W {OSD_BACK}
-""".format(OSD_COPY=OSD_COPY, REQ_SLOT=REQ_SLOT, SESSION=SESSION, LAST_REQ=LAST_REQ,
+""".format(OSD_COPY=OSD_COPY, REQ_SLOT=REQ_SLOT, OUR_REQ=OUR_REQ, SESSION=SESSION, LAST_REQ=LAST_REQ,
            DRAW_LEFT=DRAW_LEFT, post=post, scan=scan,
            DEST_VINFO=DEST_VINFO, CLEAR_FLAG=CLEAR_FLAG,
            CHAR_OPS=CHAR_OPS,
@@ -3204,6 +3183,8 @@ done:
     check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 16]) == {0xFF},
           "wheel state words at %#x are not free" % WHEEL_PAL_DONE)
     struct.pack_into("<IIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0)
+    check(set(img[off(OUR_REQ):off(OUR_REQ) + 4]) == {0xFF}, "our-request state word at %#x is not free" % OUR_REQ)
+    struct.pack_into("<I", img, off(OUR_REQ), 0)
 
     check(TEXT_STUB + len(stub) <= GLYPH_TAIL, "text shim does not fit below %#x" % GLYPH_TAIL)
     if TEXT_ON:
@@ -3510,7 +3491,7 @@ tdone:
     ADD 8,SP
     RET [],0
     """ % (TAKE_ARM, TAKE_FLAG, SS_MODEL, TAKE_MODEL, SS_FOCUS, TAKE_FOCUS,
-           TAKE_FLAG, REQ_SLOT, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_ARM)).splitlines(), TAKE_CODE)
+           TAKE_FLAG, OUR_REQ, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_ARM)).splitlines(), TAKE_CODE)
             rest = asm(("""
     ADD -8,SP
     MOV d1,(0,SP)
@@ -3542,13 +3523,14 @@ rclear:
     MOV d0,(0x%x)
     MOV d0,(0x%x)
     MOV d0,(0x%x)
+    MOV d0,(0x%x)
     MOV (0,SP),d1
     MOV (4,SP),a1
     ADD 8,SP
     RET [],0
-    """ % (TAKE_FLAG, SS_MODEL, SS_FOCUS, REQ_SLOT, TAKE_FOCUS, SS_FOCUS,
+    """ % (TAKE_FLAG, SS_MODEL, SS_FOCUS, OUR_REQ, TAKE_FOCUS, SS_FOCUS,
            TAKE_MODEL, SS_MODEL, SS_MODEL + 1, TAKE_FLAG, TAKE_ARM,
-           SESSION, OLD_REQ, LAST_REQ, ATTACHED)).splitlines(), TAKE_CODE + len(take))
+           SESSION, OLD_REQ, LAST_REQ, ATTACHED, OUR_REQ)).splitlines(), TAKE_CODE + len(take))
             check(set(img[off(TAKE_CODE):off(TAKE_CODE) + len(take) + len(rest)]) == {0xFF},
                   "takeover routine area %#x..%#x is not free"
                   % (TAKE_CODE, TAKE_CODE + len(take) + len(rest)))
@@ -3566,11 +3548,21 @@ rclear:
     BNE key_session
     JMP mayberest
 key_session:
+    MOV (@OUR_REQ@),a0
+    CMP 0,a0
+    BEQ key_try_slot
+    MOV (a0),a0
+    CMP 0,a0
+    BEQ key_try_slot
+    MOV (0x64,a0),d0
+    CMP 0x13b2,d0
+    BEQ key_gate_ok
+key_try_slot:
     MOV (@REQ_SLOT@),a0
     CMP 0,a0
-    BNE key_req_ok
+    BNE key_slot_ok
     JMP mayberest
-key_req_ok:
+key_slot_ok:
     MOV (a0),a0
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
@@ -3656,13 +3648,13 @@ clamp_have:
     MOV (16,SP),d1
     CMP.W 0x9006,d1
     BNE clamp_chk_dec
-    CMP 5,d0
+    CMP.W 5,d0
     BLT clamp_ok
     JMP.W clamp_block
 clamp_chk_dec:
     CMP.W 0x9004,d1
     BNE clamp_ok
-    CMP -5,d0
+    CMP.W -5,d0
     BGT clamp_ok
 clamp_block:
     MOV.W 0x9015,d0
@@ -3694,7 +3686,7 @@ replay:
     MOV (16,SP),d0
     JMP @REPLAY@
 """
-            for a, b in (("@SESSION@", "0x%x" % SESSION), ("@REQ_SLOT@", "0x%x" % REQ_SLOT),
+            for a, b in (("@SESSION@", "0x%x" % SESSION), ("@REQ_SLOT@", "0x%x" % REQ_SLOT), ("@OUR_REQ@", "0x%x" % OUR_REQ),
                          ("@TAKE@", "0x%x" % TAKE_CODE), ("@REST@", "0x%x" % (TAKE_CODE + len(take))),
                          ("@CLEAR@", "0x%x" % CLEAR_CODE), ("@REPLAY@", "0x%x" % KEY_REPLAY),
                          ("@SSMODEL@", "%x" % SS_MODEL),
@@ -3951,6 +3943,7 @@ replay:
             "container_draw": relocate(0x60CB7721),
             "widget_factory": relocate(0x60C9223C),
             "take": TAKE_CODE if TAKEOVER_ON else None,
+            "our_req": OUR_REQ,
             "info_arm": INFO_ARM if POSTOPEN else None,
             "builder": relocate(0x60CD0225),
             "builder_init": relocate(0x60CD1367),
