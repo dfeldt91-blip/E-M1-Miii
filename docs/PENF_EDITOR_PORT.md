@@ -2747,3 +2747,28 @@ Final file: `out/E1399999.BIN` (copy of
 (two builds byte-identical).  Lab E139 passed: INFO opened directly with bars;
 UP/DOWN updated and clamped at +5/-5; RIGHT edited channel 1; MENU, S1 and INFO
 exits were clean; no OSD errors or CPU faults.
+
+
+
+## 0x2103: defer the post-INFO 0x9032 replay until after the GUI state update
+
+0x2102 (direct stock OSD flush from the post hook instead of the 0x9032 replay)
+was rejected on the camera: the editor became invisible and the clamp stopped
+working.  That confirms the zero-detent 0x9032 replay through 0x60cf9ba1 is
+needed for the editor's input/state setup, not only for drawing.
+
+The 0x2103 build keeps the 0x2101 code and the 0x9032 replay, but moves the
+replay out of the post hook at 0x60ce5a37 (which runs before the outer GUI event
+loop stores the new state word at 0x61e8bee0) to the end of that same GUI event
+iteration at 0x60ce5a78.  A flag REPLAY_ARM (0x612f0c48) is set by the post
+hook after TAKE; the hook at 0x60ce5a78 runs the synthetic 0x9032 replay once
+after 0x61e8bee0 has been updated, then replays the displaced
+`MOV (0x61e8bee0),d0` and continues at 0x60ce5a7e.  The INFO hook remains
+0x60e7e5f9 and the post hook does not call the OSD flush directly.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2103_deferred_replay.BIN`), version `0x2103` (2.1.0.3),
+sha256 `c463feef29d7dd2fb5feefec85766ebe48b248968fc96a92568cae55cf3c563f`
+(two builds byte-identical).  Lab E139 passed: INFO opened directly with bars;
+UP/DOWN updated and clamped at +5/-5 (also with 0x61ea04d8/0x612f0c14 cleared
+post-INFO); MENU, S1 and INFO exits were clean; no OSD errors or CPU faults.

@@ -446,8 +446,8 @@ WHEEL_ART_PAL_UPLOAD_COUNT = 31
 WHEEL_PAL_DONE = 0x612F0C38       # palette uploaded for this editor session
 DEST_VINFO = 0x612F0C3C       # live vinfo the stock OSD flush is drawing into
 CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live-view flush
-OSD_MGR = 0x612F0C44        # captured a0 of the stock OSD flush (same word as CLEAR_FLAG)
 INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
+REPLAY_ARM = 0x612F0C48     # post-INFO replay deferred until after GUI state update
 OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT clears)
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
@@ -3184,8 +3184,8 @@ done:
     check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 16]) == {0xFF},
           "wheel state words at %#x are not free" % WHEEL_PAL_DONE)
     struct.pack_into("<IIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0)
-    check(set(img[off(OUR_REQ):off(OUR_REQ) + 4]) == {0xFF}, "our-request state word at %#x is not free" % OUR_REQ)
-    struct.pack_into("<I", img, off(OUR_REQ), 0)
+    check(set(img[off(REPLAY_ARM):off(REPLAY_ARM) + 8]) == {0xFF}, "deferred-replay state words at %#x are not free" % REPLAY_ARM)
+    struct.pack_into("<II", img, off(REPLAY_ARM), 0, 0)
 
     check(TEXT_STUB + len(stub) <= GLYPH_TAIL, "text shim does not fit below %#x" % GLYPH_TAIL)
     if TEXT_ON:
@@ -3437,21 +3437,41 @@ rret:
            "MOVHU d0,(0x61e8c2a4)" if REDRAW_INDEX else "", 0x60CFAE82)).splitlines())
          if REDRAW_ON else 0)
 
-    # Capture the OSD manager pointer passed to the stock OSD flush so the
-    # post-INFO opener can ask the stock flush path to draw the frame.
-    flush_stock = bytes.fromhex("cff0f8fee4")   # movm [d2,d3,a2,a3],(sp); add -28,sp
-    check(bytes(img[off(0x60CFAEC3):off(0x60CFAEC3) + len(flush_stock)]) == flush_stock,
-          "stock OSD flush prologue differs")
-    capture_flush = trap_asm(("""
-    MOV a0,(0x%x)
-    MOVM [d2,d3,a2,a3],(SP)
-    ADD -28,SP
-    JMP 0x60CFAEC8
-    """ % OSD_MGR).splitlines())
-    jmp_flush = asm(["JMP 0x%x" % capture_flush], 0x60CFAEC3)
-    check(len(jmp_flush) == 5, "OSD flush hook jump is not 5 bytes")
-    img[off(0x60CFAEC3):off(0x60CFAEC3) + 5] = jmp_flush
-    print("  OSD flush capture: 0x60cfaec3 -> %#x, manager word %#x" % (capture_flush, OSD_MGR))
+    # Deferred post-INFO replay: run the synthetic zero-detent dial after the
+    # outer GUI event handler has updated 0x61e8bee0, at the end of that
+    # iteration, instead of inside the post hook before the state update.
+    defer_site = 0x60CE5A78
+    defer_stock = bytes.fromhex("fca4e0bee861")
+    check(bytes(img[off(defer_site):off(defer_site) + len(defer_stock)]) == defer_stock,
+          "deferred replay site differs from stock")
+    defer_tramp = trap_asm(("""
+    MOV (0x%x),d0
+    CMP 0,d0
+    BEQ no_replay
+    CLR d0
+    MOV d0,(0x%x)
+    ADD -12,SP
+    MOV d1,(4,SP)
+    MOV a1,(8,SP)
+    ADD -0x30,SP
+    MOV.W 0x9032,d0
+    CLR d1
+    MOV 0x%x,a0
+    MOV 0,a1
+    CALL 0x60cf9ba1,[d2,d3,a2,a3],0x30
+    ADD 0x30,SP
+    MOV (4,SP),d1
+    MOV (8,SP),a1
+    ADD 12,SP
+no_replay:
+    MOV (0x61e8bee0),d0
+    JMP 0x60ce5a7e
+    """ % (REPLAY_ARM, REPLAY_ARM, SS_MODEL)).splitlines())
+    jmp_defer = asm(["JMP 0x%x" % defer_tramp], defer_site)
+    check(len(jmp_defer) == 5, "deferred replay jump is not 5 bytes")
+    img[off(defer_site):off(defer_site) + 5] = jmp_defer
+    img[off(defer_site) + 5:off(defer_site) + len(defer_stock)] = b"\xcb" * (len(defer_stock) - 5)
+    print("  deferred post-INFO replay: %#x -> %#x" % (defer_site, defer_tramp))
 
     # ---- key dispatch into the lifted editor (combined build) ------------
     # The hook keeps the stock CALL's 7-byte shape and return frame, so the
@@ -3739,15 +3759,8 @@ replay:
         MOV d1,(4,SP)
         MOV a1,(8,SP)
         CALL 0x%x,[],0
-        ADD -8,SP
-        MOV 0x300,d0
-        MOV d0,(4,SP)
-        MOV (0x%x),a0
-        CLR d0
-        CLR d1
-        MOV 0x480,a1
-        CALL 0x%x,[],0
-        ADD 8,SP
+        MOV 1,d0
+        MOV d0,(0x%x)
         MOV (4,SP),d1
         MOV (8,SP),a1
         ADD 12,SP
@@ -3755,7 +3768,7 @@ replay:
     post_replay:
         CMP.W 63599,d0
         JMP 0x60CE5A41
-        """ % (INFO_ARM, INFO_ARM, TAKE_CODE, OSD_MGR, 0x60CFAEC3)
+        """ % (INFO_ARM, INFO_ARM, TAKE_CODE, REPLAY_ARM)
                 post_code = asm(post_src.splitlines(), POST_STUB)
                 check(POST_STUB + len(post_code) <= POST_STUB_END,
                       "post-event routine (%d B) does not fit before %#x"
