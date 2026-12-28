@@ -2,11 +2,8 @@
 I no longer have access to the AI model that was used to make this project happen for free.
 I am not in a position to pay for AI usage, so this project is back on HOLD.
 
-Currently I am sitting at 90 percent porting the PEN-F Color Profiles to the E-M1 MIII.
-They work on the camera, but there is no UI, so no wheel graphic or bars to see what you are changing.
-You can change the saturation of the 12 channels and it takes/saves the photos though.
-So functionality is there, but minor bugs like no label in main menu, no wheel graphic, etc..
-When that is fixed, I will add hue shifting and luminance control for full HSL control in camera. 
+I am porting the PEN-F Color Profiles to the E-M1 MIII. The Color Profile editor opens on INFO in the SCP Profile picker and shows 12 full-width, channel-coloured bars with each channel's value below it. The selected channel is highlighted, and the other channels are nearly fully transparent so live view shows through. The bar-only build is lab-verified in OM-Emu and needs camera testing. Saturation editing for the 12 channels of Color Profile 1/2/3 works and takes/saves the photos.
+The next step is hue shifting and luminance control for full HSL control in camera. 
 IF you can help financially, this will go much faster because as of right now I do not have access to an AI that is capable of doing this.
 
 # E-M1 Mark III Mod Builder
@@ -57,7 +54,7 @@ The Diorama I/II bug should be fixed now. If the camera reboots when you pass Di
 
 ## Working on
 
-- **HSL Color Profile** - Currently functions in camera - The wheel graphic is not functional, so while the colors can be edited in camera, you have no visual feedback to tell you which channel you are editing unless you look at a color wheel while making changes. After I get the UI fixed, I will also add Hue Shifting and Luminance control. If this is an important feature to you, you can make it happen by helping to pay for a month subscription to an AI provider. I am disabled and have zero disposable income. Reach out if you want to help.
+- **HSL Color Profile** - The saturation editor for Color Profile 1/2/3 works. INFO in the SCP Picture Mode picker arms the editor (the first dial or arrow key opens it), which draws 12 full-width, channel-coloured bars with the signed value under each bar; the selected channel is solid and the other channels are nearly fully transparent (about 95%) so the live image shows through. The bar-only code has been reverted to the `0x1872` base (`out/E1399999_cp_1872_bars_open.BIN`) while the INFO/MENU/INFO-exit issues are investigated; camera testing is pending. Hue shifting and luminance control are the next HSL step.
 
 ## Credits
 

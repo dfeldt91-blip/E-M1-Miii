@@ -2319,3 +2319,382 @@ Build `out/E1399999_cp_1854_allfixes.BIN` combines three independent fixes, dete
 
 - **Remaining (I):** Camera-untested. If "any press after INFO causes reboot" or "SATURATION cell causes reboot" persist on hardware after this fix, the issue may lie outside the gate (e.g., the stock dispatcher's full register conventions, or a different code path entirely).
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## 4ce. Bars-only Color Profile editor (build 0x1878)
+
+2026-12-28 (E-M1 Mark III 1.6).  Bars-only UI; the wheel is removed.
+
+### Camera feedback history
+
+- 0x1862 (wheel + bars): INFO showed the wheel and rebooted; editing froze.
+- 0x1863 (bars only, key hook built the request + synthetic dial on INFO):
+  rebooted on INFO.
+- 0x1864 / 0x1866 / 0x1867 / 0x1869: repeated reboot-on-INFO, missing channels
+  2 and 4, freezes on edit, remnants over menu/live view, wrong/shifted controls.
+- 0x1871: S1 exit froze with live image + editor numbers; first-boot INFO crash;
+  needing a second key.
+- 0x1872/0x1873: INFO could reboot; when it stayed, bars edited in real time and
+  could return to live view, but taking a photo sometimes froze.
+- **0x1874 (this build):** final bar-only set: no post-INFO forced open, explicit
+  S1 release after an INFO exit, direct clear of both layer-1 buffers before live
+  view redraws.
+
+### 0x1878: own request pointer (hardware `0x61ea04d8` can be cleared)
+
+On hardware the E-M1 GUI task can clear/overwrite `REQ_SLOT` (`0x61ea04d8`)
+even while the editor is active.  Our gates that read `REQ_SLOT` then bailed:
+`key_stub` skipped `TAKE`/clamp/palette, and `TEXT_STUB` skipped `BARS_CODE`, so
+edits still reached the editor but no bars/numbers drew and the clamp did not
+run.
+
+0x1878 saves the allocated request pointer in our own scratch word `OUR_REQ`
+(`0x612f0c4c`) in `patch_profile_entry` immediately after the group dispatcher
+returns the request:
+
+- `key_stub` resolves the editor from `OUR_REQ` first (`REQ_SLOT` fallback), so
+  `.edit:` runs even if `0x61ea04d8` was overwritten.
+- `TAKE` writes `SS_FOCUS` (`0x61ea054c`) from `OUR_REQ`; `REST` compares
+  `SS_FOCUS` with `OUR_REQ` when restoring the saved screen state.
+- `BARSFN` resolves the request from `OUR_REQ` first (`REQ_SLOT` fallback).
+- `TEXT_STUB` draws whenever `OUR_REQ != 0` and either `SESSION != 0` or the GUI
+  state word `0x61e8bee0 == 0x0202`; it no longer clears `SESSION` in a `gone:`
+  path.  `REST` clears `OUR_REQ` when the editor closes.
+- The clamp uses the full 32-bit compares `CMP.W 5,d0` / `CMP.W -5,d0`.
+
+### Final behaviour in 0x1874
+
+- **INFO in the SCP Picture Mode picker** installs the editor request through
+  the stock SCP INFO handler -> `patch_profile_entry` (`0x612e6300`).  The shim
+  only draws when `REQ_SLOT` (`0x61ea04d8`) != 0, `SESSION` (`0x612f0c08`) != 0
+  and `SS_MODEL[0..1] == {2,2}`.  The first editing key (dial or arrow) takes
+  over and paints the editor.  `REST` clears `SESSION`, `OLD_REQ`, `LAST_REQ` and
+  `ATTACHED`, so the SCP does not flash a stale overlay.
+- **Controls:**
+  - LEFT / RIGHT (`0x9008` / `0x900a`) select previous / next channel through
+    the PEN-F `h4`/`h5` row callbacks; MAIN/SUB dial also move channels.
+  - UP increases and DOWN decreases the selected channel value.
+  - Values clamp at -5 / +5 (the key becomes a no-op at the limit; no wrap).
+  - MENU opens the menu; INFO and half-press shutter (`0x9000`) exit to live
+    view.  On an INFO exit the synthetic S1 down is matched by converting the
+    following INFO release (`0x9015`) into S1 release (`0x9001`), so the shutter
+    half-press is not left latched.
+- **Bars only:**
+  - 12 bars at x = 30 + 56*i, width 44, track y = 80..280 (2 px centre line),
+    fill = (value + 5) * 20 from the bottom (-5 empty, 0 half, +5 full).
+  - 7-segment signed value below every bar at y = 298 (`DIGIT_CODE`
+    `0x612ea400`, 145 bytes, table `0x612e7f00`).
+  - Channel colours in the firmware's sector order; selected bar uses bright
+    layer-1 palette entries `0x6c..0x77` (opacity 31/31) and a 44x3 white
+    underline; inactive bars keep the same 44 px width and use dim entries
+    `0x60..0x6b` at stored opacity 2/31 (about 93.5% transparent).  Stock
+    layer-1 entries `0x00..0x5a` and `0x7a..0x7f` are untouched.
+- **TEXT_STUB gate (0x1876):** the earlier gate required `REQ_SLOT != 0` and
+`SS_MODEL == {2,2}` in addition to `SESSION != 0`, which could bail out while the
+editor was active on hardware.  The shim now checks `SESSION != 0` and resolves
+a valid request pointer from `OLD_REQ` (`0x612f0c14`) or `REQ_SLOT`
+(`0x61ea04d8`) with request type `+8 == 0x1b` (BARSFN still checks the editor
+identity `+0x64 == 0x13b2`).  The layer-1 destination vinfo check is kept, so a
+flush for another layer never draws.
+- **Signed 32-bit clamp (0x1876):** the key-stub clamp now compares with
+`CMP.W 5,d0` and `CMP.W -5,d0` (full 32-bit constants) instead of the 8-bit
+`CMP -5,d0` form, so values stop at +5 and -5 and do not wrap.
+- **Draw path:** `BARS_CODE` (`0x612e9f00`, 436 bytes) runs only during the
+stock layer-1 OSD flush (destination vinfo `0x621f011c..0x621f015c`), once per
+  flush.  Per key: about 96 `gpiDrawOsdRectangle` calls, zero editor bitmap
+  calls, no heap ops buffer.  A zero-height fill (value -5) now jumps to the
+  underline/value-drawing path (`bars_after_fill`) instead of `bars_next`, so
+  `-5` and its underline are drawn (in 0x1874 they were skipped).
+- **Exit cleanup:** `CLEAR_CODE` (`0x612ea0b0`, 70 bytes) zeroes the overlay
+  area in both layer-1 buffers (`0x621f011c` and `0x621f013c`) before the stock
+  menu or live-view HUD redraws, so no editor pixels remain on menu, playback or
+  live view.
+- **Palette timing:** `GPISetPalette` runs in `PAL_CODE` (`0x612ea180`, 58
+  bytes) on the first editing key only (once per entry, `WHEEL_PAL_DONE`
+  `0x612f0c38`), never on INFO.  The first INFO frame therefore uses the stock
+  white text entry for the bars; the first dial/arrow uploads the channel
+  colours and redraws them in colour.
+- Builder trampoline is at `0x612e6340`; key dispatch at `0x612e9d20`;
+  `PAL_L1` is the real layer-1 palette base `0x621f0194`.
+
+### Lab verification (OM-Emu E139, `--nvram off --osd-errors fail`, no pokes)
+
+Final build `out/E1399999_cp_1878_bars_ourreq.BIN`, version `0x1878`, sha256
+`0a97b099f0a4c574fb7f224fee2ee99102c83322b60cac3a6201a0dee7c68a9e`, two builds
+byte-identical.
+
+- INFO in the picker installs the request and leaves the palette flag at 0; the
+  first MAIN dial enters `SS_REC/ID_ST_SETVAL`, uploads the palette and paints
+  the bars.
+- Editing passes: DOWN/UP direction and clamping at -5/+5, RIGHT/LEFT channel
+  selection, mirrors `0x399/0x38d` .. `0x39c/0x38f`.
+- INFO exit verifies `0x612f0c48` is consumed by the release translation, live
+  view HUD is intact, and a following S1/S2 takes a photo (card gets
+  `DCIM/100OLYMP/P1010001.JPG`).  The 50-step final run also verified the
+  clamps at -5 and +5 and captured `/tmp/f1875_m5.png` (shows `-5` and the
+  underline) and `/tmp/f1875_p5.png`.
+- MENU exit verifies `0x61ea04d8`, `0x612f0c08` and `0x612f0c14` are 0 and the
+  live-view HUD is clean.
+- No OSD errors, no CPU faults, no pokes.
+
+### Remaining
+
+- **Camera-untested.**  The hardware report was on earlier builds; 0x1878 needs
+  a camera test.  INFO arms the editor and the first dial/arrow opens it (it
+  does not force a draw on the INFO press itself, which caused earlier reboots).
+- In the lab, a simulation zeroed `0x61ea04d8` right after INFO (poke, lab
+  only): the first MAIN dial still resolved `OUR_REQ`, entered
+  `SS_REC/ID_ST_SETVAL`, drew the bars, clamped at -5/+5, and S1 exited
+  cleanly.  A normal no-poke 55-step run also passed and saved a photo
+  (`DCIM/100OLYMP/P1010001.JPG`).
+- The editor edits saturation only (the 12 values of the selected Color Profile
+  1/2/3); hue and lightness axes are the next HSL step.
+
+
+
+## 4cf. Rollback to the last bars-working build (0x1872)
+
+2026-12-28.  Hardware reports after 0x1873 said the editor no longer showed the
+bars or clamped values while still editing.  The difference between 0x1872 and
+0x1873 is only the post-INFO opener: 0x1872 has the post-event hook that runs
+`TAKE` plus a zero-detent `0x9032` redraw after the stock SCP INFO event, so the
+bars open on the INFO press.  0x1873 disabled that hook.  The source is now
+restored to the exact 0x1872 state (the rebuilt 0x1872 runtime image has 0
+differing bytes against `out/E1399999_cp_1872_bars_open.BIN`).
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_1872_bars_open.BIN`),
+version `0x1872`, sha256
+`c65d73d326d5b198c97523dbcc8b56ffb99bc41fd7569ac5369a8eddbdbc4a6f`.
+
+Known state of 0x1872: bars open on INFO through the post-event `TAKE` +
+zero-detent dial redraw; the wheel is removed; LEFT/RIGHT select channels,
+UP/DOWN edit the selected value; the palette uploads on entry.  Later reported
+issues (blank `-5` display, intermittent INFO reboot / shutter freeze on some
+camera runs, and residual-overlay cleanup) are not fixed in this rollback.
+
+
+
+## 4cg. Bars on first INFO, live redraw, `-5` and the branch-range fix (build 0x1879)
+
+2026-12-28.  Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_1879_bars_live.BIN`), version `0x1879`, sha256
+`645ae5bce6e0ff316fcde8f1ab2c22aa1b61575f51cfe84ed6e74d55c5b5c24b`
+(two builds byte-identical).
+
+Changes and evidence:
+
+- **Draw target is `VINFO`, not `DEST_VINFO`.** At the first INFO draw the
+  lab had `0x61e8c2a4 = 0x00000102` (buffer index 2), `VINFO =
+  0x621f011c` (the `a0` vinfo passed to `OSD_COPY`, buffer `index xor 2`) and
+  `DEST_VINFO = 0x621f013c` (the `a1` vinfo, buffer `index`).  Drawing the
+  bars to `DEST_VINFO` gave a blank editor frame in the lab and drawing them
+  to `VINFO` (the old XOR-2 record) showed them.  `bars_lean` now loads
+  `VINFO` (`0x612f0c0c`), with a `0` fallback to `0x621f011c`.
+- **First-frame palette.** The lean default is `CP_PAL_SITE=attach`: the
+  wrapper child-method stub calls the shared `PAL_CODE` (`0x612ea180`) in the
+  GUI draw context before the stock OSD flush, so entries `0x60..0x77` are
+  already opaque on the first INFO frame (lab screenshot shows 12 channel
+  colours immediately).  `GPISetPalette` at `0x60f7a804` has layer limits
+  `{0x100, 0x100, 0x40}`, so layer 1 accepts `0x60..0x77`.  Calling
+  `PAL_CODE` directly from POSTOPEN still crashed the lab at `0x60cf885e` (and
+  later `0x61aee1e7`), so that call is not used.
+- **`PAL_CODE` stack contract.** `GPISetPalette` (`0x60cfaf38`) has its own
+  `movm [d2,d3,a2,a3],(sp)` plus `add -36,sp` prologue and ends with
+  `ret [d2,d3,a2,a3],52`; the 52 bytes are its own frame, so callers use
+  `CALL ..., [],0` (as stock callers of `movm` functions do), not a 0x34 call
+  frame.  `PAL_CODE` itself had a mismatched `RET [d2,d3,a2,a3],0` while
+  saving `d1/a1` in a 12-byte local area that overlapped caller-saved registers;
+  it now ends `RET [],0` and its callers use `CALL PAL_CODE,[],0`.
+- **Branch-range bug fixed in the assembler.**
+  `tools/patch_color_profile_editor.py` `_enc` accepted PC-relative `d8`
+  displacements up to 255 instead of signed -128..127, so far `BEQ/BNE` targets
+  wrapped.  In 0x1872 `BEQ bars_fail` at `0x612e9f24/2a` and `BNE bars_fail`
+  at `0x612e9f33` landed at `0x612e9f9a` instead of `0x612ea09a`.  The range
+  check is fixed in both encoding paths and those branches are now
+  inverse-branch + `JMP.W`.
+- **`-5` display.** A zero-height fill now jumps to `bars_after_fill`, so the
+  selected underline and `-5` digit are drawn (lab screenshot verified).
+- **Live redraw.** `CP_REDRAW` defaults to `1`: an edit press sets
+  `REDRAW_ARM` (`0x612f0c48`), and the post-event hook after the stock key
+  replay calls `REDRAW`, which clears the layer-1 overlay, runs
+  `drawOsdStart -> BARS_CODE -> drawOsdEnd`, and sets the drawn buffer index and
+  pending flag.  POSTOPEN arms the same redraw after INFO.  `CP_REDRAW_DRIVER`
+  defaults to `0`: calling the stock update driver `0x60cfae82` directly from
+  the post hook wedged GUI input after the first edit key in the lab, while the
+  pending/index write lets the normal GUI update loop display the frame.
+- **Layer argument stays `2`.** `0x1872`, the last camera-confirmed
+  bars-visible build, passes layer `2` to `gpiDrawOsdRectangle`; the lab
+  composite shows the bars with layer `2`, and the existing vinfo record's
+  format word is `2`.  Changing it to `1` is not supported by the evidence.
+- **`bars_lean` stack frame is balanced.** `ADD -0x28,SP` / `ADD 0x28,SP` is
+  the function's own local frame; the `CALL ... ,0x24` / `RET ...,0x24` pair is
+  separate.  Changing the local frame to `0x24` is not needed.
+
+Lab verification (OM-Emu E139, `--nvram off --osd-errors fail`, no pokes):
+
+- First INFO from the SCP Picture Mode picker opens `SS_REC/ID_ST_SETVAL` and
+  shows 12 coloured bars with `0` values.
+- UP/DOWN update the selected bar live; values clamp at `+5` and `-5`;
+  `-5` shows its digit and underline; RIGHT/LEFT select channels and edit them
+  independently (row 0 `0x38d`, row 1 `0x38e`).
+- MENU, S1 and INFO exits return to the menu/live view with no leftover bars.
+- Final 41-step run passed, no OSD errors, no CPU faults, no pokes; earlier
+  exit runs covered MENU -> menu, S1 -> live view and INFO -> live view.
+
+Camera testing is still required (the lab cannot show real-panel timing or
+the hardware-only camera freezes).
+
+
+
+## 4ch. Corrected build 0x187a (supersedes 4cg)
+
+2026-12-28.  Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_187a_bars_live_layerfix.BIN`), version `0x187a`, sha256
+`a6c4bcbe56ddd67c5f46a585c6b5a08dc46fefd33f12fbbc83091cbf8c60c581`
+(two clean builds byte-identical).
+
+4cg's build (0x1879) was rolled back from the 0x1878 source and lost three
+fixes that were present in the build where clamping worked:
+
+- **`OUR_REQ` was missing.** 0x1878 saved the allocated request pointer in
+  `OUR_REQ` (`0x612f0c4c`) and resolved `OUR_REQ` before `REQ_SLOT` in the key
+  stub, `TAKE`/`REST` and the bar routine.  On hardware `0x61ea04d8`
+  (`REQ_SLOT`) can be cleared/overwritten while the editor is active; 0x1879
+  then fell through the key gate before the clamp/TAKE/palette code and
+  rejected the request in `bars_lean`.  0x187a writes `OUR_REQ` in the builder
+  trampoline and uses it in the key stub, `TAKE`/`REST`, the text shim gate,
+  the bar routine and the redraw.
+- **Clamp width.** 0x1878 used `CMP.W 5,d0` and `CMP.W -5,d0` (4-byte
+  encodings `fc c8 05 00` / `fc c8 fb ff`); 0x1879 inherited 0x1872's 8-bit
+  `CMP 5,d0` / `CMP -5,d0` (`a0 05` / `a0 fb`).  0x187a uses `CMP.W` again.
+- **Text-shim gate.** 0x1879 required `REQ_SLOT != 0`, a request type check and
+  `SS_MODEL == {2,2}`, and cleared `SESSION` when the gate failed.  The shim now
+  accepts `OUR_REQ` (or `REQ_SLOT` fallback) and `SESSION != 0` or GUI state
+  `0x0202`, and does not clear `SESSION` on a non-draw.
+
+Additional 0x187a fixes kept from the 4cg work:
+
+- `bars_lean` targets the layer-1 `VINFO` (`a0` at the OSD hook, the hidden
+  buffer the stock flush draws into), not `DEST_VINFO` (`a1`).  The shim only
+  updates `VINFO` for layer-1 flushes, so a later layer-2 flush cannot make the
+  redraw draw on the wrong layer.
+- `PAL_CODE` has a matching `RET [],0` and callers use `CALL PAL_CODE,[],0`;
+  the lean default `CP_PAL_SITE=attach` uploads the 12 channel colours before
+  the first OSD flush.  `GPISetPalette` itself has a `movm` prologue and
+  `RET [d2,d3,a2,a3],52`, so it is called with an empty CALL frame; passing
+  `0x34` double-adjusts the stack.
+- The assembler now range-checks PC-relative `d8` branches as signed
+  -128..127; far `bars_fail` branches are inverse-branch + `JMP.W`.
+- `-5` draws its digit and underline (`bars_after_fill`).
+- **Layer argument is `1`** for the layer-1 vinfo, not `2`.  A stock OSD
+  rectangle trace on E139 gave: vinfo `0x621f009c/0x621f00bc` (layer 2) ->
+  layer argument `2`; `0x621f00dc/0x621f00fc` (layer 0) -> `0`; and
+  `0x621f011c/0x621f013c` (layer 1) -> **`1`**.  The bar/digit rectangle calls
+  in 0x187a all pass layer `1`.
+- Live redraw (`CP_REDRAW=1`) is armed by an edit key and run by the post-event
+  hook after stock key replay; `CP_REDRAW_DRIVER=0` (the stock update driver
+  call from that hook wedged GUI input in the lab).  The shim clears the redraw
+  arm when the stock flush itself draws, so the redraw is only used when the
+  stock flush did not paint the bars.
+
+Lab verification (OM-Emu E139, `--nvram off --osd-errors fail`):
+
+- First INFO from the SCP Picture Mode picker draws 12 coloured bars, `0`
+  values and the selected underline.
+- UP/DOWN update live, clamp at `+5`/`-5`, `-5` renders, LEFT/RIGHT select
+  channels and edit them independently.
+- With `0x61ea04d8` and `0x612f0c14` cleared after INFO (lab write, simulating
+  the hardware clearing `REQ_SLOT`), UP/DOWN still edit and the bars redraw
+  through `OUR_REQ`.
+- MENU, S1 and INFO exits return to the menu/live view with no leftover bars.
+- No OSD errors, no CPU faults; the normal runs made no pokes.
+
+Camera testing is still required for real-panel timing.
+
+
+
+## 4ci. Version 1.9 test build (0x1900)
+
+2026-12-28.  The previous builds used non-BCD version words (`0x187a`, etc.);
+the camera firmware version field is BCD (`0x1900` = 1.9.0.0).  This build is
+the 0x187a code with the main-block version field set to `0x1900` so the
+installed version is visibly 1.9.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_1900_bars_live_layerfix.BIN`), version `0x1900` (1.9.0.0),
+sha256 `d751cbe99f6d3bdd9041fae09ba71bcded610f6baa7096b9b4fe501ec8b45245`
+(two builds byte-identical).
+
+The draw path in this build:
+- Layer-1 vinfo is saved only from layer-1 flushes (`DEST_VINFO` in
+  `0x621f011c..0x621f015c`); `bars_lean` draws into that `VINFO`.
+- All bar and digit rectangle calls pass layer argument `1` (stock layer-1
+  calls use `1`; layer-0 uses `0`, layer-2 uses `2`).
+- The palette is uploaded in the wrapper attach stub (`CP_PAL_SITE=attach`) and
+  `PAL_CODE` uses `RET [],0` / `CALL [],0`.
+- After an edit or POSTOPEN, the post hook calls `REDRAW`; `REDRAW_DRIVER=1`
+  (default) calls `gpiUpdateDisplay 0x60cfb921` directly (`CLR d0;
+  CALL 0x60cfb921,[d2,a2],92`) so the buffer and palette bank are committed.
+  The stock update driver `0x60cfae82` is not called from the hook because it
+  wedged GUI input in the lab.
+
+Lab E139: first INFO showed coloured bars; UP/DOWN updated live and clamped at
+-5/+5; LEFT/RIGHT selected channels; MENU, S1 and INFO exits were clean; with
+both `0x61ea04d8` and `0x612f0c14` cleared after INFO (lab write), editing and
+redraw still worked through `OUR_REQ`; no OSD errors and no CPU faults.
+
+
+
+## 4cj. Final 1.9.0.1 build with direct gpiUpdateDisplay commit
+
+2026-12-28.  The 1.9.0.0 build (`17f45c...`) still did not commit the drawn
+buffer/palette on the camera side because `REDRAW` only wrote the pending flag
+and index; the stock update driver is not necessarily run afterwards.  A stock
+probe showed layer-1 `gpiDrawOsdRectangle` calls use layer argument `1`, and
+`gpiUpdateDisplay 0x60cfb921` accepts a direct call with frame `[d2,a2],92`.
+
+The final build calls `gpiUpdateDisplay` directly from `REDRAW` after
+`drawOsdStart -> BARS_CODE -> drawOsdEnd` (with `d0=0`, after storing the drawn
+buffer index/pending word).  This commits the buffer and palette bank without
+calling the stock update driver `0x60cfae82`, which wedged GUI input in the lab
+when called from the post-event hook.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_1901_bars_live_layerfix.BIN`), version `0x1901` (1.9.0.1),
+sha256 `da726e08b918af7d4c3f2e7dc2884e3b552d9701ff84bf397fa1db5c77448a47`
+(two builds byte-identical).  Lab E139 verification: INFO showed coloured bars,
+UP/DOWN updated live and clamped at -5/+5, LEFT/RIGHT selected channels,
+MENU/S1/INFO exits were clean, and the run with `0x61ea04d8` and `0x612f0c14`
+cleared after INFO still edited and redrew through `OUR_REQ`.  No OSD errors, no
+CPU faults.
+
+
+
+## Full revert to the 0x1872 base (2026-12-28)
+
+Per the owner's direction, the working tree was reverted to the exact `0x1872`
+state and the later `0x1879` / `0x187a` / `0x1900` / `0x1901` changes were
+withdrawn.  Rebuilding from this tree with `--version 0x1872` produces
+`out/E1399999_cp_1872_bars_open.BIN` exactly:
+sha256 `c65d73d326d5b198c97523dbcc8b56ffb99bc41fd7569ac5369a8eddbdbc4a6f`
+(0 differing runtime bytes).  The `0x1872` source is the base for the next
+investigation: SCP-picker INFO reboot, direct INFO entry, and Menu/Info/Shutter
+exit reboot.

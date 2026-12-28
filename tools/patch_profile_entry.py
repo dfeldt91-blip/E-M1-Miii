@@ -158,6 +158,10 @@ def patch(main, shared=None):
         "BEQ replay",
         # install the request object as the current screen
         "MOV a0,(0x%x)" % SCREEN,
+    ] + ([
+        "MOV 1,d3",
+        "MOV d3,(0x%x)" % shared["info_arm"],
+    ] if shared and shared.get("info_arm") else []) + [
         "MOV 4,d2",
         "MOV 7,a3",
         "RET [d2,d3,a2,a3],128",

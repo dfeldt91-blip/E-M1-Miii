@@ -111,7 +111,7 @@ ICON_FIRST = 0x612E6800
 #   0x612e5000  OlyApi union (..0x612e55a1)
 #   0x612e5600  host data (..0x612e5b84)  0x612e5b90 callback table (..0x612e5f28)
 #   0x612e5f28  rect ops (..0x612e6000)   0x612e6000 facade (..0x612e6300)
-#   0x612e6300  entry stub     0x612e6340 builder trampoline
+#   0x612e6300  entry stub     0x612e4f00 builder trampoline
 #   0x612e6400  0x6123b450 copy (49*12), ends 0x612e664c
 #   ---- window A: 0x612e664c..0x612e6800 (0x1b4) ----
 #   0x612e6800  SCP 0x1b icon lists (60*12*2), ends 0x612e6da0
@@ -119,6 +119,8 @@ ICON_FIRST = 0x612E6800
 #   0x612e7000  C3D post stub 0x612e7400 OlyApi stubs 0x612e7600 trampolines
 #   0x612e7800  registry hook table (..0x612e7c50)  text shim 0x612e7c50..
 #   0x612e8000  host lift (..0x612f05a1), scratch 0x612f05b0.., guarded DIV stubs
+#                (host code holes: 0x612e7df0 lean bars, 0x612e9d20 ops builder,
+#                0x612ea140 key dispatch, 0x612ea300 takeover TAKE/REST)
 #   0x612f0c50  PM ring roster (RING_TABLE, 43*20)
 #
 # The PM name table is 43*8 = 0x158 B: window A holds it (0x612e6660..0x612e67b8,
@@ -424,7 +426,8 @@ def verify_pictures(main):
           % (PICTURES_CAVE, len(cave), pictures.SITE))
 
 
-def build_main(main, donor, onoff=False, with_entry=True):
+def build_main(main, donor, onoff=False, with_entry=True, donor_fw=None,
+                resource_block=None):
     """All Color Profile stages on one main block. Returns (main, shared)."""
     main = defaults.patch(main, onoff, True)
     main = patch_wheel(main)

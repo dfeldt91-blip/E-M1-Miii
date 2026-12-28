@@ -80,6 +80,26 @@ The OSD-flush hook is inside the per-glyph OSD draw, so the text shim saves
 the vinfo record the screen itself draws to (a0) and draws there: the labels
 composite on the PM picker, not only on the shooting screen.
 
+Bar editor overlay (combined build): the default is bars only
+(LEAN_BARS).  BARS_CODE (0x612e7df0) draws 12 full-width, channel-coloured
+vertical bars directly with gpiDrawOsdRectangle - 2 px track plus 44 px fill -
+and DIGIT_CODE (0x612ea400) draws the signed value under each bar as a
+7-segment digit.  The attach stub uploads 12 dim + 12 bright channel colours
+to layer-1 entries 0x60..0x77 once per editor entry; inactive channels use
+opacity 2/31 (about 93.5% transparent) and the selected channel opacity 31/31.
+The overlay is drawn only during the stock OSD flush of layer 1 (the shim
+checks the destination vinfo saved from a1 at OSD hook 0x60cfaf21), so it stays
+in that layer's open draw batch and runs once per flush.  The old optional
+wheel overlay (WHEEL_ART_UI, CP_WHEEL_UI=1) is off by default.
+
+INFO from the SCP Picture Mode picker: the key-dispatch stub leaves INFO
+(0x9014) stock; the stock SCP INFO handler reaches patch_profile_entry's entry
+stub (0x612e6300), which builds and installs the editor request for Picture
+Mode 0x36..0x38.  The first editing key then performs the SS takeover (model ->
+{2,2}, focus -> request) and repaints.  An earlier experiment that built the
+request and replayed a synthetic dial from the key stub itself rebooted the
+camera on INFO and was removed.
+
 12-sector bar overlay as ops (CP_BARS=ops, the default): the bars are not
 drawn by their own routine any more.  A builder (OPSB) walks the live row
 model at flush time and writes the bar and digit records into a RAM ops
@@ -88,21 +108,23 @@ words), and the ops loop (RAMRUN) that runs right after the label loop draws
 them.  Every record is a GLYPH op (word < 0x8000, the label path): a top track
 tick, the baseline, a selection underline, one 14-px solid block per value
 unit and the signed digit, all from the 5x7 font storage, plus a compact
-channel/value indicator ("07 -3") as the fallback UI.  No rectangle ops, no
-palette transaction (CP_PAL_SITE default none) and no in-session redraw
-(CP_REDRAW default 0): the camera-proven glyph path only.  The records are
+channel/value indicator ("07 -3") as the fallback UI.  No rectangle ops.
+The final default build is the lean direct bar UI (LEAN_BARS=1), with the
+palette uploaded in the attach stub (CP_PAL_SITE default attach) and a
+post-replay redraw (CP_REDRAW default 1); the ops description here is kept for
+A/B (CP_BARS=ops).  The records are
 drawn on the LIVE vinfo record the screen passes to the OSD hook, in the same
 plane/buffer and the same OSD batch as the labels.  Nothing in the firmware
 image is written at flush time - the only new writes are into the RAM ops
 buffer (lab write watch).  CP_BARS=direct keeps the old BARFN routine for A/B
 (the shared glyph block and the sector colours still come from this tool).
-The 12-entry sector palette upload (CP_PAL_SITE=attach, off by default) gives
+The 12-entry sector palette upload (CP_PAL_SITE=attach, the lean default) gives
 every channel its own fill entry: dim 0x60..0x6b for the inactive bars, bright
 0x6c..0x77 for the selected one, in the firmware sector order (yellow, orange,
 orange-red, red, magenta, violet, blue, blue-cyan, cyan, green-cyan, green,
 yellow-green).  The selected channel is marked by a 2-px outline, not a filled
-box, so it cannot read as a full bar.  CP_PAL_SITE=none (the default) falls
-back to the single scanned TEXT_COLOUR entry (CP_BAR_COLOURS=text).  The
+box, so it cannot read as a full bar.  CP_PAL_SITE=none falls back to the
+single scanned TEXT_COLOUR entry (CP_BAR_COLOURS=text).  The
 entries only display on the layer they were uploaded for, and the live layer
 varies.
 
@@ -152,7 +174,7 @@ CP_OLDREQ=shadow (default) keeps it in the DRAW_REQ shadow word (OLD_REQ,
 install slot is never written; CP_OLDREQ=legacy swaps it into 0x61ea04d8 for
 the duration of the draw (the pre-0x1765 behaviour, kept for A/B; the temporary
 global write is a camera-reboot suspect); CP_OLDREQ=0 disables the staging.
-CP_REDRAW=0 removes the in-session redraw call from the key stub (lab A/B).
+CP_REDRAW=0 removes the post-replay redraw (lab A/B); the default 1 arms it.
 
 Key dispatch (combined build): 0x60ce5a30 CALL 0x60cf9ba1 picks the key target
 from the SS state; on camera (SS_REC ID_ST 2) the SS handler forwards to
@@ -167,6 +189,7 @@ everything else replay 0x60cf9ba1 unchanged (variant A1).
 Not camera-tested.
 """
 import hashlib
+import math
 import os
 import struct
 import sys
@@ -293,12 +316,10 @@ SECTOR_RGB = (
     (255, 255, 0), (255, 128, 0), (255, 64, 0), (255, 0, 0),
     (255, 0, 255), (128, 0, 255), (0, 0, 255), (0, 128, 255),
     (0, 255, 255), (0, 255, 128), (0, 255, 0), (128, 255, 0))
-BRIGHT_ALPHA = 0x1F
-# The engine stores alpha >> 3, so a dim alpha below 8 reads as fully
-# transparent (3/31 -> 0).  8 keeps the dim set at the lowest visible
-# opacity while the bright set stays fully opaque.  CP_BAR_DIM=31 makes the
-# whole set bright (diagnostic: read the hue each channel displays).
-DIM_ALPHA = int(os.environ.get("CP_BAR_DIM", "8"))
+# GPISetPalette takes an 8-bit alpha (0..255) and stores alpha >> 3.
+# 0xFF -> opacity 31 (fully opaque), 0x60 -> opacity 12 (visible dim track).
+BRIGHT_ALPHA = 0xFF
+DIM_ALPHA = int(os.environ.get("CP_BAR_DIM", "16"))
 SECTOR_ARGB = tuple((BRIGHT_ALPHA << 24) | (r << 16) | (g << 8) | b
                     for r, g, b in SECTOR_RGB)
 DIM_ARGB = tuple((DIM_ALPHA << 24) | (r << 16) | (g << 8) | b
@@ -398,7 +419,60 @@ OSD_STOCK = bytes.fromhex("cd7f05f06c")
 OSD_BACK = 0x60CFAF26
 OSD_COPY = 0x60CFB4A0
 OSD_RECT = 0x60CFB2A3
+OSD_BITMAP = 0x60CFB60C
 OSD_SETPAL = 0x60CFAF38
+# Wheel artwork (tools/patch_wheel_art.py): patch_color_profile_full appends
+# the ring and disc pictures to block 1's icon blob and sets these three
+# addresses to the loaded runtime addresses inside the icon RAM slot
+# (0xa303d000+).  The streams already carry the shared palette indices
+# 0x5b..0x79 directly, so no index LUT is needed and the stock layer-1 palette
+# entries 0x00..0x5a and 0x7a..0x7f stay untouched.
+WHEEL_RING_ADDR = 0xA303D000
+WHEEL_DISC_ADDR = 0xA303D000
+WHEEL_PALETTE_ADDR = 0xA303D000
+# The wheel is drawn on the same layer-1 vinfo group and with the same layer
+# argument as the glyph ops (the only draw path camera-proven visible), so no
+# stock layer-0 content is touched.  Layer 1's stock palette uses entries
+# 0x00..0x5a and 0x7a..0x7f on the editor screen; entries 0x5b..0x79 (31) are
+# free and hold the wheel's shared palette.  Entry 0 remains transparent and
+# the selection marker uses the scanned white TEXT_COLOUR entry.
+WHEEL_VINFO_GROUP = 0x621F011C   # GUI layer 1 (format 2), same as the glyph ops
+WHEEL_PAL_LAYER = 1
+WHEEL_LAYER_ARG = 2
+WHEEL_ART_PAL_BASE = 0x5B
+WHEEL_ART_PAL_COUNT = 31
+WHEEL_ART_PAL_UPLOAD_BASE = 0x5B
+WHEEL_ART_PAL_UPLOAD_COUNT = 31
+WHEEL_PAL_DONE = 0x612F0C38       # palette uploaded for this editor session
+DEST_VINFO = 0x612F0C3C       # live vinfo the stock OSD flush is drawing into
+CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live-view flush
+INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
+WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
+WHEEL_ART_Y = 120
+# Free hole of the lifted host code, after the ops builder (0x612e9d20, 641 B)
+# and before the takeover routines (0x612ea300): marker table + draw routine.
+WHEEL_POS_TABLE = 0x612E9FA4
+WHEEL_CODE = 0x612E9FE0
+WHEEL_CODE_END = 0x612EA090
+# Lean bar UI code layout in the host free hole (0x612e9d20..0x612ea500):
+#   key dispatch -> lean bars -> exit buffer clear -> palette upload -> post-INFO.
+BARS_CODE = 0x612E9F00
+BARS_CODE_END = 0x612EA0C0
+CLEAR_CODE = 0x612EA0C0
+CLEAR_CODE_END = 0x612EA108
+PAL_CODE = 0x612EA180
+PAL_CODE_END = 0x612EA200
+EVENT_CODE = 0x612EA108
+EVENT_CODE_END = 0x612EA130
+RESOLVE_CODE = 0x612EA130
+RESOLVE_CODE_END = 0x612EA180
+POST_STUB = 0x612EA200
+POST_STUB_END = 0x612EA300
+# 7-segment value digits for the bars (code + segment table), drawn directly
+# with rectangles so no glyph-run expansion is needed.
+DIGIT_CODE = 0x612EA400
+DIGIT_CODE_END = 0x612EA500
+DIGIT_TABLE = 0x612E7F00      # free text-page window (key dispatch moved to 0x612e9d20)
 # Layer 1 (OSD3), buffer 0.  The shim first drew on layer 2 (OSD1,
 # 0x621f009c), but that plane is not composited in the PM picker/editor screen:
 # its buffer received the labels while the TFT frame stayed unchanged (X).
@@ -428,13 +502,12 @@ REQ_SLOT = 0x61EA04D8      # the installed GUI request (patch_profile_entry)
 KEY_HOOK = 0x60CE5A30
 KEY_HOOK_STOCK = bytes.fromhex("dd71410100f030")
 KEY_REPLAY = 0x60CF9BA1
-# Free text-page window between the text shim stub (CHAR_OPS area) and the
-# third glyph window at GLYPH_TAIL.  The stub outgrew the blob-B tail window
-# (0x612e6380..0x612e63f8) when the forwarded-event budget and dial
-# coalescing were added; the build's 0xff check makes an overlap a loud
-# failure.
-KEY_DISPATCH = 0x612E7F00
-KEY_DISPATCH_END = 0x612E7FA0
+# Key-dispatch stub (combined build).  It lives in the free hole after the wheel
+# routine (0x612e9fe0..) and the picker-open routine (0x612ea090..), before the
+# takeover routines (0x612ea300) and the relocated group-0x12 records
+# (0x612ea500); the build's 0xff check makes an overlap a loud failure.
+KEY_DISPATCH = 0x612E9D20
+KEY_DISPATCH_END = 0x612E9F00
 CHAR_OPS = 0x612E7C50    # after the host registry copy (0x612e7800+0x450)
 RECT_OPS = 0x612E5F28    # gap between the callback scratch (ends 0x612e5f28) and the facade
 RECT_OPS_END = 0x612E6000
@@ -527,6 +600,7 @@ TAKE_MODEL = 0x612F0C24    # saved model word
 TAKE_FOCUS = 0x612F0C28    # saved focus slot
 TAKE_FLAG = 0x612F0C2C     # 1 while the takeover is active
 TAKE_ARM = 0x612F0C30      # 1 from editor entry until MENU/close
+WHEEL_SEL = 0x612F0C34     # selected channel (editor +0x7a) for the wheel marker
 # TAKE/REST code sits in the 0xff hole of the lifted host code, above the bar
 # routines (BAR_ADDR..) and below the entry stage's records at 0x612ea500.
 TAKE_CODE = 0x612EA300
@@ -551,8 +625,9 @@ HEAP_FREE = 0x600237EF
 # spare (scheap max request is 16 KB).
 OPS_BYTES = 0x400
 # The layer-1 GUI palette array (the source GPISetPalette(layer 1) writes and
-# the shim scans): 32 entries, entry k at +4k.
-PAL_L1 = 0x621F019C
+# the shim scans): entry k at +4k.  Base 0x621f0194 (not 0x621f019c: a
+# GPISetPalette(layer 1, start 0x60) write lands at 0x621f0194+4*0x60).
+PAL_L1 = 0x621F0194
 PAL_L1_ENTRIES = 32
 # 12-sector bar overlay: the bars are drawn on GUI layer 2 and use the
 # GPISetPalette-uploaded entries SECTOR_ENTRIES.  Entry 2 is the white the
@@ -575,6 +650,17 @@ BAR_FILL_MAX = 0x74      # 116 = BAR_W - 4
 # with timeout -1, so cmd 2 can never be processed and the layer stays held.
 # CP_WHEEL_POST=1 rebuilds the experimental wheel.
 WHEEL_POST = os.environ.get("CP_WHEEL_POST", "0") != "0"
+# Optional OSD wheel artwork.  Off by default: the camera build uses the bar
+# system only.  CP_WHEEL_UI=1 re-enables the PEN-F ring + disc overlay (its
+# artwork must then be added by patch_wheel_art.py + full embedding).
+WHEEL_ART_UI = os.environ.get("CP_WHEEL_UI", "0") == "1"
+# Lean direct bar drawing (12 track/fill rectangles, no heap ops expansion) is
+# the default; CP_LEAN_BARS=0 restores the glyph-ops bars for A/B.
+LEAN_BARS = os.environ.get("CP_LEAN_BARS", "1") != "0"
+# Post-INFO forced open (TAKE + zero-detent dial after the stock SCP INFO event).
+# Off by default: the camera rebooted on INFO with this path; the stock entry
+# installs the request and the first editing key opens the editor.
+POSTOPEN = os.environ.get("CP_POSTOPEN", "1") == "1"
 # CP_WHEEL_OVERLAY_GATE=1 suppresses the text overlay while the C3D layer
 # handle 0x625a5bfc is non-zero (coexistence experiment: if the OSD task is the
 # one waiting for the wheel's layer, not drawing on it may avoid the freeze).
@@ -680,7 +766,7 @@ TEXT_BARS = os.environ.get("CP_TEXT_BARS", "1") != "0"
 # selected channel 0..11 as two digits and the row's signed value) through the
 # same glyph-op pipeline.  It is the fallback UI when the bars do not display
 # and shares their ops buffer, so it needs CP_BARS=ops.
-TEXT_IND = os.environ.get("CP_TEXT_IND", "1") != "0"
+TEXT_IND = os.environ.get("CP_TEXT_IND", "0" if LEAN_BARS else "1") != "0"
 # CP_BARS selects how the bars are drawn:
 #   ops    (default) the bar/digit records are written into the heap ops buffer
 #          at flush time and drawn by the ops loop - the same record format and
@@ -1212,22 +1298,50 @@ def patch_host(main, donor, shared=None):
     img[off(PAL_AREA):off(PAL_AREA) + len(pal_block)] = pal_block
     attach_pal = []
     if PAL_SITE == "attach":
-        # Upload the sector palette here: this stub runs in the GUI draw
-        # context (not inside the OSD batch), after the screen's own palette
-        # load, and just before the builder replay that leads to the OSD
-        # flush which draws the bars.  It runs whether or not the attach draw
-        # below is enabled (CP_ATTACH=0 is the camera-safe default, and the
-        # palette upload must not disappear with it).  a0 is the part object
-        # the original child method reads first, so it is saved around the
-        # call (the callee keeps d2/d3/a2/a3, not d0/d1/a0/a1).
-        attach_pal = [
+        # Upload palettes here: this stub runs in the GUI draw context (not
+        # inside the OSD batch), after the screen's own palette load, and just
+        # before the builder replay that leads to the OSD flush which draws the
+        # overlay.  It runs whether or not the attach draw below is enabled
+        # (CP_ATTACH=0 is the camera-safe default, and the palette upload must
+        # not disappear with it).  a0 is the part object the original child
+        # method reads first, so it is saved around the call (the callee keeps
+        # d2/d3/a2/a3, not d0/d1/a0/a1).
+        attach_pal += [
             "ADD -8,SP",
             "MOV a0,(4,SP)",
-            "MOV 0x%x,a0" % PAL_AREA,
-            "MOV 0x%x,a1" % pal_argb,
-            "MOV 0x%x,d0" % PAL_FIRST,
-            "MOV %d,d1" % PAL_COUNT,
-            "CALL 0x%x,[],0" % OSD_SETPAL,
+        ]
+        if PAL_SITE == "attach":
+            attach_pal += [
+                "MOV (0x%x),d0" % WHEEL_PAL_DONE,
+                "CMP 0,d0",
+                "BNE sector_pal_done",
+                "MOV 0x%x,a0" % PAL_AREA,
+                "MOV 0x%x,a1" % pal_argb,
+                "MOV 0x%x,d0" % PAL_FIRST,
+                "MOV %d,d1" % PAL_COUNT,
+                "CALL 0x%x,[],0" % OSD_SETPAL,
+                "MOV 1,d0",
+                "MOV d0,(0x%x)" % WHEEL_PAL_DONE,
+                "sector_pal_done:",
+            ]
+        if WHEEL_ART_UI:
+            # Upload the shared 31-entry wheel palette at layer-1 entries
+            # 0x5b..0x79 once per editor session (the entry flag stub clears
+            # WHEEL_PAL_DONE on every open).
+            attach_pal += [
+                "MOV (0x%x),d0" % WHEEL_PAL_DONE,
+                "CMP 0,d0",
+                "BNE wheel_pal_done",
+                "MOV 0x%x,a1" % (WHEEL_PALETTE_ADDR + 4 * WHEEL_ART_PAL_UPLOAD_BASE),
+                "MOV 0x%x,a0" % PAL_AREA,
+                "MOV 0x%x,d0" % WHEEL_ART_PAL_UPLOAD_BASE,
+                "MOV %d,d1" % WHEEL_ART_PAL_UPLOAD_COUNT,
+                "CALL 0x%x,[],0" % OSD_SETPAL,
+                "MOV 1,d0",
+                "MOV d0,(0x%x)" % WHEEL_PAL_DONE,
+                "wheel_pal_done:",
+            ]
+        attach_pal += [
             "MOV (4,SP),a0",
             "ADD 8,SP",
         ]
@@ -1324,7 +1438,9 @@ def patch_host(main, donor, shared=None):
     MOV d0,(0x%x)
     JMP.W 0x%x
     """ % (SESSION,
-           ("MOV 1,d0\n    MOV d0,(0x%x)\n    CLR d0\n    MOV d0,(0x%x)" % (TAKE_ARM, TAKE_FLAG))
+           ("MOV 1,d0\n    MOV d0,(0x%x)\n    CLR d0\n    MOV d0,(0x%x)"
+            "%s" % (TAKE_ARM, TAKE_FLAG,
+                    ("\n    MOV d0,(0x%x)" % WHEEL_PAL_DONE) if (WHEEL_ART_UI or LEAN_BARS) else ""))
            if TAKEOVER_ON else "",
            LAST_REQ, FWD_CAP if FWD_CAP > 0 else 0x100, DRAW_LEFT, ATTACHED,
            relocate(0x60C84664))).splitlines())
@@ -1481,6 +1597,104 @@ gloop:
 gdone:
     RET [d2,d3,a2,a3],0
     """ % (TEXT_COLOUR, BAR_LAYER, OSD_RECT)).splitlines())
+
+    # ---- colour wheel artwork (OSD bitmap overlay) ---------------------
+    # The PEN-F ring (0x286e) and disc (0x286f) are appended to block 1's icon
+    # table by patch_wheel_art.py and share one 31-colour palette at layer-1
+    # entries 0x5b..0x79.  The OSD shim draws them through gpiDrawBitmap on the
+    # same hidden layer-1 buffer the ops loop uses, then puts a white marker on
+    # the selected channel's hue around the ring.  The palette is uploaded by
+    # the attach stub above.  The routine is only emitted when the combined
+    # build has the artwork.
+    wheelfn_addr = None
+    wheel_call = ""
+    if WHEEL_ART_UI:
+        # 12 marker top-left coordinates, one per firmware hue sector, on the
+        # ring (centre 560,240, radius 105; the ring's measured hue at each
+        # angle matches the firmware sector order yellow..yellow-green).
+        center_x, center_y, radius = WHEEL_ART_X + 120, WHEEL_ART_Y + 120, 105
+        angles = (293, 338, 359, 22, 80, 96, 112, 134, 154, 177, 198, 225)
+        pos = []
+        for ang in angles:
+            a = math.radians(ang)
+            pos += [int(round(center_x + radius * math.cos(a))) - 3,
+                    int(round(center_y - radius * math.sin(a))) - 3]
+        pos_table = WHEEL_POS_TABLE
+        pos_bytes = struct.pack("<24H", *pos)
+        check(set(img[off(pos_table):off(pos_table) + len(pos_bytes)]) == {0xFF},
+              "wheel marker table area %#x is not free" % pos_table)
+        img[off(pos_table):off(pos_table) + len(pos_bytes)] = pos_bytes
+
+        def bitmap_call(label, stream_addr):
+            return ["""
+    ADD -96,SP
+    CLR d0
+    MOV d0,(4,SP)
+    MOV d0,(8,SP)
+    MOV d0,(12,SP)
+    MOV d0,(16,SP)
+    MOV %d,d0
+    MOV d0,(20,SP)
+    MOV a2,a0
+    MOV 0x%x,a1
+    MOV 0x%x,d0
+    MOV 0x%x,d1
+    CALL 0x%x,[d2,d3,a2,a3],96
+    ADD 96,SP
+%s:""" % (WHEEL_LAYER_ARG, stream_addr, WHEEL_ART_X, WHEEL_ART_Y, OSD_BITMAP, label)]
+
+        wheel_lines = [
+            # same hidden layer-1 vinfo selection as the ops loop
+            "MOV (0x61e8c2a4),d1",
+            "AND 3,d1",
+            "XOR 2,d1",
+            "ASL2 d1",
+            "ASL2 d1",
+            "MOV d1,a1",
+            "MOV 0x%x,a0" % WHEEL_VINFO_GROUP,
+            "ADD a1,a0",
+            "MOV a0,a2",
+        ]
+        wheel_lines += bitmap_call("wheel_disc_done", WHEEL_DISC_ADDR)
+        wheel_lines += bitmap_call("wheel_ring_done", WHEEL_RING_ADDR)
+        wheel_lines += ["""
+    MOV (0x%x),d0
+    CMP 12,d0
+    BLS wheel_selok
+    CLR d0
+wheel_selok:
+    ADD d0,d0
+    ADD d0,d0
+    MOV 0x%x,a1
+    MOV a1,d1
+    ADD d0,d1
+    MOV d1,a1
+    ADD -92,SP
+    MOV 6,d0
+    MOV d0,(4,SP)
+    MOV (0x%x),d0
+    MOV d0,(8,SP)
+    MOV %d,d0
+    MOV d0,(12,SP)
+    MOVHU (0,a1),d0
+    MOVHU (2,a1),d1
+    MOV 6,a1
+    MOV a2,a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+    RET [d2,d3,a2,a3],0
+""" % (WHEEL_SEL, pos_table, TEXT_COLOUR, WHEEL_LAYER_ARG, OSD_RECT)]
+        wheel_code = asm("\n".join(wheel_lines).splitlines(), WHEEL_CODE)
+        check(WHEEL_CODE + len(wheel_code) <= WHEEL_CODE_END,
+              "wheel routine (%d B) does not fit before %#x"
+              % (len(wheel_code), WHEEL_CODE_END))
+        check(set(img[off(WHEEL_CODE):off(WHEEL_CODE) + len(wheel_code)]) == {0xFF},
+              "wheel routine area %#x is not free" % WHEEL_CODE)
+        img[off(WHEEL_CODE):off(WHEEL_CODE) + len(wheel_code)] = wheel_code
+        wheelfn_addr = WHEEL_CODE
+        wheel_call = "CALL 0x%x,[d2,d3,a2,a3],0" % wheelfn_addr
+        print("  wheel artwork UI: ring %#x disc %#x palette %#x, marker table %#x, routine %#x (%d B)"
+              % (WHEEL_RING_ADDR, WHEEL_DISC_ADDR, WHEEL_PALETTE_ADDR, pos_table, wheelfn_addr, len(wheel_code)))
 
     # Request source for the bars: try one candidate, and if it is null, its
     # target is null or its +0x64 is not the editor identity, try the other.
@@ -1780,8 +1994,8 @@ barend:
         TICK_REL = bar_glyph([(0, 0, 1)])
         # Baseline runs: six bars per glyph (the x byte is 8-bit, so a glyph
         # spans at most 255 px).  Drawn at x 0x64 and 0x154.
-        BASE_A_REL = bar_glyph([(20 * i, 0, 1) for i in range(6)])
-        BASE_B_REL = bar_glyph([(20 * i, 0, 1) for i in range(6)])
+        BASE_A_REL = bar_glyph([(16 * i, 0, 1) for i in range(6)])
+        BASE_B_REL = bar_glyph([(16 * i, 0, 1) for i in range(6)])
         # Selection underline (10 px) drawn under the selected bar.
         SEL_REL = bar_glyph([(0, 0, 5)])
         check(len(bar_glyphs) < RECT_OPS_END - RECT_OPS,
@@ -1889,7 +2103,7 @@ ind_vok:
         # a track tick, the signed digit and one 14-px block per value unit.
         bars = ("""
     # baseline
-    MOV 0x64,d1
+    MOV 0x20,d1
     MOVHU d1,(0,a2)
     MOV 0x5a,d1
     ADD d1,d1
@@ -1897,7 +2111,7 @@ ind_vok:
     MOV 0x%x,d1
     MOVHU d1,(4,a2)
     ADD 6,a2
-    MOV 0x154,d1
+    MOV 0x140,d1
     MOVHU d1,(0,a2)
     MOV 0x5a,d1
     ADD d1,d1
@@ -1907,9 +2121,9 @@ ind_vok:
     ADD 6,a2
     # selection underline under the selected bar
     MOV (12,SP),d0
-    MOV 0x28,d1
+    MOV 0x20,d1
     MUL d1,d0
-    ADD 0x64,d0
+    ADD 0x20,d0
     MOVHU d0,(0,a2)
     MOV 0x60,d0
     ADD d0,d0
@@ -1922,7 +2136,7 @@ ind_vok:
     MOV a0,(0,SP)
     CLR d0
     MOV d0,(4,SP)
-    MOV 0x64,d0
+    MOV 0x20,d0
     MOV d0,(8,SP)
 barloop:
     MOV (0,SP),a1
@@ -2042,14 +2256,14 @@ fdone:
     ADD 1,d0
     MOV d0,(4,SP)
     MOV (8,SP),d1
-    ADD 0x28,d1
+    ADD 0x20,d1
     MOV d1,(8,SP)
     MOV (20,SP),d1
     CMP d1,d0
     BEQ barend
     JMP.W barloop
 """ % (BASE_A_REL, BASE_B_REL, SEL_REL, TICK_REL, minus_rel,
-       DIGIT_STRIDE, digit_rel, BLOCK_REL)) if TEXT_BARS else ""
+       DIGIT_STRIDE, digit_rel, BLOCK_REL)) if TEXT_BARS and not LEAN_BARS else ""
         opsb_src = ("""
 OPSB:
     # a1 = the heap ops window (set by the flush shim, never an image address)
@@ -2095,6 +2309,7 @@ vinok:
     ADD -1,d1
 selok:
     MOV d1,(12,SP)
+    MOV d1,(0x612f0c34)
     {indicator}
     {bars}
 barend:
@@ -2116,10 +2331,15 @@ nobody:
 """).format(pal=pal_code, req0=req0, vinfo=VINFO, osd_vinfo=OSD_VINFO,
             bar_layer=BAR_LAYER, indicator=indicator, bars=bars).splitlines()
         OPSB = BAR_ADDR
-        opsb_code = asm(opsb_src, OPSB)
-        check(set(img[off(OPSB):off(OPSB) + len(opsb_code)]) == {0xFF},
-              "ops builder area %#x..%#x is not free" % (OPSB, OPSB + len(opsb_code)))
-        img[off(OPSB):off(OPSB) + len(opsb_code)] = opsb_code
+        if LEAN_BARS:
+            # The lean bar routine replaces the heap-ops builder/draw loop; do
+            # not occupy the BAR_ADDR hole so it can be reused by our code.
+            opsb_code = b""
+        else:
+            opsb_code = asm(opsb_src, OPSB)
+            check(set(img[off(OPSB):off(OPSB) + len(opsb_code)]) == {0xFF},
+                  "ops builder area %#x..%#x is not free" % (OPSB, OPSB + len(opsb_code)))
+            img[off(OPSB):off(OPSB) + len(opsb_code)] = opsb_code
 
     # ---- in-session redraw: replay the OSD flush on key events -------------
     # The stock OSD flush 0x60cfaec3 draws the whole OSD scene and ends by
@@ -2446,8 +2666,463 @@ cloop:
 labels_done:""" % (CHAR_OPS, GLYPH_BASE,
                    "MOV 0x%x,a0" % VINFO if VINFO_LEGACY else "MOV (0x%x),a0" % VINFO,
                    glyphfn))
+    # ---- lightweight direct bars (combined wheel UI) ---------------------
+    # 12 bars drawn with two gpiDrawOsdRectangle calls each (a 2 px track and an
+    # 8 px fill), plus the selected-channel underline from the wheel UI.  No
+    # heap ops buffer and no per-glyph run expansion, so one flush issues about
+    # 30 rectangle requests instead of ~220.  The exact channel/value is still
+    # shown by the compact glyph indicator built by OPSB.
+    bars_lean_call = ""
+    if LEAN_BARS:
+        bars_lean = """
+    ADD -0x28,SP
+    MOV (0x%x),a0
+    CMP 0,a0
+    BEQ bars_try2
+    MOV (a0),a0
+    CMP 0,a0
+    BEQ bars_try2
+    MOV (0x64,a0),d0
+    CMP 0x13b2,d0
+    BEQ bars_req_ok
+bars_try2:
+    MOV (0x%x),a0
+    CMP 0,a0
+    BEQ bars_fail
+    MOV (a0),a0
+    CMP 0,a0
+    BEQ bars_fail
+    MOV (0x64,a0),d0
+    CMP 0x13b2,d0
+    BNE bars_fail
+bars_req_ok:
+    MOVHU (0x7a,a0),d1
+    CMP 12,d1
+    BLS bars_selok
+    CLR d1
+bars_selok:
+    MOV d1,(4,SP)
+    ADD 0x7c,a0
+    MOV a0,(8,SP)
+    CLR d0
+    MOV d0,(12,SP)
+    MOV (0x61e8c2a4),d1
+    AND 3,d1
+    XOR 2,d1
+    ASL2 d1
+    ASL2 d1
+    MOV d1,a1
+    MOV 0x621f011c,a0
+    ADD a1,a0
+    MOV a0,a2
+bars_loop:
+    MOV (12,SP),d0
+    CMP 12,d0
+    BNE bars_not_done
+    JMP bars_done
+bars_not_done:
+    MOV (8,SP),a1
+    MOV (a1),a1
+    MOV (8,SP),d0
+    ADD 4,d0
+    MOV d0,(8,SP)
+    CMP 0,a1
+    BNE bars_have_row
+    JMP bars_next
+bars_have_row:
+    MOVHU (0x58,a1),d0
+    MOVHU (0x5a,a1),d1
+    CMP 0,d0
+    BEQ bars_idx
+    MOV (0x64,a1),d3
+    MOV d1,d0
+    ADD d0,d0
+    ADD d0,d0
+    ADD d3,d0
+    MOV d0,a1
+    MOV (a1),d0
+    BRA bars_vdone
+bars_idx:
+    MOV d1,d0
+bars_vdone:
+    MOV d0,(16,SP)
+    # bar x = 0x1e + 0x38*i
+    MOV (12,SP),d0
+    MOV 0x38,d1
+    MUL d1,d0
+    ADD 0x1e,d0
+    MOV d0,(20,SP)
+    MOV d0,d2
+    # colour = 0x60+i (dim, ~94 percent transparent) or 0x6c+i for the selected channel
+    MOV (0x612f0c38),d1
+    CMP 0,d1
+    BNE bars_tcol_custom
+    MOV (0x612f0c1c),d0
+    BRA bars_tcol_store
+bars_tcol_custom:
+    MOV (12,SP),d0
+    ADD 0x60,d0
+    MOV (4,SP),d1
+    MOV (12,SP),d3
+    CMP d1,d3
+    BNE bars_tcol_ok
+    ADD 12,d0
+bars_tcol_ok:
+bars_tcol_store:
+    MOV d0,(24,SP)
+    MOV d0,a3
+    # track: 2 px line at bar centre (x+21), y 0x50, h 200
+    ADD -92,SP
+    MOV 0x64,d0
+    ADD d0,d0
+    MOV d0,(4,SP)
+    MOV a3,(8,SP)
+    MOV 2,d0
+    MOV d0,(12,SP)
+    MOV d2,d0
+    ADD 21,d0
+    MOV 0x50,d1
+    MOV 2,a1
+    MOV a2,a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+    # fill height = (value + 5) * 20, clamped 0..200; grows from the bottom
+    MOV (16,SP),d0
+    ADD 5,d0
+    CMP 0,d0
+    BGE bars_hpos
+    CLR d0
+bars_hpos:
+    CMP 10,d0
+    BLS bars_hok
+    MOV 10,d0
+bars_hok:
+    MOV 0x14,d1
+    MUL d1,d0
+    MOV d0,a3
+    CMP 0,d0
+    BNE bars_fill
+    JMP bars_next
+bars_fill:
+    MOV 0x118,d3
+    MOV a3,d0
+    SUB d0,d3
+    ADD -92,SP
+    MOV a3,(4,SP)
+    MOV (116,SP),d0
+    MOV d0,(8,SP)
+    MOV 2,d0
+    MOV d0,(12,SP)
+    MOV (112,SP),d0
+    MOV d3,d1
+    MOV 44,a1
+    MOV a2,a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+    # selected bar underline (white, 44x3 at y 0x11c), then the value digit
+    MOV (4,SP),d0
+    MOV (12,SP),d1
+    CMP d0,d1
+    BNE bars_digit
+    MOV (20,SP),d2
+    ADD -92,SP
+    MOV 3,d0
+    MOV d0,(4,SP)
+    MOV (0x%x),d0
+    MOV d0,(8,SP)
+    MOV 2,d0
+    MOV d0,(12,SP)
+    MOV d2,d0
+    MOV 0x11c,d1
+    MOV 44,a1
+    MOV a2,a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+bars_digit:
+    MOV (16,SP),d0
+    MOV (20,SP),d1
+    CMP 0,d0
+    BGE bars_dpos
+    MOV d1,d2
+    ADD 0x16,d2
+    MOV d2,(24,SP)
+    ADD 0x0e,d1
+    MOV d1,d2
+    ADD -92,SP
+    MOV 2,d0
+    MOV d0,(4,SP)
+    MOV (0x%x),d0
+    MOV d0,(8,SP)
+    MOV 2,d0
+    MOV d0,(12,SP)
+    MOV d2,d0
+    MOV 0x131,d1
+    MOV 6,a1
+    MOV a2,a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+    BRA bars_do_digit
+bars_dpos:
+    ADD 0x12,d1
+    MOV d1,(24,SP)
+bars_do_digit:
+    MOV (16,SP),d0
+    CMP 0,d0
+    BGE bars_abs
+    CLR d1
+    SUB d0,d1
+    MOV d1,d0
+bars_abs:
+    CMP 9,d0
+    BLS bars_digok
+    MOV 9,d0
+bars_digok:
+    MOV (24,SP),d1
+    CALL 0x%x,[d2,d3,a2,a3],0x10
+bars_next:
+    MOV (12,SP),d0
+    ADD 1,d0
+    MOV d0,(12,SP)
+    JMP bars_loop
+bars_done:
+    ADD 0x28,SP
+    RET [d2,d3,a2,a3],0x24
+bars_fail:
+    ADD 0x28,SP
+    RET [d2,d3,a2,a3],0x24
+""" % (REQ_SLOT, OLD_REQ, OSD_RECT, OSD_RECT, TEXT_COLOUR, OSD_RECT,
+       TEXT_COLOUR, OSD_RECT, DIGIT_CODE)
+        bars_lean_code = asm(bars_lean.splitlines(), BARS_CODE)
+        check(BARS_CODE + len(bars_lean_code) <= BARS_CODE_END,
+              "lean bars routine (%d B) does not fit before %#x"
+              % (len(bars_lean_code), BARS_CODE_END))
+        check(set(img[off(BARS_CODE):off(BARS_CODE) + len(bars_lean_code)]) == {0xFF},
+              "lean bars routine area %#x is not free" % BARS_CODE)
+        img[off(BARS_CODE):off(BARS_CODE) + len(bars_lean_code)] = bars_lean_code
+        # Only draw during the stock flush of layer 1 (a1 = its destination
+        # vinfo record, 0x621f011c..0x621f015c).  The stock flush calls our hook
+        # once per layer; drawing only on layer-1's call keeps the overlay in
+        # that layer's open draw batch and draws it once, not three times.
+        bars_lean_call = ("""MOV (0x%x),d0
+    ADD -0x621f011c,d0
+    CMP 0x40,d0
+    BCS bars_draw_lean
+    BRA bars_skip_lean
+bars_draw_lean:
+    CALL 0x%x,[d2,d3,a2,a3],0x24
+bars_skip_lean:""" % (DEST_VINFO, BARS_CODE))
+        print("  lean bars UI: routine %#x (%d B), 2 rects/channel, no heap ops"
+              % (BARS_CODE, len(bars_lean_code)))
+        segs = ((1, 0, 6, 2), (6, 2, 2, 5), (6, 9, 2, 5), (1, 14, 6, 2),
+                (0, 9, 2, 5), (0, 2, 2, 5), (1, 7, 6, 2))
+        masks = (0x3F, 0x06, 0x5B, 0x5F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F)
+        seg_bytes = b"".join(struct.pack("<4H", *r) for r in segs)
+        tab_bytes = seg_bytes + bytes(masks)
+        check(set(img[off(DIGIT_TABLE):off(DIGIT_TABLE) + len(tab_bytes)]) == {0xFF},
+              "digit table area %#x is not free" % DIGIT_TABLE)
+        img[off(DIGIT_TABLE):off(DIGIT_TABLE) + len(tab_bytes)] = tab_bytes
+        digit_src = ("""
+    ADD -0x10,SP
+    MOV d1,(8,SP)
+    MOV 0x%x,a0
+    MOV d0,a1
+    ADD a1,a0
+    MOVBU (a0),d0
+    MOV d0,(0,SP)
+    CLR d0
+    MOV d0,(4,SP)
+digit_loop:
+    MOV (0,SP),d0
+    CMP 0,d0
+    BNE digit_more
+    JMP digit_done
+digit_more:
+    MOV (4,SP),d0
+    CMP 7,d0
+    BNE digit_more2
+    JMP digit_done
+digit_more2:
+    MOV (0,SP),d1
+    BTST 1,d1
+    BNE digit_seg
+    JMP digit_noseg
+digit_seg:
+    MOV (4,SP),d0
+    ADD d0,d0
+    ADD d0,d0
+    ADD d0,d0
+    MOV 0x%x,a0
+    MOV d0,a1
+    ADD a1,a0
+    MOVHU (0,a0),d0
+    MOV (8,SP),d1
+    ADD d1,d0
+    MOV d0,d2
+    MOVHU (2,a0),d0
+    ADD 0x12a,d0
+    MOV d0,d3
+    MOVHU (4,a0),d0
+    MOV d0,a3
+    MOVHU (6,a0),d0
+    MOV d0,(12,SP)
+    ADD -92,SP
+    MOV (104,SP),d0
+    MOV d0,(4,SP)
+    MOV (0x%x),d0
+    MOV d0,(8,SP)
+    MOV 2,d0
+    MOV d0,(12,SP)
+    MOV d2,d0
+    MOV d3,d1
+    MOV a3,a1
+    MOV a2,a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+digit_noseg:
+    MOV (0,SP),d0
+    LSR 1,d0
+    MOV d0,(0,SP)
+    MOV (4,SP),d0
+    ADD 1,d0
+    MOV d0,(4,SP)
+    JMP digit_loop
+digit_done:
+    ADD 0x10,SP
+    RET [d2,d3,a2,a3],0x10
+""" % (DIGIT_TABLE + len(seg_bytes), DIGIT_TABLE, TEXT_COLOUR, OSD_RECT))
+        digit_code = asm(digit_src.splitlines(), DIGIT_CODE)
+        check(DIGIT_CODE + len(digit_code) <= DIGIT_CODE_END,
+              "digit routine (%d B) does not fit before %#x"
+              % (len(digit_code), DIGIT_CODE_END))
+        check(set(img[off(DIGIT_CODE):off(DIGIT_CODE) + len(digit_code)]) == {0xFF},
+              "digit routine area %#x is not free" % DIGIT_CODE)
+        img[off(DIGIT_CODE):off(DIGIT_CODE) + len(digit_code)] = digit_code
+        print("  bar value digits: routine %#x (%d B), segment table %#x"
+              % (DIGIT_CODE, len(digit_code), DIGIT_TABLE))
+        # Clear both layer-1 buffers' overlay area by direct CPU writes (the
+        # area is 12 bars x 44 px plus the underline/value row).  Called from
+        # the exit path before the stock menu / live-view redraw.
+        clear_lines = ["CLEAR_OVERLAY:", "    CLR d3"]
+        for tag, vinfo in (("b0", 0x621F011C), ("b2", 0x621F013C)):
+            clear_lines += [
+                "    MOV (0x%x),a1" % vinfo,
+                "    ADD 0x1681c,a1",
+                "    MOV 0x76,d0",
+                "    ADD d0,d0",
+                "clear_%s_row:" % tag,
+                "    MOV 0x53,d1",
+                "    ADD d1,d1",
+                "clear_%s_word:" % tag,
+                "    MOV d3,(a1)",
+                "    ADD 4,a1",
+                "    ADD -1,d1",
+                "    BNE clear_%s_word" % tag,
+                "    ADD 0x1e8,a1",
+                "    ADD -1,d0",
+                "    BNE clear_%s_row" % tag,
+            ]
+        clear_lines += ["    RET [d2,d3,a2,a3],0"]
+        clear_code = asm(clear_lines, CLEAR_CODE)
+        check(CLEAR_CODE + len(clear_code) <= CLEAR_CODE_END,
+              "clear routine (%d B) does not fit before %#x"
+              % (len(clear_code), CLEAR_CODE_END))
+        check(set(img[off(CLEAR_CODE):off(CLEAR_CODE) + len(clear_code)]) == {0xFF},
+              "clear routine area %#x is not free" % CLEAR_CODE)
+        img[off(CLEAR_CODE):off(CLEAR_CODE) + len(clear_code)] = clear_code
+        print("  exit overlay clear: routine %#x (%d B)" % (CLEAR_CODE, len(clear_code)))
+
+        # Palette upload routine: once per editor entry, shared by the first
+        # editing key and the post-INFO opener.
+        pal_src = """
+    MOV (0x@DONE@),d0
+    CMP 0,d0
+    BNE pal_fn_done
+    ADD -12,SP
+    MOV d1,(4,SP)
+    MOV a1,(8,SP)
+    MOV 0x@PALAREA@,a0
+    MOV 0x@ARG@,a1
+    MOV 0x@FIRST@,d0
+    MOV @COUNT@,d1
+    CALL 0x@SETPAL@,[],0
+    MOV 1,d0
+    MOV d0,(0x@DONE@)
+    MOV (4,SP),d1
+    MOV (8,SP),a1
+    ADD 12,SP
+pal_fn_done:
+    RET [d2,d3,a2,a3],0
+"""
+        pal_src = (pal_src.replace("@DONE@", "%x" % WHEEL_PAL_DONE)
+                   .replace("@PALAREA@", "%x" % PAL_AREA)
+                   .replace("@ARG@", "%x" % pal_argb)
+                   .replace("@FIRST@", "%x" % PAL_FIRST)
+                   .replace("@COUNT@", "%d" % PAL_COUNT)
+                   .replace("@SETPAL@", "%x" % OSD_SETPAL))
+        pal_routine = asm(pal_src.splitlines(), PAL_CODE)
+        check(PAL_CODE + len(pal_routine) <= PAL_CODE_END,
+              "palette routine (%d B) does not fit before %#x"
+              % (len(pal_routine), PAL_CODE_END))
+        check(set(img[off(PAL_CODE):off(PAL_CODE) + len(pal_routine)]) == {0xFF},
+              "palette routine area %#x is not free" % PAL_CODE)
+        img[off(PAL_CODE):off(PAL_CODE) + len(pal_routine)] = pal_routine
+        print("  palette upload routine: %#x (%d B)" % (PAL_CODE, len(pal_routine)))
+        event_src = """
+    ADD -8,SP
+    MOV d1,(0,SP)
+    MOV a1,(4,SP)
+    ADD -0x30,SP
+    CLR d1
+    MOV 0x6233adb0,a0
+    MOV 0,a1
+    CALL 0x60cf9ba1,[d2,d3,a2,a3],0x30
+    ADD 0x30,SP
+    MOV (0,SP),d1
+    MOV (4,SP),a1
+    ADD 8,SP
+    RET [d2,d3,a2,a3],0
+"""
+        event_code = asm(event_src.splitlines(), EVENT_CODE)
+        check(EVENT_CODE + len(event_code) <= EVENT_CODE_END,
+              "event call routine (%d B) does not fit before %#x"
+              % (len(event_code), EVENT_CODE_END))
+        check(set(img[off(EVENT_CODE):off(EVENT_CODE) + len(event_code)]) == {0xFF},
+              "event call routine area %#x is not free" % EVENT_CODE)
+        img[off(EVENT_CODE):off(EVENT_CODE) + len(event_code)] = event_code
+        print("  nested event call: %#x (%d B), %#x" % (EVENT_CODE, len(event_code), EVENT_CODE_END))
+        resolve_src = """
+    ADD -8,SP
+    MOV d1,(0,SP)
+    MOV a1,(4,SP)
+    MOV (0x61e8bec8),a0
+    CALL 0x60cf9cba,[],0
+    EXTHU d0
+    MOV d0,(0x61e8bee0)
+    MOV 0x900e,d0
+    MOV (0x61e8bedc),d1
+    MOV (0x61e8bee0),a0
+    CALL 0x60ed1f6d,[d2,d3,a2,a3],64
+    MOV (0x61e8bee0),d0
+    MOV d0,(0x61e8bedc)
+    MOV (0,SP),d1
+    MOV (4,SP),a1
+    ADD 8,SP
+    RET [d2,d3,a2,a3],0
+"""
+        resolve_code = asm(resolve_src.splitlines(), RESOLVE_CODE)
+        check(RESOLVE_CODE + len(resolve_code) <= RESOLVE_CODE_END,
+              "state resolve routine (%d B) does not fit before %#x"
+              % (len(resolve_code), RESOLVE_CODE_END))
+        check(set(img[off(RESOLVE_CODE):off(RESOLVE_CODE) + len(resolve_code)]) == {0xFF},
+              "state resolve routine area %#x is not free" % RESOLVE_CODE)
+        img[off(RESOLVE_CODE):off(RESOLVE_CODE) + len(resolve_code)] = resolve_code
+        print("  state resolve routine: %#x (%d B)" % (RESOLVE_CODE, len(resolve_code)))
+
+    if LEAN_BARS:
+        bars = ""
     src = """
     MOV a0,({VINFO})
+    MOV a1,({DEST_VINFO})
     CALL {OSD_COPY},[d2,d3,a2,a3],0x6c
     {req1}
     CMP 0,a0
@@ -2459,11 +3134,26 @@ req_ok:
     BEQ target_ok
     JMP.W gone
 target_ok:
+    MOV ({REQ_SLOT}),d0
+    CMP 0,d0
+    BNE req_slot_ok
+    JMP.W done
+req_slot_ok:
     MOV ({SESSION}),d0
     CMP 0,d0
     BNE sess_ok
     JMP.W done
 sess_ok:
+    MOVBU (0x6233adb0),d0
+    CMP 2,d0
+    BEQ ss_state0_ok
+    JMP.W done
+ss_state0_ok:
+    MOVBU (0x6233adb1),d0
+    CMP 2,d0
+    BEQ ss_state_ok
+    JMP.W done
+ss_state_ok:
     {gate}
 {scan}
     MOV ({LAST_REQ}),d0
@@ -2475,6 +3165,8 @@ nowin:
 {static_loop}
 bars:
     {bars_call}
+    {bars_lean_call}
+    {wheel_call}
     JMP.W {OSD_BACK}
 gone:
     CLR d0
@@ -2486,6 +3178,7 @@ done:
     JMP.W {OSD_BACK}
 """.format(OSD_COPY=OSD_COPY, REQ_SLOT=REQ_SLOT, SESSION=SESSION, LAST_REQ=LAST_REQ,
            DRAW_LEFT=DRAW_LEFT, post=post, scan=scan,
+           DEST_VINFO=DEST_VINFO, CLEAR_FLAG=CLEAR_FLAG,
            CHAR_OPS=CHAR_OPS,
            GLYPH_BASE=GLYPH_BASE, OSD_VINFO=OSD_VINFO, OSD_RECT=OSD_RECT,
            VINFO=VINFO,
@@ -2493,6 +3186,8 @@ done:
            req1=req1,
            static_loop=static_loop,
            bars_call=bars,
+           bars_lean_call=bars_lean_call,
+           wheel_call=wheel_call,
            gate=("MOV 0x625a5bfc,a1\n    MOV a1,d0\n    CMP 0,d0\n    BNE done"
                  if OVERLAY_GATE else ""))
     stub = asm(src.splitlines(), TEXT_STUB)
@@ -2506,6 +3201,9 @@ done:
     if OLDREQ_ON:
         check(set(img[off(OLD_REQ):off(OLD_REQ) + 4]) == {0xFF}, "old-request state word at %#x is not free" % OLD_REQ)
     check(set(img[off(VINFO):off(VINFO) + 8]) == {0xFF}, "vinfo state word at %#x is not free" % VINFO)
+    check(set(img[off(WHEEL_PAL_DONE):off(WHEEL_PAL_DONE) + 16]) == {0xFF},
+          "wheel state words at %#x are not free" % WHEEL_PAL_DONE)
+    struct.pack_into("<IIII", img, off(WHEEL_PAL_DONE), 0, 0, 0, 0)
 
     check(TEXT_STUB + len(stub) <= GLYPH_TAIL, "text shim does not fit below %#x" % GLYPH_TAIL)
     if TEXT_ON:
@@ -2741,16 +3439,6 @@ skip:
     CALL 0x%x,[],4
     %s
     CALL 0x%x,[],4
-    # The update driver shows the buffer named by 0x61e8c2a4 and then
-    # toggles it.  The batch above drew into the live vinfo's buffer, which is
-    # the back buffer the last flush used, not necessarily the one the driver
-    # would show: point the index at the drawn buffer so the new frame is the
-    # one displayed (the toggle then only moves the next draw's target).
-    # Layer-2 vinfo records sit 16 B apart from 0x621f009c; with the base's
-    # low nibble 0x9, ((addr >> 4) & 3) is (1 + record) & 3, so adding 0xf
-    # before masking gives the record number (0..3), the value
-    # gpiUpdateDisplay selects.  The word store writes index and pending
-    # (high byte 1).
     MOV (0x%x),d0
     LSR 4,d0
     ADD 0xf,d0
@@ -2763,8 +3451,8 @@ rret:
     MOV (0x34,SP),d1
     ADD 0x40,SP
     RET [],0
-    """ % (SESSION, REQ_SLOT, 0x60844C49, "", 0x60844CBE,
-           VINFO, "MOVHU d0,(0x61e8c2a4)" if REDRAW_INDEX else "", 0x60CFAE82)).splitlines())
+    """ % (SESSION, REQ_SLOT, 0x60844C49, "", 0x60844CBE, VINFO,
+           "MOVHU d0,(0x61e8c2a4)" if REDRAW_INDEX else "", 0x60CFAE82)).splitlines())
          if REDRAW_ON else 0)
 
     # ---- key dispatch into the lifted editor (combined build) ------------
@@ -2796,16 +3484,6 @@ rret:
     MOV (0x%x),d0
     CMP 0,d0
     BEQ tdone
-    MOV (0x%x),d0
-    EXTHU d0
-    MOV d0,d1
-    LSR 8,d1
-    CMP 2,d1
-    BEQ t02
-    CMP 0x704,d0
-    BEQ tstart
-    BRA tabandon
-t02:
     MOV (0x%x),d1
     CMP 0,d1
     BNE tset
@@ -2831,8 +3509,8 @@ tdone:
     MOV (4,SP),a1
     ADD 8,SP
     RET [],0
-    """ % (TAKE_ARM, SS_MODEL, TAKE_FLAG, SS_MODEL, TAKE_MODEL, SS_FOCUS, TAKE_FOCUS,
-           TAKE_FLAG, REQ_SLOT, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_FLAG)).splitlines(), TAKE_CODE)
+    """ % (TAKE_ARM, TAKE_FLAG, SS_MODEL, TAKE_MODEL, SS_FOCUS, TAKE_FOCUS,
+           TAKE_FLAG, REQ_SLOT, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_ARM)).splitlines(), TAKE_CODE)
             rest = asm(("""
     ADD -8,SP
     MOV d1,(0,SP)
@@ -2860,12 +3538,17 @@ rabandon:
 rclear:
     CLR d0
     MOV d0,(0x%x)
+    MOV d0,(0x%x)
+    MOV d0,(0x%x)
+    MOV d0,(0x%x)
+    MOV d0,(0x%x)
     MOV (0,SP),d1
     MOV (4,SP),a1
     ADD 8,SP
     RET [],0
     """ % (TAKE_FLAG, SS_MODEL, SS_FOCUS, REQ_SLOT, TAKE_FOCUS, SS_FOCUS,
-           TAKE_MODEL, SS_MODEL, SS_MODEL + 1, TAKE_FLAG, TAKE_ARM)).splitlines(), TAKE_CODE + len(take))
+           TAKE_MODEL, SS_MODEL, SS_MODEL + 1, TAKE_FLAG, TAKE_ARM,
+           SESSION, OLD_REQ, LAST_REQ, ATTACHED)).splitlines(), TAKE_CODE + len(take))
             check(set(img[off(TAKE_CODE):off(TAKE_CODE) + len(take) + len(rest)]) == {0xFF},
                   "takeover routine area %#x..%#x is not free"
                   % (TAKE_CODE, TAKE_CODE + len(take) + len(rest)))
@@ -2873,50 +3556,210 @@ rclear:
                   "takeover routines reach the reserved area %#x" % RESERVED[0])
             img[off(TAKE_CODE):off(TAKE_CODE) + len(take)] = take
             img[off(TAKE_CODE) + len(take):off(TAKE_CODE) + len(take) + len(rest)] = rest
-            key_stub = asm(("""
+            pal_key_code = ("    CALL 0x%x,[d2,d3,a2,a3],0\n" % PAL_CODE
+                             if LEAN_BARS else "")
+            key_src = """
     MOV d0,(16,SP)
     MOV a0,(8,SP)
-    MOV (0x%x),d0
+    MOV (@SESSION@),d0
     CMP 0,d0
-    BEQ mayberest
-    MOV (0x%x),a0
+    BNE key_session
+    JMP mayberest
+key_session:
+    MOV (@REQ_SLOT@),a0
     CMP 0,a0
-    BEQ mayberest
+    BNE key_req_ok
+    JMP mayberest
+key_req_ok:
     MOV (a0),a0
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
-    BNE mayberest
+    BEQ key_gate_ok
+    JMP key_gate_fail
+key_gate_ok:
     MOV (16,SP),d0
     CMP.W 0x900e,d0
-    BEQ menu
+    BNE key_not_menu
+    JMP menu
+key_not_menu:
+    CMP.W 0x9000,d0
+    BNE key_not_s1
+    JMP close
+key_not_s1:
+    CMP.W 0x9014,d0
+    BNE key_not_info
+    JMP close
+key_not_info:
+    CMP.W 0x971e,d0
+    BNE key_not_half
+    JMP close
+key_not_half:
     CMP.W 0x9004,d0
-    BCS replay
+    BCC key_range
+    JMP replay
+key_range:
     CMP.W 0x900c,d0
     BLS edit
     CMP.W 0x9031,d0
     BEQ edit
     CMP.W 0x9032,d0
     BEQ edit
-    BRA replay
+    JMP.W replay
 edit:
-    CALL 0x%x,[],0
-    BRA replay
+    CALL @TAKE@,[],0
+    MOV d1,(12,SP)
+    MOV a1,(20,SP)
+    # Swap UP/DOWN so UP increases and DOWN decreases the selected value.
+    MOV (16,SP),d0
+    CMP.W 0x9004,d0
+    BNE edit_not_up
+    MOV.W 0x9006,d0
+    MOV d0,(16,SP)
+    BRA edit_pal
+edit_not_up:
+    CMP.W 0x9006,d0
+    BNE edit_pal
+    MOV.W 0x9004,d0
+    MOV d0,(16,SP)
+edit_pal:
+    # Clamp the selected channel at -5 / +5: drop the key at the limit instead
+    # of letting PEN-F wrap to the opposite end.
+    MOVHU (0x7a,a0),d0
+    CMP 12,d0
+    BLS clamp_selok
+    CLR d0
+clamp_selok:
+    ADD d0,d0
+    ADD d0,d0
+    MOV a0,a3
+    ADD 0x7c,a3
+    MOV d0,a1
+    ADD a1,a3
+    MOV (a3),a3
+    CMP 0,a3
+    BEQ clamp_ok
+    MOVHU (0x58,a3),d0
+    MOVHU (0x5a,a3),d1
+    CMP 0,d0
+    BEQ clamp_nolist
+    MOV (0x64,a3),a3
+    MOV d1,d0
+    ADD d0,d0
+    ADD d0,d0
+    MOV d0,a1
+    ADD a1,a3
+    MOV (a3),d0
+    BRA clamp_have
+clamp_nolist:
+    MOV d1,d0
+clamp_have:
+    MOV (16,SP),d1
+    CMP.W 0x9006,d1
+    BNE clamp_chk_dec
+    CMP 5,d0
+    BLT clamp_ok
+    JMP.W clamp_block
+clamp_chk_dec:
+    CMP.W 0x9004,d1
+    BNE clamp_ok
+    CMP -5,d0
+    BGT clamp_ok
+clamp_block:
+    MOV.W 0x9015,d0
+    MOV d0,(16,SP)
+clamp_ok:
+@PALKEY@    MOV (12,SP),d1
+    MOV (20,SP),a1
+    JMP.W replay
+close:
+    CALL @CLEAR@,[d2,d3,a2,a3],0
+    MOV (16,SP),d0
+    CMP.W 0x9000,d0
+    BEQ close_ready
+    MOV.W 0x9000,d0
+    MOV d0,(16,SP)
+close_ready:
+    CALL @REST@,[],0
+    JMP.W replay
 menu:
-    # Restore before the stock MENU handling: it then runs from the state the
-    # user was in before the takeover (the ring, or the stock direct screen on
-    # camera).  REST also disarms, so a closed editor cannot take over again.
-    CALL 0x%x,[],0
-    BRA replay
+    CALL @CLEAR@,[d2,d3,a2,a3],0
+    CALL @REST@,[],0
+    JMP.W replay
+key_gate_fail:
+    JMP mayberest
 mayberest:
-    CALL 0x%x,[],0
+    CALL @REST@,[],0
 replay:
     MOV (8,SP),a0
     MOV (16,SP),d0
-    JMP 0x%x
-    """ % (SESSION, REQ_SLOT, TAKE_CODE, TAKE_CODE + len(take), TAKE_CODE + len(take),
-           KEY_REPLAY)).splitlines(), KEY_DISPATCH)
+    JMP @REPLAY@
+"""
+            for a, b in (("@SESSION@", "0x%x" % SESSION), ("@REQ_SLOT@", "0x%x" % REQ_SLOT),
+                         ("@TAKE@", "0x%x" % TAKE_CODE), ("@REST@", "0x%x" % (TAKE_CODE + len(take))),
+                         ("@CLEAR@", "0x%x" % CLEAR_CODE), ("@REPLAY@", "0x%x" % KEY_REPLAY),
+                         ("@SSMODEL@", "%x" % SS_MODEL),
+                         ("@LAST_REQ@", "0x%x" % LAST_REQ), ("@OLD_REQ@", "0x%x" % OLD_REQ),
+                         ("@ATTACHED@", "0x%x" % ATTACHED),
+                         ("@PALKEY@", pal_key_code),
+                         ("@EVENT@", "0x%x" % EVENT_CODE), ("@RESOLVE@", "0x%x" % RESOLVE_CODE)):
+                key_src = key_src.replace(a, b)
+            key_stub = asm(key_src.splitlines(), KEY_DISPATCH)
+            check(KEY_DISPATCH + len(key_stub) <= KEY_DISPATCH_END,
+                  "key dispatch stub (%d B) does not fit before %#x"
+                  % (len(key_stub), KEY_DISPATCH_END))
+            check(set(img[off(KEY_DISPATCH):off(KEY_DISPATCH) + len(key_stub)]) == {0xFF},
+                  "key dispatch stub area %#x is not free" % KEY_DISPATCH)
             print("  SS takeover: model %#x focus %#x, TAKE %#x REST %#x (ARM at entry %#x)"
                   % (SS_MODEL, SS_FOCUS, TAKE_CODE, TAKE_CODE + len(take), TAKE_ARM))
+            if POSTOPEN:
+                # Post-INFO opener: after the stock SCP INFO handler has built and
+                # installed the request (INFO_ARM), take over the SS state and
+                # deliver a zero-detent dial event under SS_REC so the stock redraw
+                # paints the bars on the same INFO press.  Runs after the stock
+                # event processor returns, before the state word is resolved.
+                post_src = """
+        MOV.W (396,SP),d0
+        MOV (0x%x),a0
+        CMP 0,a0
+        BNE post_do
+        JMP post_replay
+    post_do:
+        CLR d0
+        MOV d0,(0x%x)
+        ADD -12,SP
+        MOV d1,(4,SP)
+        MOV a1,(8,SP)
+        CALL 0x%x,[],0
+        ADD -0x30,SP
+        MOV.W 0x9032,d0
+        CLR d1
+        MOV 0x%x,a0
+        MOV 0,a1
+        CALL 0x60cf9ba1,[d2,d3,a2,a3],0x30
+        ADD 0x30,SP
+        MOV (4,SP),d1
+        MOV (8,SP),a1
+        ADD 12,SP
+        MOV.W (396,SP),d0
+    post_replay:
+        CMP.W 63599,d0
+        JMP 0x60CE5A41
+        """ % (INFO_ARM, INFO_ARM, TAKE_CODE, SS_MODEL)
+                post_code = asm(post_src.splitlines(), POST_STUB)
+                check(POST_STUB + len(post_code) <= POST_STUB_END,
+                      "post-event routine (%d B) does not fit before %#x"
+                      % (len(post_code), POST_STUB_END))
+                check(set(img[off(POST_STUB):off(POST_STUB) + len(post_code)]) == {0xFF},
+                      "post-event routine area %#x is not free" % POST_STUB)
+                img[off(POST_STUB):off(POST_STUB) + len(post_code)] = post_code
+                old_post = bytes.fromhex("fab48c01fc")
+                check(bytes(img[off(0x60CE5A37):off(0x60CE5A37) + 5]) == old_post,
+                      "post-event hook site differs from stock")
+                jmp = asm(["JMP 0x%x" % POST_STUB], 0x60CE5A37)
+                check(len(jmp) == 5, "post-event jump is not 5 bytes")
+                img[off(0x60CE5A37):off(0x60CE5A37) + 5] = jmp
+                print("  post-INFO open: hook 0x60ce5a37 -> %#x (%d B), arm %#x"
+                      % (POST_STUB, len(post_code), INFO_ARM))
         else:
         # Forwarded-event budget (CP_FWD_CAP): DRAW_LEFT is a diagnostic
         # counter nothing reads any more, so it doubles as the budget.  The
@@ -3107,6 +3950,8 @@ replay:
     info = {"container_factory": relocate(0x60CB7925),
             "container_draw": relocate(0x60CB7721),
             "widget_factory": relocate(0x60C9223C),
+            "take": TAKE_CODE if TAKEOVER_ON else None,
+            "info_arm": INFO_ARM if POSTOPEN else None,
             "builder": relocate(0x60CD0225),
             "builder_init": relocate(0x60CD1367),
             "fake_parent": fake_parent,

@@ -1361,25 +1361,59 @@ def patch_tri(main, donor, shared=None):
         pool.append(0xFF)
     wrap = pool_base + len(pool)
     pool.extend(asm([
+        "CMP.W 0x9008,d0",
+        "BNE k_l",
+        "JMP.W doleft",
+        "k_l:",
+        "CMP.W 0x900a,d0",
+        "BNE k_r",
+        "JMP.W doright",
+        "k_r:",
         "CMP.W 0x9004,d0",
-        "BCS ret",
+        "BCC k_ge",
+        "JMP.W ret",
+        "k_ge:",
         "CMP.W 0x9017,d0",
-        "BLS dispatch",
+        "BHI k_le17",
+        "JMP.W dispatch",
+        "k_le17:",
         "CMP.W 0x9031,d0",
-        "BEQ dodial",
+        "BNE k_d1",
+        "JMP.W dodial",
+        "k_d1:",
         "CMP.W 0x9032,d0",
-        "BEQ dodial",
+        "BNE k_d2",
+        "JMP.W dodial",
+        "k_d2:",
         "CMP.W 0xf801,d0",
-        "BEQ dispatch",
+        "BNE k_f1",
+        "JMP.W dispatch",
+        "k_f1:",
         "CMP.W 0xf802,d0",
-        "BEQ dispatch",
+        "BNE k_f2",
+        "JMP.W dispatch",
+        "k_f2:",
         # The E-M1 pending executor initialises a new screen object with 0xf805.
         # PEN-F's bring-up right after construction is 0x900c (OK) to the editor
         # (sent from its own direct-mode chain), so translate the host init event
         # into it; otherwise the editor never runs its entry step on camera.
         "CMP.W 0xf805,d0",
-        "BEQ enter",
-        "BRA ret",
+        "BNE k_init",
+        "JMP.W enter",
+        "k_init:",
+        "JMP.W ret",
+        "doleft:",
+        "ADD -4,SP",
+        "CALL %#x,[],0" % h4,
+        "ADD 4,SP",
+        "MOV 1,d0",
+        "RET [],0",
+        "doright:",
+        "ADD -4,SP",
+        "CALL %#x,[],0" % h5,
+        "ADD 4,SP",
+        "MOV 1,d0",
+        "RET [],0",
         "dodial:",
         "MOVM [d3],(SP)",
         "MOV d1,d3",
@@ -1410,7 +1444,7 @@ def patch_tri(main, donor, shared=None):
         *init_block,
         *(("MOV.W 0x900c,d0", "JMP 0x%x" % disp) if INIT_TRANSLATE else ("BRA ret",)),
     ], wrap))
-    print("  host filter %#x: dial 0x9031/0x9032 -> h4 %#x h5 %#x" % (wrap, h4, h5))
+    print("  host filter %#x: dial 0x9031/32 and LEFT/RIGHT 0x9008/0a -> h4 %#x h5 %#x" % (wrap, h4, h5))
 
     # The hook must not catch the viewer factory's other users: the pending 0x1b
     # executor calls it for every direct-mode record (WB, drive, ...).  A gate
