@@ -2785,3 +2785,39 @@ displayed the bars; UP/DOWN updated and clamped at `+5`/`-5`; `-5` rendered;
 RIGHT edited channel 1; MENU, S1 and INFO exits were clean; clearing
 `0x61ea04d8`/`0x612f0c14` post-INFO still edited through `OUR_REQ`; no OSD
 errors or CPU faults.
+
+
+
+## 0x2000: SCP INFO entry independent of the stock display-id/stack branch
+
+The 0x1872/0x1902 entry hook was placed at `0x60e7e5f9`, inside the SCP INFO
+handler `0x60e7e4e1`, and assumed the stock handler reached it with
+`(0x61ea0508) == 0x6f` and `(8,SP) == 0x36..0x38`.  The stock function's
+`(8,SP)` is not a key code: after the prologue it reads settings 9, 0x6f and 44
+through the facade and stores them at `(12,SP)`, `(8,SP)` and `(16,SP)`;
+`(8,SP)` is the Picture Mode setting `0x6f`.  The stock function still has two
+different display-id branches before that point (`0x60e7e5f9` and
+`0x60e7e64e`).
+
+The 0x2000 build moves the hook to `0x60e7e505`, immediately after the stock
+call `0x60e7080f` (current SCP screen handles INFO) returned `2`.  The stub
+then calls the stock settings getter `0x602cb8f4(0x6f)` and triggers our editor
+when that value is `0x36..0x38`, regardless of `0x61ea0508` or `(8,SP)`.
+Otherwise it resumes the original branch at `0x60e7e50c` / `0x60e7e6e7`.
+Triggering runs `GROUP_DISPATCH(0x12, 0x13b2)`, installs the request through the
+builder trampoline (which also writes `OUR_REQ`), then the post hook runs
+`TAKE` and the stock-flush redraw.
+
+`TAKE` no longer requires `TAKE_ARM` and the key stub no longer requires
+`SESSION`; both only act when our request is resolved through `OUR_REQ` (or the
+`REQ_SLOT` fallback).  `OUR_REQ` is cleared by `REST` on exit.  The INFO exit
+keeps the `S1_SYNTH` release translation.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2000_scp_info_entry_fix.BIN`), version `0x2000` (2.0.0.0),
+sha256 `7d16831cc658b321ccc75b8dfe1b50297e1abbcf1ebcd778b0dc237bb94f9075`
+(two builds byte-identical).  Lab E139 passed: INFO opened directly at
+`SS_REC/ID_ST_SETVAL` with bars; UP/DOWN updated and clamped at +5/-5; RIGHT
+edited channel 1; MENU, S1 and INFO exited cleanly; clearing `0x61ea04d8` and
+`0x612f0c14` post-INFO still edited through `OUR_REQ`; no OSD errors or CPU
+faults.

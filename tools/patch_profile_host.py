@@ -3495,9 +3495,6 @@ rret:
     ADD -8,SP
     MOV d1,(0,SP)
     MOV a1,(4,SP)
-    MOV (0x%x),d0
-    CMP 0,d0
-    BEQ tdone
     MOV (0x%x),d1
     CMP 0,d1
     BNE tset
@@ -3523,7 +3520,7 @@ tdone:
     MOV (4,SP),a1
     ADD 8,SP
     RET [],0
-    """ % (TAKE_ARM, TAKE_FLAG, SS_MODEL, TAKE_MODEL, SS_FOCUS, TAKE_FOCUS,
+    """ % (TAKE_FLAG, SS_MODEL, TAKE_MODEL, SS_FOCUS, TAKE_FOCUS,
            TAKE_FLAG, OUR_REQ, SS_FOCUS, SS_MODEL, SS_MODEL + 1, TAKE_ARM)).splitlines(), TAKE_CODE)
             rest = asm(("""
     ADD -8,SP
@@ -3588,11 +3585,6 @@ rclear:
     MOV.W 0x9001,d0
     MOV d0,(16,SP)
 key_not_s1release:
-    MOV (@SESSION@),d0
-    CMP 0,d0
-    BNE key_session
-    JMP mayberest
-key_session:
     MOV (@OUR_REQ@),a0
     CMP 0,a0
     BEQ key_try_slot

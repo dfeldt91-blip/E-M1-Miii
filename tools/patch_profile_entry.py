@@ -57,8 +57,8 @@ import modcore  # noqa: E402
 import patch_color_profile_common as common  # noqa: E402
 
 BASE = 0x60021020
-HOOK = 0x60E7E5F9
-HOOK_STOCK = bytes.fromhex("5808a015c951")
+HOOK = 0x60E7E505
+HOOK_STOCK = bytes.fromhex("a002c805cc")
 STOCK_15 = 0x60E7E5FF
 REPLAY = 0x60E7E64E
 EXIT = 0x60E7E704
@@ -66,6 +66,7 @@ SCREEN = 0x61EA04D8          # current screen request object (stock GUI global)
 ACTIVATE = 0x9004
 POST_EVENT = 0x60E7080F
 GROUP_DISPATCH = 0x60E7062D
+GETTER = 0x602CB8F4
 REGISTRY = 0x60E08E8B
 GROUP_TABLE = 0x61243ED8
 GROUP_INDEX = 6
@@ -100,7 +101,7 @@ def patch(main, shared=None):
     u32 = lambda a: struct.unpack_from("<I", img, off(a))[0]  # noqa: E731
 
     # ---- stock checks -----------------------------------------------------
-    check(img[off(HOOK):off(HOOK) + 6] == HOOK_STOCK,
+    check(img[off(HOOK):off(HOOK) + len(HOOK_STOCK)] == HOOK_STOCK,
           "entry site %#x differs from stock" % HOOK)
     ge = GROUP_TABLE + 12 * GROUP_INDEX
     check(u32(ge) == GROUP and u32(ge + 4) == RECORDS and u16(ge + 8) == RECORD_COUNT,
@@ -125,7 +126,7 @@ def patch(main, shared=None):
     for a, n, what in ((NEW_RECORDS, (RECORD_COUNT + 1) * 24, "records"),
                        (NEW_KEY_TABLE, (KEY_COUNT + 1) * 12, "key table")):
         check(set(img[off(a):off(a) + n]) == {0xFF}, "%s area %#x is not free" % (what, a))
-    stub_len = 0x60
+    stub_len = 0x80
     check(set(img[off(STUB):off(STUB) + stub_len]) == {0xFF}, "entry stub area is not free")
 
     # ---- relocated group-0x12 records (ours first; its key is unique) -----
@@ -145,33 +146,39 @@ def patch(main, shared=None):
     # ---- entry stub -------------------------------------------------------
     from patch_color_profile_editor import asm
     stub = asm([
-        "MOV (8,SP),d0",
-        "CMP 0x36,d0",
-        "BCS low",
-        "CMP 0x38,d0",
-        "BHI low",
+        # Hook after the stock SCP screen has handled INFO (0x60e7080f).
+        # The stock function continued only when d0 == 2; if not, take its
+        # original jump to 0x60e7e6e7.  If it was 2, check the actual Picture
+        # Mode setting 0x6f through the stock getter, so the trigger does not
+        # depend on 0x61ea0508 or the (8,SP) stack value.
+        "CMP.W 2,d0",
+        "BNE not2",
+        "MOV 0x6f,d0",
+        "CALL 0x%x,[d2,d3,a2,a3],20" % GETTER,
+        "ADD -0x36,d0",
+        "CMP 2,d0",
+        "BLS open",
+        "JMP 0x60e7e50c",
+        "not2:",
+        "JMP 0x60e7e6e7",
+        "open:",
         "MOV 0x12,d0",
         "MOV 0x%x,d1" % KEY,
         "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
-        # A failed dispatch (a0 = 0) must not clear the current screen object.
         "CMP 0,a0",
-        "BEQ replay",
+        "BEQ stock_cont",
         # install the request object as the current screen
         "MOV a0,(0x%x)" % SCREEN,
     ] + ([
         "MOV 1,d3",
         "MOV d3,(0x%x)" % shared["info_arm"],
     ] if shared and shared.get("info_arm") else []) + [
+        # Match the stock function's return frame (its movm + 112-byte locals).
         "MOV 4,d2",
         "MOV 7,a3",
         "RET [d2,d3,a2,a3],128",
-        "low:",
-        "CMP 0x15,d0",
-        "BEQ stock",
-        "replay:",
-        "JMP 0x%x" % REPLAY,
-        "stock:",
-        "JMP 0x%x" % STOCK_15,
+        "stock_cont:",
+        "JMP 0x60e7e50c",
     ], STUB)
     check(len(stub) <= stub_len, "entry stub does not fit")
     img[off(STUB):off(STUB) + len(stub)] = stub
