@@ -2724,3 +2724,26 @@ Final file: `out/E1399999.BIN` (copy of
 `+5`, DOWN clamped at `-5`, `-5` rendered, and the same clamps worked after
 clearing `0x61ea04d8` and `0x612f0c14` post-INFO; MENU and S1 exits were clean;
 no OSD errors or CPU faults.
+
+
+
+## 0x2102: direct INFO open without the nested 0x9032 key replay
+
+The 0x2101 camera result was: INFO reboots unless the user switches profiles and returns
+(about 1/4 success); when the editor opens, values change, live view
+updates, and the bars update properly; exiting can reboot/freeze.
+
+The INFO reboot is tied to POSTOPEN's synthetic zero-detent `0x9032`
+replay into `0x60cf9ba1` from the post-event hook at `0x60ce5a37`.  In 0x2102
+the replay is removed.  Instead, the post hook performs `TAKE` and then calls the
+stock OSD flush `0x60cfaec3` itself with the measured arguments (`d0=0, d1=0,
+a1=0x480`, stack height `0x300`).  The OSD manager pointer is captured at
+0x60cfaec3's prologue in `OSD_MGR` (`0x612f0c44`).  The 0x2101 clamp/OUR_REQ
+fix and the original 0x1872 entry hook at 0x60e7e5f9 are unchanged.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2102_info_no_replay.BIN`), version `0x2102` (2.1.0.2), sha256
+`1d83281c4d7120267740f22dab2d3cef0fd5480e8571792bb3615d835d4e1485`
+(two builds byte-identical).  Lab E139 passed: INFO opened directly with bars;
+UP/DOWN updated and clamped at +5/-5; RIGHT edited channel 1; MENU, S1 and INFO
+exits were clean; no OSD errors or CPU faults.
