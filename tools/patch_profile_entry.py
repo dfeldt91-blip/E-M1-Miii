@@ -57,8 +57,8 @@ import modcore  # noqa: E402
 import patch_color_profile_common as common  # noqa: E402
 
 BASE = 0x60021020
-HOOK = 0x60E7E505
-HOOK_STOCK = bytes.fromhex("a002c805cc")
+HOOK = 0x60E7E4E6
+HOOK_STOCK = bytes.fromhex("fca0d804ea61")
 STOCK_15 = 0x60E7E5FF
 REPLAY = 0x60E7E64E
 EXIT = 0x60E7E704
@@ -146,22 +146,26 @@ def patch(main, shared=None):
     # ---- entry stub -------------------------------------------------------
     from patch_color_profile_editor import asm
     stub = asm([
-        # Hook after the stock SCP screen has handled INFO (0x60e7080f).
-        # The stock function continued only when d0 == 2; if not, take its
-        # original jump to 0x60e7e6e7.  If it was 2, check the actual Picture
-        # Mode setting 0x6f through the stock getter, so the trigger does not
-        # depend on 0x61ea0508 or the (8,SP) stack value.
-        "CMP.W 2,d0",
-        "BNE not2",
+        # Entered at 0x60e7e4e6 (after the stock prologue, before the stock
+        # handler reads the current screen).  Only an INFO press with Picture
+        # Mode 0x6f = 0x36..0x38 is intercepted; every other call replays the
+        # displaced MOV (0x61ea04d8),a0 and continues stock at 0x60e7e4ec.
+        "CMP.W 0x9014,d0",
+        "BNE stock_replay",
         "MOV 0x6f,d0",
         "CALL 0x%x,[d2,d3,a2,a3],20" % GETTER,
         "ADD -0x36,d0",
         "CMP 2,d0",
         "BLS open",
-        "JMP 0x60e7e50c",
-        "not2:",
-        "JMP 0x60e7e6e7",
+        "stock_replay:",
+        "MOV (0x61ea04d8),a0",
+        "JMP 0x60e7e4ec",
         "open:",
+        # Let the focused SCP screen handle INFO as stock does, then install
+        # our editor request (the stock handler's return status is irrelevant).
+        "MOV (0x61ea04d8),a0",
+        "MOV a1,d1",
+        "CALL 0x60e7080f,[d2,d3,a2,a3],60",
         "MOV 0x12,d0",
         "MOV 0x%x,d1" % KEY,
         "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
@@ -173,18 +177,19 @@ def patch(main, shared=None):
         "MOV 1,d3",
         "MOV d3,(0x%x)" % shared["info_arm"],
     ] if shared and shared.get("info_arm") else []) + [
-        # Match the stock function's return frame (its movm + 112-byte locals).
+        # Match the stock function's return frame (magic + 112-byte locals).
         "MOV 4,d2",
         "MOV 7,a3",
         "RET [d2,d3,a2,a3],128",
         "stock_cont:",
-        "JMP 0x60e7e50c",
+        "JMP 0x60e7e4ec",
     ], STUB)
     check(len(stub) <= stub_len, "entry stub does not fit")
     img[off(STUB):off(STUB) + len(stub)] = stub
     img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
+    img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
 
-    print("  hook  %#x: 5-byte jmp %#x (stock 6th byte %#x left)" % (HOOK, STUB, img[off(HOOK) + 5]))
+    print("  hook  %#x: 5-byte jmp %#x (rest nop)" % (HOOK, STUB))
     print("  stub  %#x..%#x: PM 0x36..0x38 -> 0x%x(%#x, %#x)" %
           (STUB, STUB + len(stub), GROUP_DISPATCH, GROUP, KEY))
     print("  group 0x12 records %#x (%d) -> %#x (%d), record 0 = %s" %

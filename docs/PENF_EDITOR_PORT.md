@@ -2821,3 +2821,28 @@ sha256 `7d16831cc658b321ccc75b8dfe1b50297e1abbcf1ebcd778b0dc237bb94f9075`
 edited channel 1; MENU, S1 and INFO exited cleanly; clearing `0x61ea04d8` and
 `0x612f0c14` post-INFO still edited through `OUR_REQ`; no OSD errors or CPU
 faults.
+
+
+
+## 0x2001: intercept the SCP INFO handler at function body entry
+
+To remove every dependence on the stock `0x61ea0508` and `(8,SP)` branch, the
+entry hook is now at `0x60e7e4e6` (the first instruction after the stock SCP
+INFO handler's prologue, `MOV (0x61ea04d8),a0`).  The stub checks the incoming
+key event (`d0 == 0x9014`), calls the stock settings getter
+`0x602cb8f4(0x6f)` directly, and triggers `GROUP_DISPATCH(0x12, 0x13b2)` only
+when `0x6f` is `0x36..0x38`.  It does not read `(0x61ea0508)` or `(8,SP)`, and
+it does not depend on the stock handler's return value.  All other calls replay
+the displaced instruction and continue at `0x60e7e4ec`.
+
+The trigger path calls the focused screen's INFO handler first
+(`0x60e7080f`), then runs the group dispatcher, builder trampoline, `OUR_REQ`
+install, post-hook `TAKE`, and the stock-flush redraw.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2001_scp_entry_fix.BIN`), version `0x2001` (2.0.0.1), sha256
+`3f14f7caff398b574ac6ead6b1fea7c53ed6fe72bbc0c7307732ea387a5bcd8b`
+(two builds byte-identical).  Lab E139 passed: INFO opens
+`SS_REC/ID_ST_SETVAL` directly with bars; UP/DOWN clamp at +5/-5; MENU, S1 and
+INFO exits clean; a non-profile PM INFO press is left stock; no OSD errors or
+CPU faults.
