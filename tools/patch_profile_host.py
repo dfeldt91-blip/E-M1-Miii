@@ -450,6 +450,7 @@ INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event h
 REDRAW_ARM = 0x612F0C44     # edit key consumed: redraw after stock key replay
 S1_SYNTH = 0x612F0C48       # INFO exit synthesised an S1 down; translate its release to S1 up
 OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT changes)
+OSD_MGR = 0x612F0C20        # captured a0 of the stock OSD flush (for redraw)
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
 # Free hole of the lifted host code, after the ops builder (0x612e9d20, 641 B)
@@ -2916,8 +2917,10 @@ bars_done:
     BCS bars_draw_lean
     BRA bars_skip_lean
 bars_draw_lean:
+    CLR d0
+    MOV d0,(0x%x)
     CALL 0x%x,[d2,d3,a2,a3],0x24
-bars_skip_lean:""" % (DEST_VINFO, BARS_CODE))
+bars_skip_lean:""" % (DEST_VINFO, REDRAW_ARM, BARS_CODE))
         print("  lean bars UI: routine %#x (%d B), 2 rects/channel, no heap ops"
               % (BARS_CODE, len(bars_lean_code)))
         segs = ((1, 0, 6, 2), (6, 2, 2, 5), (6, 9, 2, 5), (1, 14, 6, 2),
@@ -3433,37 +3436,38 @@ redraw_s3:
     BEQ redraw_ok
     JMP.W rret
 redraw_ok:
-    # Hidden layer-1 buffer for the current double-buffer index.
-    MOV (0x61e8c2a4),d1
-    AND 3,d1
-    XOR 2,d1
-    ASL2 d1
-    ASL2 d1
-    MOV d1,a1
-    MOV 0x621f011c,a0
-    ADD a1,a0
-    MOV a0,(0x%x)
-    MOV a0,(0x%x)
-    CALL 0x%x,[d2,d3,a2,a3],0
-    CALL 0x%x,[],4
-    CALL 0x%x,[d2,d3,a2,a3],0x24
-    CALL 0x%x,[],4
-    MOV (0x%x),d0
-    LSR 4,d0
-    ADD 0xf,d0
-    AND 3,d0
-    OR 0x100,d0
-    MOVHU d0,(0x61e8c2a4)
+    ADD -8,SP
+    MOV 0x300,d0
+    MOV d0,(4,SP)
+    MOV (0x%x),a0
     CLR d0
-    CALL 0x%x,[d2,a2],92
+    CLR d1
+    MOV 0x480,a1
+    CALL 0x%x,[],0
+    ADD 8,SP
 rret:
     MOV (0x30,SP),d0
     MOV (0x34,SP),d1
     ADD 0x40,SP
     RET [],0
-    """ % (SESSION, OUR_REQ, VINFO, DEST_VINFO, CLEAR_CODE, 0x60844C49, BARS_CODE,
-           0x60844CBE, VINFO, 0x60CFB921)).splitlines())
+    """ % (SESSION, OUR_REQ, OSD_MGR, 0x60CFAEC3)).splitlines())
          if REDRAW_ON else 0)
+
+    # Capture the OSD manager pointer passed to the stock OSD flush so the
+    # post-event redraw can ask the stock flush path to draw the frame.
+    flush_stock = bytes.fromhex("cff0f8fee4")   # movm [d2,d3,a2,a3],(sp); add -28,sp
+    check(bytes(img[off(0x60CFAEC3):off(0x60CFAEC3) + len(flush_stock)]) == flush_stock,
+          "stock OSD flush prologue differs")
+    capture_flush = trap_asm(("""
+    MOV a0,(0x%x)
+    MOVM [d2,d3,a2,a3],(SP)
+    ADD -28,SP
+    JMP 0x60CFAEC8
+    """ % OSD_MGR).splitlines())
+    jmp_flush = asm(["JMP 0x%x" % capture_flush], 0x60CFAEC3)
+    check(len(jmp_flush) == 5, "OSD flush hook jump is not 5 bytes")
+    img[off(0x60CFAEC3):off(0x60CFAEC3) + 5] = jmp_flush
+    print("  OSD flush capture: 0x60cfaec3 -> %#x, manager word %#x" % (capture_flush, OSD_MGR))
 
     # ---- key dispatch into the lifted editor (combined build) ------------
     # The hook keeps the stock CALL's 7-byte shape and return frame, so the

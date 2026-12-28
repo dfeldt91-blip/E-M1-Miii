@@ -2754,3 +2754,34 @@ Lab verification (E139, `--nvram off --osd-errors fail`):
 - After clearing `0x61ea04d8` and `0x612f0c14` post-INFO, editing and redraw
   continue through `OUR_REQ`.
 - No OSD errors, no CPU faults; the normal runs make no pokes.
+
+
+
+## 0x1903: stock-flush redraw from the post hook
+
+The 0x1902 custom draw batch from the post hook still did not display on the
+camera.  The 0x1903 build instead captures the OSD manager pointer passed to
+the stock OSD flush (`0x60cfaec3`) in `OSD_MGR` (`0x612f0c20`) with a 5-byte
+JMP at the flush prologue, and `REDRAW` calls the stock flush itself with the
+measured arguments (`d0=0, d1=0, a1=0x480`, stack height `0x300`).  The stock
+flush runs the shim and draws the bars through the same path the stock firmware
+uses; `REDRAW` no longer opens its own draw batch or calls `gpiUpdateDisplay`
+directly.  The shim clears `REDRAW_ARM` when it actually draws layer-1 bars, so
+the post hook only calls the fallback flush when the stock key replay did not
+draw.
+
+The post hook still does not replay the synthetic zero-detent `0x9032` key on
+INFO (the suspected INFO reboot path); it runs `TAKE` and requests the stock
+flush.  `OUR_REQ` (`0x612f0c4c`), written by the builder trampoline, is used by
+the key stub, `TAKE`/`REST`, the shim, the bar routine and the redraw.  The
+32-bit clamp, `-5` rendering, signed branch fix, and layer argument `1` from
+0x1902 remain.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_1903_stockflush_fix.BIN`), version `0x1903` (1.9.0.3), sha256
+`e97215a8b3433e6a66ef24d0a90a62a2b5dfd6a90c05a559813144c6258c85f0`
+(two builds byte-identical).  Lab E139 passed: first INFO opened the editor and
+displayed the bars; UP/DOWN updated and clamped at `+5`/`-5`; `-5` rendered;
+RIGHT edited channel 1; MENU, S1 and INFO exits were clean; clearing
+`0x61ea04d8`/`0x612f0c14` post-INFO still edited through `OUR_REQ`; no OSD
+errors or CPU faults.
