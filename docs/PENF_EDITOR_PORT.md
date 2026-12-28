@@ -2886,3 +2886,25 @@ Final file: `out/E1399999.BIN` (copy of
 bars; UP/DOWN updated and clamped at +5/-5; LEFT/RIGHT selected channels;
 MENU, S1 and INFO exits ran; clearing 0x61ea04d8/0x612f0c14 post-INFO still
 edited; no OSD errors or CPU faults.
+
+
+
+## 0x2204: defer the stock-palette draw; no GPISetPalette on INFO
+
+The 0x2203 camera report was: first INFO after another button still reboots,
+then after reboot the editor opens and edits work, shutter exits to live view
+and a photo can be taken, but pressing INFO to re-enter reboots.  This keeps
+the proven 0x2200 stock handler call but removes the `GPISetPalette` call from
+the INFO path entirely.  The deferred hook at 0x60ce5a78 scans the stock
+layer-1 palette (the same scan the shim uses) to choose an opaque colour, then
+calls `REDRAW` (`gpiUpdateDisplay`).  The first INFO frame is white using the
+stock palette; no palette transaction runs during INFO or edit.  `PAL_CODE`
+remains available but is not called in the direct path.
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2204_stock_palette.BIN`), version `0x2204`, sha256
+`996cc8fcea478e44ad869642b5feedc9576facdaebfdd70f308f56b1492a0730`
+(two builds byte-identical).  Lab E139 passed: INFO opened with white bars;
+UP/DOWN clamped at +5/-5; LEFT/RIGHT selected channels; MENU, S1 and INFO
+exits ran; clearing 0x61ea04d8/0x612f0c14 still allowed editing through
+`OUR_REQ`; no OSD errors or CPU faults.
