@@ -3039,3 +3039,14 @@ OM-Emu E139 (`--osd-errors fail`): Color Profile 1 appears in the Picture Mode p
 - Runtime SCP-object readback (`scp_obj = 0x61b0f100` in OM-Emu) at +0x7c..+0x86 (the six tone-cell setting IDs written by 0x60e07844 at `(12,sp)+0x24..` where `(12,sp)=scp_obj+0x58`) was `80 0c 80 0c 80 0c 80 0c 80 0c 80 0c`, i.e. all six are already 0x0c80. Slot 20's three-circle display is the slot-20 renderer for 0x0c80, not a 0x007A table value.
 - OM-Emu observations on the clean 6-slot slate: focus reaches rows 18..23; slots 22 and 23 draw `--`; slot 20 draws the slot-20 tone icon; slots 18/19/21 render blank and did not show a visible highlight. The stock 4-item 0x386 page remains for selector-cell OK. This build is the deterministic 0x2402 baseline for the further SCP-renderer work.
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2402_clean_cells.BIN`), version `0x2402`, sha256 `bdca6e7eacb5257127596ebe6ab3c01b4392dfbc3d0dedd97e6c0556d04412d1` (two builds identical).
+
+
+
+## 0x2500: repurpose Picture Mode 7 (i-Enhance) as Color Profile
+`--clean` now applies only:
+- `patch_color_profile_defaults.py` with ONOFFs forced on and the one-shot entry sync (the defaults stub is PM-independent).
+- `patch_profile_modes.patch_pm7()`: sets stock Picture Mode list entry 0 (`0x604bc4f4`) from pipeline `7` to pipeline `11` (Color Profile); keeps the stock 26-entry validator list and 26-entry alt list in place; replaces PM 7's display SIDs `0x91`/`0xca9` with `0xabd` in the PM name table (`0x612cfe70`), cell-name table (`0x611f2454`) and picker text list (`0x611ec244`).
+No SCP tone tables, `0x60e07f06`, `0x611d61e8`, `0x60e7e4e6` or `0x60e7ea90` are modified.
+Runtime diff from stock is 7 runs / 441 bytes: the defaults stub and its two hooks, the PM7 pipeline byte, and three 2-byte SID changes.
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2500_pm7.BIN`), version `0x2500`, sha256 `79b9247a420f8323f74dc3fc31cc147d4af3c247737e0aa10a156cc9a4ad7ece` (two builds byte-identical).
+OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture Mode picker shows Color Profile 1 on the SCP; the stock tone cells draw and highlight normally as focus moves down through Sharpness, Saturation, Effect, etc.; OK and INFO cause no crashes, and MENU exits cleanly.

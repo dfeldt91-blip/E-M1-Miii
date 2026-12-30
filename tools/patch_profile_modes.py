@@ -552,6 +552,50 @@ def verify(main):
              "/".join(str(PROFILE_PIPE[g]) for g in NEW_GUI)))
 
 
+
+def patch_pm7(main):
+    """v0x2500 in-place repurpose of PM 7 (i-Enhance) as Color Profile (pipeline 11).
+    No tables are relocated and no new Picture Mode value is added."""
+    m = bytearray(main)
+    off = lambda a: a - BASE  # noqa: E731
+    # 1. Picture Mode validator main list: PM 7 entry is index 0.
+    alt = list(struct.unpack_from("<%dI" % N_STOCK, m, off(ALT)))
+    check(alt[0] == 0x7, "stock Picture Mode alt list does not start with 7")
+    e = off(LIST)
+    check(struct.unpack_from("<I", m, e)[0] == 0x7,
+          "stock Picture Mode list entry 0 is not PM 7")
+    check(all(x == 0 for x in struct.unpack_from("<15I", m, e + 4)),
+          "stock PM 7 entry has unexpected fields")
+    struct.pack_into("<I", m, e, 11)       # pipeline 11 = Color Profile
+    print("  PM 7 pipeline: 7 (i-Enhance) -> 11 (Color Profile)")
+    # 2. PM display names in blob B: replace i-Enhance SIDs with 0xABD.
+    csz = struct.unpack_from("<I", m, BLOB_B_OFF + 16)[0]
+    g = bytearray(olycompress.unpack(m, BLOB_B_OFF))
+    check(olycompress.pack(bytes(g)) == bytes(m[BLOB_B_OFF + 32:BLOB_B_OFF + 32 + csz]),
+          "blob B does not recompress identically")
+    def go(a):
+        return a - BLOB_B
+    check(struct.unpack_from("<2I", g, go(NAME_TABLE)) == (0x7, 0x91),
+          "PM name table row 0 is not i-Enhance")
+    struct.pack_into("<I", g, go(NAME_TABLE) + 4, 0xABD)
+    check(struct.unpack_from("<2I", g, go(CELL_TAB)) == (0x7, 0xCA9),
+          "PM cell name row 0 is not i-Enhance")
+    struct.pack_into("<I", g, go(CELL_TAB) + 4, 0xABD)
+    v, typ, sid, cond = struct.unpack_from("<IHHI", g, go(TEXT_B))
+    check((v, typ, sid) == (0x7, 4, 0x91), "picker text row 0 is not i-Enhance")
+    struct.pack_into("<H", g, go(TEXT_B) + 6, 0xABD)
+    cg = olycompress.pack(bytes(g))
+    check(len(cg) <= (BLOB_END - BASE) - (BLOB_B_OFF + 32), "blob B does not fit")
+    old_end = BLOB_B_OFF + 32 + csz
+    m[BLOB_B_OFF + 32:BLOB_B_OFF + 32 + len(cg)] = cg
+    if len(cg) < csz:
+        m[BLOB_B_OFF + 32 + len(cg):old_end] = b"\xff" * (old_end - BLOB_B_OFF - 32 - len(cg))
+    struct.pack_into("<I", m, BLOB_B_OFF + 16, len(cg))
+    check(olycompress.unpack(bytes(m), BLOB_B_OFF) == bytes(g),
+          "recompressed blob B does not decode to the edit")
+    print("  PM 7 names: i-Enhance 0x91/0xca9 -> Color Profile 0x%x" % 0xABD)
+    return bytes(m)
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)

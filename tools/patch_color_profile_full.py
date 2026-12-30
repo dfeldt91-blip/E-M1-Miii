@@ -599,17 +599,16 @@ def clean_tone_cells(main):
 
 
 def build_clean(main):
-    """Clean Color Profile slate (0x2400):
+    """Clean Color Profile slate (v0x2500):
     - native Color Profile engine defaults: 0x386 -> 0x38d..0x398 sync and
       the 3 ONOFF settings forced on;
-    - Picture Mode registration only (0x36 = Color Profile, default ring/list);
+    - repurpose stock Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11)
+      in place, with its display name set to 0xABD ("Color Profile 1");
     - SCP tone tables 18..23, SCP code and the lifted PEN-F UI are left stock.
     Returns the patched main block.
     """
     main = defaults.patch(main, True, True)
-    main = modes.patch_main(main)
-    modes.verify(main)
-    main = clean_tone_cells(main)
+    main = modes.patch_pm7(main)
     return main
 
 
