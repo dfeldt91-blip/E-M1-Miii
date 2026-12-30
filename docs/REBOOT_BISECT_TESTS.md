@@ -47,3 +47,32 @@ OM-Emu status: T1, T2, T3 and T5 boot and run under
 `--cpu-faults strict --osd-errors fail` with no CPU faults or OSD errors.
 T4 was rebuilt after the same change and compiles deterministically.
 The camera results are still required to choose the failing stage.
+
+## INFO bisect series (CP_SCPOK_MODE=off, CP_INFO_MODE=...)
+
+Camera result on v2700: Saturation cell OK is safe (stock page), but pressing **INFO in the SCP Picture Mode picker** still reboots.
+These builds keep the Saturation cell stock and vary only the INFO hook at `0x60e7e4e6`.
+
+Camera steps:
+
+1. Power on, OK to SCP, navigate to Picture Mode, OK to the Picture Mode picker.
+2. Select Color Profile (PM 7) and press INFO.
+3. Record whether the camera reboots, does nothing, or opens the editor.
+
+| Build | `CP_INFO_MODE` | SHA-256 | Isolates |
+|---|---|---|---|
+| `out/reboot_tests/E1399999_v2710.bin` | `off` | `d2d4a691db24519124c9beb71c95faa4545b99661c2c3ec5954ec700bbb94a38` | No INFO hook (stock INFO) |
+| `out/reboot_tests/E1399999_v2711.bin` | `hook` | `3ace43bd573800aebabdaf7275e19c8628f5edcd6cd0442f1e2e104ee4778e32` | INFO hook + getter(0x6f) + return only |
+| `out/reboot_tests/E1399999_v2712.bin` | `dispatch` | `d875dcee66a022a0593987bcb4e1e13cb779bf721356d875be3d48a072faf458` | + `GROUP_DISPATCH(0x12, 0x13b2)` only |
+| `out/reboot_tests/E1399999_v2713.bin` | `builder` | `c40fb38e5c9ca1514230d7fc110eda0f5cbe65ad90c8a22f8adfdc9bfa2560c5` | + `OPEN_HELPER` (group dispatch + builder + SESSION), no draw |
+| `out/reboot_tests/E1399999_v2714.bin` | `full` | `398b006c96a14c419d78f2ce6a7e099e09e87424fd169e90a250e34f809cc62a` | Full INFO open + `INFO_ARM` + deferred `PAL_CODE` + `REDRAW` |
+
+Decision tree:
+
+- v2710 reboots: stock INFO handling or another included stage is the cause.
+- v2711 reboots: the `0x60e7e4e6` stub, its stack frame, or returning to `0x60e7e4ec` is the cause.
+- v2712 reboots: `GROUP_DISPATCH(0x12, 0x13b2)` / lifted factory / gate `0x612d81d3` is the cause.
+- v2713 reboots: `shared["builder"]` or host container construction is the cause.
+- v2714 reboots: the deferred `PAL_CODE` / `REDRAW` / OSD draw path is the cause.
+
+All five builds boot and pass OM-Emu `--cpu-faults strict --osd-errors fail`; camera results are required to identify the failing stage.

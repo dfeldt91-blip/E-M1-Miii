@@ -97,6 +97,7 @@ OPEN_HELPER = 0x612E4F00
 SCP_OK_STUB = 0x612E4F80
 AUTO_OPEN = 0x612F0C18
 SCPOK_MODE = os.environ.get("CP_SCPOK_MODE", "full")
+INFO_MODE = os.environ.get("CP_INFO_MODE", "full")
 
 
 def check(cond, msg):
@@ -157,10 +158,7 @@ def patch(main, shared=None):
 
     # ---- entry stub -------------------------------------------------------
     from patch_color_profile_editor import asm
-    stub = asm([
-        # SCP INFO handler body entry (after its prologue).  INFO (0x9014) on
-        # Picture Mode 0x6f = Color Profile 1/2/3 (0x36..0x38) constructs the
-        # 0x13b2 request, installs it, sets SESSION, and arms the post hook.
+    stub_lines = [
         "CMP.W 0x9014,d0",
         "BNE stock_replay",
         "MOV (0x%x),d1" % EXIT_GUARD,
@@ -180,36 +178,52 @@ def patch(main, shared=None):
         "MOV (24,SP),a1",
         "ADD 28,SP",
         "CMP 7,d1",
-        "BEQ open",
-        "stock_replay:",
-        "MOV (0x61ea04d8),a0",
-        "JMP 0x60e7e4ec",
+        "BNE stock_replay",
+    ]
+    if INFO_MODE == "hook":
+        stub_lines += ["JMP info_ret"]
+    elif INFO_MODE == "dispatch":
+        stub_lines += [
+            "MOV 0x12,d0",
+            "MOV 0x%x,d1" % KEY,
+            "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
+            "JMP info_ret",
+        ]
+    # The open block is always emitted (INFO_MODE hook/dispatch jump past it);
+    # wire_builder expects its INSTALL_STORE.
+    stub_lines += [
         "open:",
         "MOV 0x12,d0",
         "MOV 0x%x,d1" % KEY,
         "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
         "CMP 0,a0",
         "BEQ stock_cont",
-        # install the request object as the current screen; wire_builder
-        # replaces this store with the builder trampoline, which also saves
-        # OUR_REQ.
         "MOV a0,(0x%x)" % SCREEN,
-    ] + ([
-        "MOV 1,d0",
-        "MOV d0,(0x%x)" % SESSION,
-        "MOV d0,(0x%x)" % shared["info_arm"],
-    ] if shared and shared.get("info_arm") else []) + [
+    ]
+    if INFO_MODE in ("builder", "full") and shared and shared.get("info_arm"):
+        if INFO_MODE == "builder":
+            stub_lines += ["MOV 1,d0", "MOV d0,(0x%x)" % SESSION]
+        else:
+            stub_lines += ["MOV 1,d0", "MOV d0,(0x%x)" % SESSION,
+                            "MOV d0,(0x%x)" % shared["info_arm"]]
+    stub_lines += [
+        "info_ret:",
         "CLR d0",
         "MOV 4,d2",
         "MOV 7,a3",
         "RET [d2,d3,a2,a3],128",
+        "stock_replay:",
+        "MOV (0x61ea04d8),a0",
+        "JMP 0x60e7e4ec",
         "stock_cont:",
         "JMP 0x60e7e4ec",
-    ], STUB)
+    ]
+    stub = asm(stub_lines, STUB)
     check(len(stub) <= stub_len, "entry stub does not fit")
     img[off(STUB):off(STUB) + len(stub)] = stub
-    img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
-    img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
+    if INFO_MODE != "off":
+        img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
+        img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
 
     if SCPOK_MODE != "off" and shared and shared.get("builder") and shared.get("fake_parent") and shared.get("info_arm"):
         # Real Slot-20 OK path: 0x60e7ea89 CALL 0x60e7062d.  On PM 7 and
