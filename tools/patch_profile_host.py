@@ -447,6 +447,7 @@ CLEAR_FLAG = 0x612F0C44       # MENU pressed: clear the overlay on the next live
 INFO_ARM = 0x612F0C40       # editor request installed by SCP INFO; post-event hook opens it
 DRAW_ARM = 0x612F0C48       # post-INFO draw deferred to the end of the GUI event
 OUR_REQ = 0x612F0C4C        # our saved editor request pointer (survives REQ_SLOT clears)
+AUTO_OPEN = 0x612F0C18     # SCP Slot-20 OK: open the editor after the stock state update
 WHEEL_ART_X = 440          # 240x240 in the PEN-F 256x256 surface at (432,112)
 WHEEL_ART_Y = 120
 # Free hole of the lifted host code, after the ops builder (0x612e9d20, 641 B)
@@ -3202,6 +3203,9 @@ done:
                 img[off(base):off(base) + len(chunk)] = chunk
         check(not rem, "glyph data does not fit its windows")
     struct.pack_into("<III", img, off(LAST_REQ), 0, 0, 0)
+    check(set(img[off(AUTO_OPEN):off(AUTO_OPEN) + 4]) == {0xFF},
+          "auto-open state word at %#x is not free" % AUTO_OPEN)
+    struct.pack_into("<I", img, off(AUTO_OPEN), 0)
     if TAKEOVER_ON:
         # SS takeover words (TAKE_MODEL/FOCUS/FLAG/ARM): runtime-written, start 0.
         check(set(img[off(TAKE_MODEL):off(TAKE_ARM) + 4]) == {0xFF},
@@ -3832,6 +3836,16 @@ replay:
                 deferred_code = asm(("""
         MOV (0x%x),d0
         CMP 0,d0
+        BEQ auto_done
+        CLR d0
+        MOV d0,(0x%x)
+        MOV d0,(0x%x)
+        CALL 0x%x,[],0
+        MOV 1,d0
+        MOV d0,(0x%x)
+    auto_done:
+        MOV (0x%x),d0
+        CMP 0,d0
         BEQ no_draw
         CLR d0
         MOV d0,(0x%x)
@@ -3856,7 +3870,7 @@ replay:
     no_draw:
         MOV (0x61e8bee0),d0
         JMP 0x60ce5a7e
-        """ % (DRAW_ARM, DRAW_ARM, PAL_CODE, redraw)).splitlines(), POST_STUB + 0x40)
+        """ % (AUTO_OPEN, AUTO_OPEN, WHEEL_PAL_DONE, 0x612E4F00, DRAW_ARM, DRAW_ARM, DRAW_ARM, PAL_CODE, redraw)).splitlines(), POST_STUB + 0x40)
                 check(POST_STUB + len(post_code) <= POST_STUB + 0x40,
                       "post-event routine overlaps the deferred draw")
                 check(POST_STUB + 0x40 + len(deferred_code) <= POST_STUB_END,

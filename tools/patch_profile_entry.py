@@ -95,6 +95,7 @@ SCP_OK_BACK = 0x60E7EA90
 SCP_OK_EPILOGUE = 0x60E7EAA4                    # ADD 400,sp; RET [d2,a2],8
 OPEN_HELPER = 0x612E4F00
 SCP_OK_STUB = 0x612E4F80
+AUTO_OPEN = 0x612F0C18
 
 
 def check(cond, msg):
@@ -216,6 +217,45 @@ def patch(main, shared=None):
         # Saturation/class-0x42 record.  The entry stub builds the host
         # container through wire_builder's 0x612e63c0 trampoline and returns
         # with its own frame.
+        open_code = asm([
+            "ADD -32,SP",
+            "MOV d1,(4,SP)",
+            "MOV d2,(8,SP)",
+            "MOV d3,(12,SP)",
+            "MOV a0,(16,SP)",
+            "MOV a1,(20,SP)",
+            "MOV a2,(24,SP)",
+            "MOV a3,(28,SP)",
+            "MOV 0x12,d0",
+            "MOV 0x%x,d1" % KEY,
+            "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
+            "CMP 0,a0",
+            "BEQ open_done",
+            "MOV a0,(0x%x)" % shared["our_req"],
+            "MOV 0,d0",
+            "MOV 0,d1",
+            "MOV 0x%x,a0" % shared["fake_parent"],
+            "CALL 0x%x,[d2,d3],12" % shared["builder"],
+            "MOV (0x%x),a0" % shared["our_req"],
+            "MOV a0,(0x%x)" % SCREEN,
+            "MOV 1,d0",
+            "MOV d0,(0x%x)" % SESSION,
+        "open_done:",
+            "MOV (4,SP),d1",
+            "MOV (8,SP),d2",
+            "MOV (12,SP),d3",
+            "MOV (16,SP),a0",
+            "MOV (20,SP),a1",
+            "MOV (24,SP),a2",
+            "MOV (28,SP),a3",
+            "ADD 32,SP",
+            "RET [],0",
+        ], OPEN_HELPER)
+        check(set(img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)]) == {0xFF},
+              "open helper area %#x is not free" % OPEN_HELPER)
+        check(OPEN_HELPER + len(open_code) <= SCP_OK_STUB,
+              "open helper overlaps the SCP OK stub")
+        img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)] = open_code
         scp_ok_code = asm([
             "CMP.W 0x7A,d1",
             "BEQ scp_ok_match",
@@ -232,10 +272,8 @@ def patch(main, shared=None):
             "ADD 24,SP",
             "CMP 7,d0",
             "BNE scp_ok_stock",
-            "MOV.W 0x9014,d0",
-            "MOV 0,a1",
-            "CALL 0x60e7e4e1,[],0",
-            "JMP 0x60e7ea90",
+            "MOV 1,d0",
+            "MOV d0,(0x%x)" % AUTO_OPEN,
         "scp_ok_stock:",
             "MOV 0x12,d0",
             "CALL 0x60e7062d,[d2,d3,a2,a3],52",
