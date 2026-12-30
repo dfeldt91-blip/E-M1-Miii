@@ -3019,3 +3019,15 @@ Slot 18 (0x387) and Slot 22 (0x69) remain as in 0x2309.
 The Slot-22 view-slot fix in STUB22 (view slot 0x16 instead of 0x14) and active-gate stub at 0x60e07f06 -> 0x612e4ec0 are kept.
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_230a_scp_ok_fix.BIN`), version `0x230a`, sha256 `e673290a01dfffd7654cfee304e4e37d3240e95889bcdf29da05617e4f4d6578` (two builds byte-identical).
 OM-Emu E139: verify_scp() passes; Slot 20 OK hits the new builder trampoline 0x612e4f00, opens the 13-row editor, edits row 1 and REDRAWs, and MENU exits to the shooting menu; state after OK was 0x04071300 (major 0x04, direct byte 0x07).
+
+
+
+## 0x2400: clean Color Profile SCP slate
+
+Added `--clean` to `tools/patch_color_profile_full.py`.  In clean mode the build applies only:
+- `patch_color_profile_defaults.py` with ONOFFs forced on and the one-shot entry sync enabled (native engine only);
+- `patch_profile_modes.py` with its default `NEW_GUI = [0x36]` (PM 54 = Color Profile 1 only; no 0x37/0x38).
+No `patch_profile_host.py`, `patch_color_profile_editor.py`, `patch_profile_entry.py`, `patch_profile_scp_cells.py`, `patch_profile_pictures.py`, `patch_color_profile_common.py`, `patch_color_profile_wheel.py` or `patch_profile_icons.py` stage runs.
+All six SCP tone tables remain byte-identical to stock; the SCP template, title map, direct-function list and all SCP hooks are stock.  No 0x60e07f06/0x612e6300/0x612e63c0/0x612e4f00/0x60e7e4e6/0x60e7ea90 code is present.
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2400_clean.BIN`), version `0x2400`, sha256 `116c3c97f8660148e462d828984fcee2cc8159171dc2d3c473d8f1f3df219865` (two builds byte-identical).
+OM-Emu E139 (`--osd-errors fail`): Color Profile 1 appears in the Picture Mode picker; SCP shows Color Profile 1 and the six tone cells draw their stock "--" placeholders; INFO and OK produce no crashes/reboots.

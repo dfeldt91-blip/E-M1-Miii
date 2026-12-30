@@ -4,6 +4,7 @@ patch_color_profile_full.py - the combined Color Profile build for the E-M1 Mark
 
   python3 tools/patch_color_profile_full.py IN.BIN OUT.BIN --donor PENF.BIN
                                                 [--onoff] [--no-entry] [--version 0x1600]
+  python3 tools/patch_color_profile_full.py IN.BIN OUT.BIN --clean [--version 0x2400]
 
 Applies the Color Profile stages in one fixed order to one image and writes the
 container once (docs/PENF_EDITOR_PORT.md 4ad):
@@ -508,9 +509,24 @@ def build_main(main, donor, onoff=False, with_entry=True, donor_fw=None,
     return main, shared
 
 
+def build_clean(main):
+    """Clean Color Profile slate (0x2400):
+    - native Color Profile engine defaults: 0x386 -> 0x38d..0x398 sync and
+      the 3 ONOFF settings forced on;
+    - Picture Mode registration only (0x36 = Color Profile, default ring/list);
+    - SCP tone tables 18..23, SCP code and the lifted PEN-F UI are left stock.
+    Returns the patched main block.
+    """
+    main = defaults.patch(main, True, True)
+    main = modes.patch_main(main)
+    modes.verify(main)
+    return main
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
-    if len(args) < 2 or "--donor" not in argv:
+    clean = "--clean" in argv
+    if len(args) < 2 or (not clean and "--donor" not in argv):
         print(__doc__)
         return 1
     src, dst = args[0], args[1]
@@ -523,23 +539,31 @@ def main(argv):
         sys.exit("refusing to patch: %s" % e)
     blocks = olyfw.unpack_blocks(fw)
     check(all(b["stored"] == b["calc"] for b in blocks), "input has a bad block checksum")
-    donor_fw = olyfw.read(argv[argv.index("--donor") + 1])
-    dblocks = olyfw.unpack_blocks(donor_fw)
-    check(all(b["stored"] == b["calc"] for b in dblocks), "donor has a bad block checksum")
-    check(dblocks[0]["info"]["model"] == 0x1220 and dblocks[0]["info"]["version"] == 0x3101,
-          "donor is not the PEN-F 3.1 firmware")
-    donor = (dblocks[0]["plain"], dblocks[1]["plain"])
+    if clean:
+        donor = None
+    else:
+        donor_fw = olyfw.read(argv[argv.index("--donor") + 1])
+        dblocks = olyfw.unpack_blocks(donor_fw)
+        check(all(b["stored"] == b["calc"] for b in dblocks), "donor has a bad block checksum")
+        check(dblocks[0]["info"]["model"] == 0x1220 and dblocks[0]["info"]["version"] == 0x3101,
+              "donor is not the PEN-F 3.1 firmware")
+        donor = (dblocks[0]["plain"], dblocks[1]["plain"])
 
     check(len(blocks) > 1 and blocks[1]["info"]["type"] == "OE",
           "second block is not the E-M1 III resource block")
-    new_main, shared = build_main(blocks[0]["plain"], donor, onoff, with_entry)
-    # The pictures stage also edits the resource block (creator icon stub
-    # descriptors in block 1's bitmap record).  The full tool used to write
-    # block 0 only; block 1 is rebuilt through the same build_block path so its
-    # checksum is recomputed like the container's other blocks.
-    new_res = pictures.patch_block1(blocks[1]["plain"])
-    print("  resource block 1: creator icons rebound, sha256 %s"
-          % hashlib.sha256(new_res).hexdigest()[:16])
+    if clean:
+        new_main = build_clean(blocks[0]["plain"])
+        new_res = blocks[1]["plain"]
+        print("  clean Color Profile build: modes + defaults only; no host/editor/entry/SCP hooks")
+    else:
+        new_main, shared = build_main(blocks[0]["plain"], donor, onoff, with_entry)
+        # The pictures stage also edits the resource block (creator icon stub
+        # descriptors in block 1's bitmap record).  The full tool used to write
+        # block 0 only; block 1 is rebuilt through the same build_block path so its
+        # checksum is recomputed like the container's other blocks.
+        new_res = pictures.patch_block1(blocks[1]["plain"])
+        print("  resource block 1: creator icons rebound, sha256 %s"
+              % hashlib.sha256(new_res).hexdigest()[:16])
     ver = int(argv[argv.index("--version") + 1], 0) if "--version" in argv else None
     out = bytearray()
     for i, b in enumerate(blocks):
@@ -557,11 +581,12 @@ def main(argv):
     check(again[1]["plain"] == new_res, "written block 1 differs from the built block")
     with open(dst, "wb") as fh:
         fh.write(out)
-    print("  shared services: facade getter %#x, shims %s, OlyApi %s" %
-          (shared["facade_getter"],
-           " ".join("%#x->%#x" % kv for kv in sorted(shared["shims"].items())),
-           " ".join("%#x@%#x" % kv for kv in sorted(shared["oapi"].items()))))
-    print("  declared conflicts (blob-B tail): " + " ".join(CONFLICTS))
+    if not clean:
+        print("  shared services: facade getter %#x, shims %s, OlyApi %s" %
+              (shared["facade_getter"],
+               " ".join("%#x->%#x" % kv for kv in sorted(shared["shims"].items())),
+               " ".join("%#x@%#x" % kv for kv in sorted(shared["oapi"].items()))))
+        print("  declared conflicts (blob-B tail): " + " ".join(CONFLICTS))
     print("wrote %s  sha256 %s  (not camera-tested)" % (dst, hashlib.sha256(out).hexdigest()))
     return 0
 
