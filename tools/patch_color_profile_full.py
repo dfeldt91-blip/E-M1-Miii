@@ -170,7 +170,7 @@ STOCK_DF_LIST = scp.DF_LIST   # 0x61240310, before patch_scp overrides it
 # route 0x17 (Gradation editor).  The 0x7a record is not appended - the SCP
 # tool rewrites the copied one to {0x7a,0x1b,0x13b2,0x93,0,0} when the 0x13b2
 # editor entry record is in the list (it always is in the combined build).
-SCP_BINDINGS = ((18, 0x36, 0x386), (20, 0x36, 0x7A))
+SCP_BINDINGS = ((18, 0x36, 0x386), (18, 0x37, 0x386), (18, 0x38, 0x386), (19, 0x36, 0x7A), (19, 0x37, 0x7A), (19, 0x38, 0x7A))
 SCP_DF_ADD = ((0x386, 0x1B),)
 
 # patch_color_profile_wheel.py is generic: it writes the -23 (Monochrome) and

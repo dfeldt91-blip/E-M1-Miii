@@ -98,7 +98,11 @@ SLOTS = {18: (0x611D6500, 9), 19: (0x611D6578, 9), 20: (0x611D65F0, 9),
 # slot 18 (Sharpness cell) -> Color Profile 1/2/3 selector (0x386)
 # slot 19 (Contrast cell)  -> Color Profile Editor entrance (0x7A -> 0x13B2)
 BINDINGS = ((18, 0x36, 0x386),
-            (20, 0x36, 0x7A))
+            (18, 0x37, 0x386),
+            (18, 0x38, 0x386),
+            (19, 0x36, 0x7A),
+            (19, 0x37, 0x7A),
+            (19, 0x38, 0x7A))
 GRAD_STOCK = ((7, 0x12A, 0), (3, 0x80, 0), (0x11, 0x372, 0), (0xC, 0x1CC, 0))
 GRAD_REF, GRAD_REF_STOCK = 0x60E07BE2, bytes.fromhex("fcd00068 1d61")   # ADD 0x611d6800,a0
 GRAD_REF_NEW = bytes.fromhex("fcd0004a 2e61")                          # ADD 0x612e4a00,a0
