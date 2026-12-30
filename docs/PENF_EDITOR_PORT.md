@@ -3050,3 +3050,13 @@ No SCP tone tables, `0x60e07f06`, `0x611d61e8`, `0x60e7e4e6` or `0x60e7ea90` are
 Runtime diff from stock is 7 runs / 441 bytes: the defaults stub and its two hooks, the PM7 pipeline byte, and three 2-byte SID changes.
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2500_pm7.BIN`), version `0x2500`, sha256 `79b9247a420f8323f74dc3fc31cc147d4af3c247737e0aa10a156cc9a4ad7ece` (two builds byte-identical).
 OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture Mode picker shows Color Profile 1 on the SCP; the stock tone cells draw and highlight normally as focus moves down through Sharpness, Saturation, Effect, etc.; OK and INFO cause no crashes, and MENU exits cleanly.
+
+
+## 0x2600: native E-M1 III 12-bar overlay (no lifted PEN-F host)
+- `tools/patch_color_profile_native.py` builds the PM 7 Color Profile editor using native E-M1 OSD calls only; no 0x13B2/class-0x93 request, no builder, no raw writes to 0x61e8c2a4.
+- Slot 20 OK is intercepted at 0x60e7ea89: for focused cell 0x129 and PM 7 the stub initializes the native cache (settings 0x38d..0x398), sets FLAG, sets SKIP_OK, and returns through the SCP handler epilogue; it never opens the stock Saturation page.
+- The native OSD hook at 0x60cfaf21 appends to the stock OSD batch: clears the layer-1 target with transparent 0x7f, draws the 12 hue bars and 7-segment values from the cached settings, and adds the active underline. It does not touch 0x61e8c2a4.
+- Keys are handled in the post-event hook at 0x60ce5a37: LEFT/RIGHT moves SEL 0..11, UP/DOWN/dials edit 0x38d+SEL (-5..+5) through 0x602ca855, and OK/MENU/INFO/S1 exit; edit events are consumed and replaced with 0xffff so the stock Saturation slider never moves.
+- Palette entries 0x60..0x78 are uploaded with GPISetPalette (OSD_SETPAL 0x60cfaf38) from the GUI post-event context using AARRGGBB input; bars use palette indices 0x60+i and white 0x78.
+- Build: `--clean --editor` was replaced in the native tool; final file `out/E1399999.BIN` v0x2600 sha256 0769faeb78bbacded620e8904c9fa7774f8ddd90692da3314ffd89cead9fb5a0 (two builds byte-identical).
+- OM-Emu (`--cpu-faults strict --osd-errors fail`): Slot 20 OK opens the 12-bar overlay directly (no stock Saturation page, no SCP); RIGHT moves SEL 0->1 and the underline moves to bar 1; UP raises bar 1 to +1 and updates its digit; SCP is gone; exit clears state with no faults.
