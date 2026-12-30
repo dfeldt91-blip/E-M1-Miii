@@ -1648,16 +1648,8 @@ gdone:
 %s:""" % (WHEEL_LAYER_ARG, stream_addr, WHEEL_ART_X, WHEEL_ART_Y, OSD_BITMAP, label)]
 
         wheel_lines = [
-            # same hidden layer-1 vinfo selection as the ops loop
-            "MOV (0x61e8c2a4),d1",
-            "AND 3,d1",
-            "XOR 2,d1",
-            "ASL2 d1",
-            "ASL2 d1",
-            "MOV d1,a1",
-            "MOV 0x%x,a0" % WHEEL_VINFO_GROUP,
-            "ADD a1,a0",
-            "MOV a0,a2",
+            # use the destination vinfo passed to the OSD hook
+            "MOV (0x%x),a2" % DEST_VINFO,
         ]
         wheel_lines += bitmap_call("wheel_disc_done", WHEEL_DISC_ADDR)
         wheel_lines += bitmap_call("wheel_ring_done", WHEEL_RING_ADDR)
@@ -2600,14 +2592,7 @@ oploop:
     MOVHU (0,a2),d2
     MOVHU (2,a2),d3
     ADD 0x%x,a3
-    MOV (0x61e8c2a4),d1
-    AND 3,d1
-    XOR 2,d1
-    ASL2 d1
-    ASL2 d1
-    MOV d1,a1
-    MOV 0x621f011c,a0
-    ADD a1,a0
+    MOV (0x612f0c3c),a0
     CALL 0x%x,[d2,d3,a2,a3],0
     ADD 6,a2
     JMP oploop
@@ -2714,15 +2699,11 @@ bars_selok:
     MOV a0,(8,SP)
     CLR d0
     MOV d0,(12,SP)
-    MOV (0x61e8c2a4),d1
-    AND 3,d1
-    XOR 2,d1
-    ASL2 d1
-    ASL2 d1
-    MOV d1,a1
-    MOV 0x621f011c,a0
-    ADD a1,a0
-    MOV a0,a2
+    MOV (0x612f0c3c),a2
+    CMP 0,a2
+    BNE bars_vinok
+    MOV 0x621f011c,a2
+bars_vinok:
 bars_loop:
     MOV (12,SP),d0
     CMP 12,d0
@@ -3441,15 +3422,12 @@ redraw_req_ok:
 redraw_bad:
     JMP rret
 redraw_ok:
-    # Hidden layer-1 buffer for the current double-buffer index.
-    MOV (0x61e8c2a4),d1
-    AND 3,d1
-    XOR 2,d1
-    ASL2 d1
-    ASL2 d1
-    MOV d1,a1
+    # Draw into the destination vinfo passed to the OSD hook (a1).
+    MOV (0x612f0c3c),a0
+    CMP 0,a0
+    BNE redraw_vinok
     MOV 0x621f011c,a0
-    ADD a1,a0
+redraw_vinok:
     MOV a0,(0x%x)
     MOV a0,(0x%x)
     CALL 0x%x,[d2,d3,a2,a3],0
@@ -3471,12 +3449,6 @@ redraw_labels:
 redraw_labels_done:
     CALL 0x%x,[d2,d3,a2,a3],0x24
     CALL 0x%x,[],4
-    MOV (0x%x),d0
-    LSR 4,d0
-    ADD 0xf,d0
-    AND 3,d0
-    OR 0x100,d0
-    MOVHU d0,(0x61e8c2a4)
 redraw_commit:
     CLR d0
     CALL 0x%x,[d2,a2],92
@@ -3493,7 +3465,7 @@ rret:
     RET [],0
     """ % (SESSION, OUR_REQ, REQ_SLOT, OUR_REQ, VINFO, DEST_VINFO,
            CLEAR_CODE, 0x60844C49, BG_CLEAR_CODE, CHAR_OPS, GLYPH_BASE, VINFO, glyphfn,
-           BARS_CODE, 0x60844CBE, VINFO, 0x60CFB921)).splitlines(), REDRAW_CODE)
+           BARS_CODE, 0x60844CBE, 0x60CFB921)).splitlines(), REDRAW_CODE)
          if REDRAW_ON else 0)
     if REDRAW_ON:
         check(set(img[off(REDRAW_CODE):off(REDRAW_CODE) + len(redraw_code)]) == {0xFF},
