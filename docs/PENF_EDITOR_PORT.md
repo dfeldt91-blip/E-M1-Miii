@@ -3031,3 +3031,11 @@ No `patch_profile_host.py`, `patch_color_profile_editor.py`, `patch_profile_entr
 All six SCP tone tables remain byte-identical to stock; the SCP template, title map, direct-function list and all SCP hooks are stock.  No 0x60e07f06/0x612e6300/0x612e63c0/0x612e4f00/0x60e7e4e6/0x60e7ea90 code is present.
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2400_clean.BIN`), version `0x2400`, sha256 `116c3c97f8660148e462d828984fcee2cc8159171dc2d3c473d8f1f3df219865` (two builds byte-identical).
 OM-Emu E139 (`--osd-errors fail`): Color Profile 1 appears in the Picture Mode picker; SCP shows Color Profile 1 and the six tone cells draw their stock "--" placeholders; INFO and OK produce no crashes/reboots.
+
+
+
+## 0x2402: clean-mode tone-cell experiments
+- `clean_tone_cells` was added to the `--clean` build: it verifies the six tone tables remain stock (no PM 0x36 entries), adds a stack-safe active-gate hook at 0x60e07f06 -> 0x612e4f00 that makes PM 0x36 return d2=1 through 0x60e07f2a, and keeps 0x611d61e8 stock (42 entries).
+- Runtime SCP-object readback (`scp_obj = 0x61b0f100` in OM-Emu) at +0x7c..+0x86 (the six tone-cell setting IDs written by 0x60e07844 at `(12,sp)+0x24..` where `(12,sp)=scp_obj+0x58`) was `80 0c 80 0c 80 0c 80 0c 80 0c 80 0c`, i.e. all six are already 0x0c80. Slot 20's three-circle display is the slot-20 renderer for 0x0c80, not a 0x007A table value.
+- OM-Emu observations on the clean 6-slot slate: focus reaches rows 18..23; slots 22 and 23 draw `--`; slot 20 draws the slot-20 tone icon; slots 18/19/21 render blank and did not show a visible highlight. The stock 4-item 0x386 page remains for selector-cell OK. This build is the deterministic 0x2402 baseline for the further SCP-renderer work.
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2402_clean_cells.BIN`), version `0x2402`, sha256 `bdca6e7eacb5257127596ebe6ab3c01b4392dfbc3d0dedd97e6c0556d04412d1` (two builds identical).

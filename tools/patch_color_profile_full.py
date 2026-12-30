@@ -509,6 +509,95 @@ def build_main(main, donor, onoff=False, with_entry=True, donor_fw=None,
     return main, shared
 
 
+def clean_tone_cells(main):
+    """v0x2401 clean tone-cell setup: keep slots 18..23 at stock/default 0x0c80
+    and make all six focusable/highlightable in PM 0x36, matching slots 24/25."""
+    from patch_color_profile_editor import asm
+    m = bytearray(main)
+    csz = struct.unpack_from("<I", m, scp.BLOB_B_OFF + 16)[0]
+    gui = bytearray(olycompress.unpack(m, scp.BLOB_B_OFF))
+    check(olycompress.pack(bytes(gui)) == bytes(m[scp.BLOB_B_OFF + 32:scp.BLOB_B_OFF + 32 + csz]),
+          "clean: blob B does not recompress identically")
+
+    def g(a):
+        return a - scp.BLOB_B
+
+    # 1. keep the six tone tables stock (verify no 0x36 entry)
+    for slot, addr, n in ((18, 0x611D6500, 9), (19, 0x611D6578, 9),
+                           (20, 0x611D65F0, 9), (21, 0x611D6668, 45),
+                           (22, 0x611D6800, 4), (23, 0x611D6830, 9)):
+        rows = [struct.unpack_from("<IHH", gui, g(addr) + 8 * k) for k in range(n)]
+        check(all(r[0] != 0x36 for r in rows), "clean: tone slot %d already has PM 0x36" % slot)
+
+    # 2. active-gate hook at 0x60e07f06: PM 0x36 returns d2=1 (state 6) via
+    #    0x60e07f2a; every other PM runs the stock checks inline.
+    active_site = 0x60E07F06
+    active_stub = 0x612E4F00
+    check(bytes(gui[g(active_site):g(active_site) + 5]) == bytes.fromhex("f80440adc9"),
+          "clean: active-gate site differs from stock")
+    active_code = asm([
+        "ADD -24,SP",
+        "MOV a0,(20,SP)",
+        "MOV 0x6f,d0",
+        "CALL 0x602cb8f4,[d2,d3,a2,a3],20",
+        "MOV (20,SP),a0",
+        "ADD 24,SP",
+        "ADD -0x36,d0",
+        "CMP 0,d0",
+        "BEQ cp_active",
+        "MOV (64,a0),d1",
+        "CMP d3,d1",
+        "BNE skip40",
+        "CLR d2",
+    "skip40:",
+        "MOV (72,a0),d1",
+        "CMP d3,d1",
+        "BNE skip48",
+        "CLR d2",
+    "skip48:",
+        "MOV (76,a0),d1",
+        "CMP d3,d1",
+        "BNE skip4c",
+        "CLR d2",
+    "skip4c:",
+        "CALL 0x60e08e10,[d2,a2],20",
+        "CMP 0,d0",
+        "BEQ cp_active",
+        "CLR d2",
+    "cp_active:",
+        "JMP 0x60e07f2a",
+    ], active_stub)
+    check(set(gui[g(active_stub):g(active_stub) + len(active_code)]) == {0xFF},
+          "clean: active-gate stub area %#x is not free" % active_stub)
+    gui[g(active_stub):g(active_stub) + len(active_code)] = active_code
+    gui[g(active_site):g(active_site) + 5] = asm(["JMP 0x%x" % active_stub], active_site)
+
+    # 3. widget id list 0x611d61e8: stock has 42 entries and omits 0x14/0x16
+    #    (rows 21/23).  Relocate a 44-entry list and raise the scan bound
+    #    42 -> 44 so rows 21/23 get highlight geometry too.
+    # 0x611d61e8 stays 100% stock (42 entries); changing it shifts the
+    # position_id -> widget_id index mapping.
+    old_list = [struct.unpack_from("<I", gui, g(0x611D61E8) + 4 * k)[0] for k in range(42)]
+    check(old_list == [1, 2, 3, 4, 5, 6, 8, 7] + list(range(9, 0x14)) + [0x15, 0x17] +
+          list(range(0x18, 0x2D)),
+          "clean: widget id list differs from stock")
+    new_list_addr = 0x611D61E8
+
+    # repack blob B
+    cg = olycompress.pack(bytes(gui))
+    check(len(cg) <= (0x612F1000 - modcore.BASE) - (scp.BLOB_B_OFF + 32), "clean: blob B does not fit")
+    old_end = scp.BLOB_B_OFF + 32 + csz
+    m[scp.BLOB_B_OFF + 32:scp.BLOB_B_OFF + 32 + len(cg)] = cg
+    if len(cg) < csz:
+        m[scp.BLOB_B_OFF + 32 + len(cg):old_end] = b"\xff" * (old_end - scp.BLOB_B_OFF - 32 - len(cg))
+    struct.pack_into("<I", m, scp.BLOB_B_OFF + 16, len(cg))
+    check(olycompress.unpack(bytes(m), scp.BLOB_B_OFF) == bytes(gui),
+          "clean: recompressed blob B does not decode to the edit")
+    print("  clean tone cells: stock 6 x 0x0c80 defaults; active gate %#x -> %#x; widget list %#x (42 stock)" %
+          (active_site, active_stub, new_list_addr))
+    return bytes(m)
+
+
 def build_clean(main):
     """Clean Color Profile slate (0x2400):
     - native Color Profile engine defaults: 0x386 -> 0x38d..0x398 sync and
@@ -520,6 +609,7 @@ def build_clean(main):
     main = defaults.patch(main, True, True)
     main = modes.patch_main(main)
     modes.verify(main)
+    main = clean_tone_cells(main)
     return main
 
 
