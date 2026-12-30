@@ -154,6 +154,11 @@ SLOT22_JT_STOCK, SLOT22_JT_NEW = 0x60E1A790, 0x612E4E00
 #   jmp lookup
 # orig: jmp 0x60e1a790
 # lookup: jmp 0x60e1a86f
+# SCP tone-cell active gate: 0x60e07f06 calls 0x60e08e10 for slots 18..23;
+# a non-zero answer disables the cells and bounces focus to slot 17.
+ACTIVE_SITE, ACTIVE_STOCK, ACTIVE_BACK = 0x60E07F06, bytes.fromhex("f80440adc9"), 0x60E07F0D
+ACTIVE_STUB = 0x612E4E80
+
 STUB22, STUB22_AT = bytes.fromhex(
     "806f3c201cdd04bba1ffe01c581ca036c91cfccc004d2e6142088036421c9f01"
     "5c14fad010088014f070ca07dc6459b3ffdc3e5ab3ff"), 0x612E4E00
@@ -290,6 +295,36 @@ def patch_main(main):
     gui[g(SLOT20_ELSE):g(SLOT20_ELSE) + 3] = SLOT20_ELSE_NEW
     struct.pack_into("<I", gui, g(SLOT22_JT), SLOT22_JT_NEW)
     gui[g(STUB22_AT):g(STUB22_AT) + len(STUB22)] = STUB22
+
+    # 4. active/highlight gate: for PM 0x36..0x38 return 0 so 0x60e07f06 keeps
+    #    d2=1 (active tone mode) instead of bouncing focus to slot 17.
+    from patch_color_profile_editor import asm
+    check(bytes(gui[g(ACTIVE_SITE):g(ACTIVE_SITE) + 5]) == ACTIVE_STOCK,
+          "SCP active-gate site differs from stock")
+    active_code = asm([
+        "ADD -8,SP",
+        "MOV a0,(4,SP)",
+        "MOV 0x6f,d0",
+        "CALL 0x602cb8f4,[d2,d3,a2,a3],20",
+        "MOV (4,SP),a0",
+        "ADD 8,SP",
+        "ADD -0x36,d0",
+        "CMP 2,d0",
+        "BLS cp_active",
+        "MOV (64,a0),d1",
+        "CMP d3,d1",
+        "BNE not_disable",
+        "CLR d2",
+        "not_disable:",
+        "JMP 0x%x" % ACTIVE_BACK,
+        "cp_active:",
+        "JMP 0x60e07f2a",
+    ], ACTIVE_STUB)
+    check(set(gui[g(ACTIVE_STUB):g(ACTIVE_STUB) + len(active_code)]) == {0xFF},
+          "SCP active-gate stub area %#x is not free" % ACTIVE_STUB)
+    gui[g(ACTIVE_STUB):g(ACTIVE_STUB) + len(active_code)] = active_code
+    gui[g(ACTIVE_SITE):g(ACTIVE_SITE) + 5] = asm(["JMP 0x%x" % ACTIVE_STUB], ACTIVE_SITE)
+    print("  SCP tone-cell active gate %#x -> %#x (%d B)" % (ACTIVE_SITE, ACTIVE_STUB, len(active_code)))
 
     cg = olycompress.pack(bytes(gui))
     check(len(cg) <= (BLOB_END - BASE) - (BLOB_B_OFF + 32), "blob B does not fit")
