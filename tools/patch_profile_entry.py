@@ -96,6 +96,7 @@ SCP_OK_EPILOGUE = 0x60E7EAA4                    # ADD 400,sp; RET [d2,a2],8
 OPEN_HELPER = 0x612E4F00
 SCP_OK_STUB = 0x612E4F80
 AUTO_OPEN = 0x612F0C18
+SCPOK_MODE = os.environ.get("CP_SCPOK_MODE", "full")
 
 
 def check(cond, msg):
@@ -210,14 +211,14 @@ def patch(main, shared=None):
     img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
     img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
 
-    if shared and shared.get("builder") and shared.get("fake_parent") and shared.get("info_arm"):
+    if SCPOK_MODE != "off" and shared and shared.get("builder") and shared.get("fake_parent") and shared.get("info_arm"):
         # Real Slot-20 OK path: 0x60e7ea89 CALL 0x60e7062d.  On PM 7 and
         # focused cell 0x129 (or 0x7A), enter the proven INFO handler path
         # (0x60e7e4e1 -> our 0x60e7e4e6 stub) instead of rewriting the stock
         # Saturation/class-0x42 record.  The entry stub builds the host
         # container through wire_builder's 0x612e63c0 trampoline and returns
         # with its own frame.
-        open_code = asm([
+        open_lines = [
             "ADD -32,SP",
             "MOV d1,(4,SP)",
             "MOV d2,(8,SP)",
@@ -241,7 +242,10 @@ def patch(main, shared=None):
             "MOV a0,(0x%x)" % SCREEN,
             "MOV 1,d0",
             "MOV d0,(0x%x)" % SESSION,
-            "MOV d0,(0x%x)" % shared["info_arm"],
+        ]
+        if SCPOK_MODE == "full":
+            open_lines.append("MOV d0,(0x%x)" % shared["info_arm"])
+        open_lines += [
         "open_done:",
             "MOV (4,SP),d1",
             "MOV (8,SP),d2",
@@ -252,12 +256,23 @@ def patch(main, shared=None):
             "MOV (28,SP),a3",
             "ADD 32,SP",
             "RET [],0",
-        ], OPEN_HELPER)
+        ]
+        open_code = asm(open_lines, OPEN_HELPER)
         check(set(img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)]) == {0xFF},
               "open helper area %#x is not free" % OPEN_HELPER)
         check(OPEN_HELPER + len(open_code) <= SCP_OK_STUB,
               "open helper overlaps the SCP OK stub")
         img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)] = open_code
+        action = []
+        if SCPOK_MODE == "dispatch":
+            action = ["MOV 0x12,d0",
+                      "MOV 0x%x,d1" % KEY,
+                      "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH]
+        elif SCPOK_MODE in ("builder", "hide", "full"):
+            action = ["CALL 0x%x,[],0" % OPEN_HELPER]
+        if SCPOK_MODE in ("hide", "full"):
+            action += ["MOV 0x231,d0", "MOV 0x64,d1",
+                       "CALL 0x60ed582d,[d2,d3],12"]
         scp_ok_code = asm([
             "CMP.W 0x7A,d1",
             "BEQ scp_ok_match",
@@ -274,10 +289,7 @@ def patch(main, shared=None):
             "ADD 24,SP",
             "CMP 7,d0",
             "BNE scp_ok_stock",
-            "CALL 0x%x,[],0" % OPEN_HELPER,
-            "MOV 0x231,d0",
-            "MOV 0x64,d1",
-            "CALL 0x60ed582d,[d2,d3],12",
+        ] + action + [
             "JMP 0x60e7eaa4",
         "scp_ok_stock:",
             "MOV 0x12,d0",
