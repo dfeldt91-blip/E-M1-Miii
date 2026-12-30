@@ -304,8 +304,6 @@ FAKE_PARENT_LEN = 0x100
 LABEL_ITEMS = (
     # COLOR 1/2/3 header, bottom of the Color Profile picker.
     (264, 429, "COLOR 1"), (337, 429, "COLOR 2"), (404, 429, "COLOR 3"),
-    # parameter editor (SS_REC/ID_ST_SETVAL).
-    (334, 8, "COLOR"), (540, 88, "Color"), (540, 375, "Vivid ±0"),
 )
 # 12 true sector colours, ARGB (GPISetPalette takes 0xAARRGGBB; the engine
 # stores alpha >> 3).  Fully saturated hues, 30 degrees apart, in the firmware's
@@ -764,7 +762,7 @@ TEXT_ON = os.environ.get("CP_TEXT", "1") != "0"
 # The 12-row {marker, sign, digit} text column is removed: it was the L2
 # freeze family (0x1783) and the owner's final layout keeps only the bars and
 # their values.
-TEXT_LABELS = os.environ.get("CP_TEXT_LABELS", "0") != "0"
+TEXT_LABELS = os.environ.get("CP_TEXT_LABELS", "1") != "0"
 TEXT_BARS = os.environ.get("CP_TEXT_BARS", "1") != "0"
 # CP_TEXT_IND=1 draws the compact channel/value indicator ("04 -2": the
 # selected channel 0..11 as two digits and the row's signed value) through the
@@ -3456,6 +3454,20 @@ redraw_ok:
     MOV a0,(0x%x)
     CALL 0x%x,[d2,d3,a2,a3],0
     CALL 0x%x,[],4
+    MOV 0x%x,a2
+redraw_labels:
+    MOVHU (4,a2),d0
+    MOV d0,a3
+    CMP 0,a3
+    BEQ redraw_labels_done
+    MOVHU (0,a2),d2
+    MOVHU (2,a2),d3
+    ADD 0x%x,a3
+    MOV (0x%x),a0
+    CALL 0x%x,[d2,d3,a2,a3],0
+    ADD 6,a2
+    JMP redraw_labels
+redraw_labels_done:
     CALL 0x%x,[d2,d3,a2,a3],0x24
     CALL 0x%x,[],4
     MOV (0x%x),d0
@@ -3479,7 +3491,8 @@ rret:
     ADD 0x40,SP
     RET [],0
     """ % (SESSION, OUR_REQ, INFO_ARM, DRAW_ARM, SESSION, OUR_REQ, VINFO, DEST_VINFO,
-           CLEAR_CODE, 0x60844C49, BARS_CODE, 0x60844CBE, VINFO, 0x60CFB921)).splitlines(), REDRAW_CODE)
+           CLEAR_CODE, 0x60844C49, CHAR_OPS, GLYPH_BASE, VINFO, glyphfn,
+           BARS_CODE, 0x60844CBE, VINFO, 0x60CFB921)).splitlines(), REDRAW_CODE)
          if REDRAW_ON else 0)
     if REDRAW_ON:
         check(set(img[off(REDRAW_CODE):off(REDRAW_CODE) + len(redraw_code)]) == {0xFF},

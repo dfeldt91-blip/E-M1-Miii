@@ -2970,3 +2970,11 @@ OM-Emu E139 verification: INFO opens the editor with 13 rows, row 0 has no bar
 underline, RIGHT selects row 1 (first bar underlined), UP/DOWN edits and
 clamps at +5/-5, -5 renders, and INFO exit is clean.  `builder/mods.json`'s
 `color_profile` entry was regenerated from this 13-row build.
+
+
+
+## 0x2301: 13-row editor with COLOR 1/2/3 labels
+
+Restores the old Color Profile exit look on top of the 13-row model: `TEXT_LABELS` defaults to `1`, and `LABEL_ITEMS` contains the bottom `COLOR 1`, `COLOR 2`, `COLOR 3` labels.  `REDRAW` now appends the static label loop (calling `glyphfn` for the entries in `CHAR_OPS`) between `drawOsdStart` and `BARS_CODE`, so the labels appear in the direct redraw path without requiring a stock OSD flush.  The glyph set is kept to the three bottom labels so it fits the existing glyph windows.  The Picture Mode list still carries the three Color Profile entries (`0x36..0x38`) so the second picker can choose Color Profile 1, 2 or 3 and INFO opens the editor for that profile.
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2301_labels13.BIN`), version `0x2301`, sha256 `b765334feea57f9eb54475f9076dffdf8f25f16dea45b66634b4cdd97cdc8247` (two builds byte-identical).  OM-Emu E139: INFO opened the 13-row editor with COLOR 1/2/3 labels and 12 bars; RIGHT selected row 1; UP/DOWN edited and clamped at +5/-5; -5 rendered; MENU, S1 and INFO exits ran; no OSD errors or CPU faults.
