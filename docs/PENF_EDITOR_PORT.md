@@ -2992,3 +2992,18 @@ Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2301_labels13.BIN`), ve
   - `REDRAW` falls back to `REQ_SLOT` when `OUR_REQ` is zero, allowing the SCP OK entry to draw.
 
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2302_scp_cells.BIN`), version `0x2302`, sha256 `3ed843f0c6c2435754d4cf093540f15ee09d3bf89be4a5e02a3f053dded46efb` (two builds byte-identical).  Lab E139 passed: one Color Profile entry in the PM picker; INFO opens the 13-row editor; SCP slot-18 OK opens the selector page and writes `0x386`; SCP slot-20 OK opens the editor and edits values; UP/DOWN clamp at +5/-5; MENU/S1/INFO exits run; no OSD errors or CPU faults.
+
+
+
+## 0x2309: final SCP tone-cell bindings on slots 18/20/22
+
+- `BINDINGS`/`SCP_BINDINGS` now bind `(18, pm, 0x387)`, `(20, pm, 0x7A)`, `(22, pm, 0x69)` for pm `0x36/0x37/0x38`.
+- `DF_ADD = ((0x69, 0x17),)`; `0x387` stays on its stock DF route `0x14`; the copied `0x7A` record is rewritten to `(0x7A, 0x1B, 0x13B2, 0x93, 0, 0)` so Slot 20 opens the lifted editor.
+- Slot 20 tone table is relocated from `0x611d65f0` (9 entries) to `0x612e4e40` (10 entries), with the pointer at `0x60e07b74` and bound at `0x60e07b85` patched.  Slot 22's Gradation table is relocated to `0x612e4d90` (7 entries, bound 7).  Title map stays at `0x612e4d00` (17 records), STUB22 at `0x612e4e00..0x612e4e36`.
+- Active-gate hook at `0x60e07f06` -> `0x612e4ec0`: for PM `0x36..0x38` returns through `0x60e07f2a` (d2=1, enabled); all other PMs run the inline stock checks/call.  The hook reserves 24 bytes and saves a0 at `(20,SP)` across the getter call (stack-safe).
+- The slot-22 title stub now leaves the view slot at `0x16` (22) instead of forcing `0x14` (20), so pressing DOWN from Saturation moves the highlight box to the Gradation cell.
+- `verify_scp()` now checks non-overlap of TITLE_NEW, GRAD_NEW, STUB22, SLOT20_NEW and the active hook first bytes.
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2309_scp_cells_final.BIN`), version `0x2309`, sha256 `6ba8635868e982c4582fa87090e9a812f6b5b37bf6e0398ec046da58aa6f6c03` (two builds byte-identical).
+
+OM-Emu E139: `verify_scp()` passes; INFO opens the 13-row editor; SCP highlight moves from Saturation (slot 20) to Gradation (slot 22) after the STUB22 view-slot fix; OK on slot 20 opens the working editor; clamp and exits pass.  Slot 18 still did not draw a highlight box in the OM-Emu frame despite the binding and active hook (focus title `Sharpness` and slot index `0x12` are reached).

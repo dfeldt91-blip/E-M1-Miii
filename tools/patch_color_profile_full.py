@@ -160,7 +160,7 @@ BRIDGE_STOCK = 0x612E4000
 # bridge now covers (0x612e4800..0x612e4ac2).  It moves past the bridge, still
 # well clear of the OlyApi union at 0x612e5000.  The fill loop's table
 # reference is a module constant of the SCP tool, so patch_scp repoints it too.
-SCP_GRAD_TABLE = 0x612E4C00
+SCP_GRAD_TABLE = 0x612E4D90
 STOCK_DF_LIST = scp.DF_LIST   # 0x61240310, before patch_scp overrides it
 # Final SCP binding set (owner decision, docs 4cb): Sharpness / Saturation /
 # Gradation.  The 0x386 profile selector, 0x3c7 mono selector and the
@@ -170,8 +170,10 @@ STOCK_DF_LIST = scp.DF_LIST   # 0x61240310, before patch_scp overrides it
 # route 0x17 (Gradation editor).  The 0x7a record is not appended - the SCP
 # tool rewrites the copied one to {0x7a,0x1b,0x13b2,0x93,0,0} when the 0x13b2
 # editor entry record is in the list (it always is in the combined build).
-SCP_BINDINGS = ((18, 0x36, 0x386), (18, 0x37, 0x386), (18, 0x38, 0x386), (19, 0x36, 0x7A), (19, 0x37, 0x7A), (19, 0x38, 0x7A))
-SCP_DF_ADD = ((0x386, 0x1B),)
+SCP_BINDINGS = tuple((slot, pm, sid)
+                      for pm in (0x36, 0x37, 0x38)
+                      for slot, sid in ((18, 0x387), (20, 0x7A), (22, 0x69)))
+SCP_DF_ADD = ((0x69, 0x17),)
 
 # patch_color_profile_wheel.py is generic: it writes the -23 (Monochrome) and
 # -20 (Color) kind rows and widens both scan bounds 6 -> 8.  The Color Profile
@@ -227,7 +229,7 @@ def patch_scp(main):
     scp.DF_ADD = SCP_DF_ADD
     scp.GRAD_NEW = SCP_GRAD_TABLE
     scp.GRAD_REF_NEW = scp.GRAD_REF_NEW[:2] + struct.pack("<I", SCP_GRAD_TABLE)
-    scp.SLOTS[22] = (SCP_GRAD_TABLE, scp.GRAD_N + 1)
+    scp.SLOTS[22] = (SCP_GRAD_TABLE, scp.GRAD_N + 3)
     return scp.patch_main(main)
 
 
@@ -354,32 +356,36 @@ def verify_scp(main):
         tab, n = scp.SLOTS[slot]
         rows = [struct.unpack_from("<IHH", read(tab, 8 * n), 8 * k) for k in range(n)]
         check((pm, sid, 0) in rows, "SCP slot %d binding %#x -> %#x missing" % (slot, pm, sid))
-    if any(b[0] == 22 for b in scp.BINDINGS):
+    grad_extra = tuple((b[1], b[2], 0) for b in scp.BINDINGS if b[0] == 22)
+    if grad_extra:
         check(read(scp.GRAD_REF, 6) == scp.GRAD_REF_NEW, "idx-22 table reference differs")
-        check(read(scp.GRAD_BOUND, 2) == scp.GRAD_BOUND_NEW, "idx-22 loop bound differs")
-        check(SCP_GRAD_TABLE + 8 * (scp.GRAD_N + 1) <= common.OAPI_BASE,
+        check(read(scp.GRAD_BOUND, 2) == bytes((0xAA, scp.GRAD_N + len(grad_extra))),
+              "idx-22 loop bound differs")
+        check(SCP_GRAD_TABLE + 8 * (scp.GRAD_N + len(grad_extra)) <= common.OAPI_BASE,
               "Gradation table runs into the OlyApi union")
 
     # 2. direct-function list: entry list, Saturation handoff, appended 0x69
     kind, ptr, count = struct.unpack_from("<IIH", read(scp.GROUP_ENTRY, 10))
     check((kind, ptr) == (0x12, SCP_DF_LIST), "SCP direct-function group entry differs")
-    check(count == scp.DF_N + len(scp.DF_ADD), "SCP direct-function count differs")
-    recs = [struct.unpack_from("<6I", read(scp.DF_LIST, scp.DF_ENT * scp.DF_N),
-                               scp.DF_ENT * k) for k in range(scp.DF_N)]
-    check(len({r[0] for r in recs}) == scp.DF_N, "SCP entry list ids are not unique")
-    sat = next((k for k, r in enumerate(recs) if r[0] == scp.DF_SAT), None)
+    recs0 = [struct.unpack_from("<6I", read(scp.DF_LIST, scp.DF_ENT * scp.DF_N),
+                                 scp.DF_ENT * k) for k in range(scp.DF_N)]
+    check(len({r[0] for r in recs0}) == scp.DF_N, "SCP entry list ids are not unique")
+    sat = next((k for k, r in enumerate(recs0) if r[0] == scp.DF_SAT), None)
     check(sat is not None, "SCP Saturation record missing from the entry list")
-    editor = next((r for r in recs if r[0] == scp.DF_EDITOR), None)
-    want = list(recs)
-    if editor is None:
-        check(tuple(want[sat]) == scp.DF_STOCK[scp.DF_SAT],
-              "Saturation record differs without the editor entry")
-    else:
-        check(tuple(editor) == scp.DF_EDITOR_STOCK, "SCP editor entry record differs")
-        want[sat] = (scp.DF_SAT,) + tuple(editor[1:])
-        check(tuple(want[sat]) == (scp.DF_SAT, 0x1B, scp.DF_EDITOR, 0x93, 0, 0),
-              "Saturation record is not handed to the editor entry")
-    want += [(sid, 0x1B, sid, 0x42, route, 0) for sid, route in scp.DF_ADD]
+    editor = next((r for r in recs0 if r[0] == scp.DF_EDITOR), None)
+    want = list(recs0)
+    check(editor is not None, "SCP editor entry record missing")
+    check(tuple(editor) == scp.DF_EDITOR_STOCK, "SCP editor entry record differs")
+    want[sat] = (scp.DF_SAT,) + tuple(editor[1:])
+    check(tuple(want[sat]) == (scp.DF_SAT, 0x1B, scp.DF_EDITOR, 0x93, 0, 0),
+          "Saturation record is not handed to the editor entry")
+    for sid, route in scp.DF_ADD:
+        k = next((i for i, r in enumerate(want) if r[0] == sid), None)
+        if k is None:
+            want.append((sid, 0x1B, sid, 0x42, route, 0))
+        else:
+            r = list(want[k]); r[4] = route; want[k] = tuple(r)
+    check(count == len(want), "SCP direct-function count differs")
     blob = b"".join(struct.pack("<6I", *r) for r in want)
     check(read(SCP_DF_LIST, len(blob)) == blob, "SCP direct-function list differs")
     cap = (BRIDGE - SCP_DF_LIST) // scp.DF_ENT
@@ -400,9 +406,21 @@ def verify_scp(main):
     check(struct.unpack_from("<I", read(scp.SLOT22_JT, 4))[0] == scp.SLOT22_JT_NEW,
           "slot-22 jump-table entry differs")
     check(read(scp.STUB22_AT, len(scp.STUB22)) == scp.STUB22, "slot-22 stub differs")
-    check(scp.TITLE_NEW + len(tb) <= common.OAPI_BASE
-          and scp.STUB22_AT + len(scp.STUB22) <= common.OAPI_BASE,
-          "title map or slot-22 stub runs into the OlyApi union")
+    ranges = [("TITLE_NEW", scp.TITLE_NEW, len(tb)),
+              ("STUB22", scp.STUB22_AT, len(scp.STUB22)),
+              ("SLOT20_NEW", scp.SLOT20_NEW, 8 * scp.SLOT20_NEW_N)]
+    if grad_extra:
+        ranges.append(("GRAD_NEW", SCP_GRAD_TABLE, 8 * (scp.GRAD_N + len(grad_extra))))
+    for i, (name, a, ln) in enumerate(ranges):
+        check(scp.BLOB_B <= a and a + ln <= 0x612F1000,
+              "SCP range %s runs outside blob B" % name)
+        for name2, a2, ln2 in ranges[i + 1:]:
+            check(a + ln <= a2 or a2 + ln2 <= a,
+                  "SCP ranges overlap: %s %#x..%#x and %s %#x..%#x"
+                  % (name, a, a + ln, name2, a2, a2 + ln2))
+    check(read(scp.ACTIVE_SITE, 1) == b"\xdc"
+          and read(scp.ACTIVE_STUB, 3) == bytes.fromhex("f8fee8"),
+          "SCP active-gate hook differs")
 
     check(struct.unpack_from("<H", read(BRIDGE, 2))[0] == len(common.BRIDGE),
           "settings bridge is not at %#x" % BRIDGE)

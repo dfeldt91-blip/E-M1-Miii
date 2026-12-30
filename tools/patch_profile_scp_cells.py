@@ -94,15 +94,20 @@ BLOB_B, BLOB_B_OFF, BLOB_END = 0x60C6C000, 0xC4AFE0, 0x612F1000
 GRAD_OLD, GRAD_NEW, GRAD_N = 0x611D6800, 0x612E4A00, 4
 SLOTS = {18: (0x611D6500, 9), 19: (0x611D6578, 9), 20: (0x611D65F0, 9),
          21: (0x611D6668, 45), 22: (GRAD_NEW, GRAD_N + 1)}
+# Slot 20's stock table has only 2 free entries; relocate it to fit 3 PMs.
+SLOT20_OLD, SLOT20_OLD_N = 0x611D65F0, 9
+SLOT20_NEW, SLOT20_NEW_N = 0x612E4E40, 10
+SLOT20_PTR_SITE, SLOT20_BOUND_SITE = 0x60E07B74, 0x60E07B85
+# SCP tone-cell active gate: for slots 18/20/22 return "enabled" for PM 0x36..0x38.
+ACTIVE_SITE = 0x60E07F06
+ACTIVE_ORIG_LEN = 0x24
+ACTIVE_STUB = 0x612E4EC0
 # (slot, picture mode GUI, setting bound to that slot) - final owner set
 # slot 18 (Sharpness cell) -> Color Profile 1/2/3 selector (0x386)
 # slot 19 (Contrast cell)  -> Color Profile Editor entrance (0x7A -> 0x13B2)
-BINDINGS = ((18, 0x36, 0x386),
-            (18, 0x37, 0x386),
-            (18, 0x38, 0x386),
-            (19, 0x36, 0x7A),
-            (19, 0x37, 0x7A),
-            (19, 0x38, 0x7A))
+BINDINGS = tuple((slot, pm, sid)
+                  for pm in (0x36, 0x37, 0x38)
+                  for slot, sid in ((18, 0x387), (20, 0x7A), (22, 0x69)))
 GRAD_STOCK = ((7, 0x12A, 0), (3, 0x80, 0), (0x11, 0x372, 0), (0xC, 0x1CC, 0))
 GRAD_REF, GRAD_REF_STOCK = 0x60E07BE2, bytes.fromhex("fcd00068 1d61")   # ADD 0x611d6800,a0
 GRAD_REF_NEW = bytes.fromhex("fcd0004a 2e61")                          # ADD 0x612e4a00,a0
@@ -112,7 +117,7 @@ GRAD_BOUND_NEW = bytes.fromhex("aa05")                                  # CMP 5,
 GROUP_ENTRY = 0x61243ED8 + 12 * 6        # {u32 kind 0x12, u32 list, u16 count}
 DF_LIST, DF_N, DF_ENT = 0x61240310, 227, 24
 DF_NEW = 0x612E0100                     # free blob-B tail
-DF_ADD = ((0x386, 0x1B),)              # {record setting id: route} (0x386 four-item selector)
+DF_ADD = ((0x69, 0x17),)              # {record setting id: route}
 DF_STOCK = {0x387: (0x387, 0x1B, 0x387, 0x42, 0x14, 0),
             0x7A: (0x7A, 0x1B, 0x7A, 0x42, 0x16, 0)}
 DF_SAT = 0x7A
@@ -156,25 +161,12 @@ SLOT22_JT_STOCK, SLOT22_JT_NEW = 0x60E1A790, 0x612E4E00
 # lookup: jmp 0x60e1a86f
 # SCP tone-cell active gate: 0x60e07f06 calls 0x60e08e10 for slots 18..23;
 # a non-zero answer disables the cells and bounces focus to slot 17.
-ACTIVE_SITE, ACTIVE_STOCK, ACTIVE_BACK = 0x60E07F06, bytes.fromhex("f80440adc9"), 0x60E07F0D
-ACTIVE_STUB = 0x612E4E80
-
 STUB22, STUB22_AT = bytes.fromhex(
     "806f3c201cdd04bba1ffe01c581ca036c91cfccc004d2e6142088036421c9f01"
-    "5c14fad010088014f070ca07dc6459b3ffdc3e5ab3ff"), 0x612E4E00
+    "5c14fad010088016f070ca07dc6459b3ffdc3e5ab3ff"), 0x612E4E00
 
-def _stock_title_recs():
-    out = []
-    for k in range(TITLE_N):
-        slot, sid = struct.unpack_from("<2I", TITLE_STOCK, 8 * k)
-        if slot == 0x12:
-            sid = 0xABD          # "Color Profile 1" title for the selector cell
-        elif slot == 0x13:
-            sid = 0xE3           # "Saturation"/editor entrance cell
-        out.append((slot, sid))
-    return tuple(out)
-
-_TITLE_NEW_RECS = TITLE_FIRST + _stock_title_recs() + TITLE_ADD
+_TITLE_NEW_RECS = TITLE_FIRST + tuple(struct.unpack_from("<2I", TITLE_STOCK, 8 * k)
+                                     for k in range(TITLE_N)) + TITLE_ADD
 TITLE_COUNT_NEW_TOTAL = len(_TITLE_NEW_RECS)   # 17
 
 
@@ -195,7 +187,19 @@ def patch_main(main):
     def g(a):
         return a - BLOB_B
 
-    # 1. tone-table entries (idx 22 is relocated because its stock table is full)
+    # 1. tone-table entries (slot 20 and idx 22 are relocated)
+    check(struct.unpack_from("<I", gui, g(SLOT20_PTR_SITE))[0] == SLOT20_OLD,
+          "slot-20 table reference differs from stock")
+    check(bytes(gui[g(SLOT20_BOUND_SITE):g(SLOT20_BOUND_SITE) + 2]) == bytes((0xAA, SLOT20_OLD_N)),
+          "slot-20 loop bound differs from stock")
+    check(set(gui[g(SLOT20_NEW):g(SLOT20_NEW) + 8 * SLOT20_NEW_N]) == {0xFF},
+          "slot-20 relocation area %#x is not free" % SLOT20_NEW)
+    slot20_rows = gui[g(SLOT20_OLD):g(SLOT20_OLD) + 8 * SLOT20_OLD_N]
+    gui[g(SLOT20_NEW):g(SLOT20_NEW) + 8 * SLOT20_NEW_N] = b"\x00" * (8 * SLOT20_NEW_N)
+    gui[g(SLOT20_NEW):g(SLOT20_NEW) + len(slot20_rows)] = slot20_rows
+    struct.pack_into("<I", gui, g(SLOT20_PTR_SITE), SLOT20_NEW)
+    gui[g(SLOT20_BOUND_SITE):g(SLOT20_BOUND_SITE) + 2] = bytes((0xAA, SLOT20_NEW_N))
+    SLOTS[20] = (SLOT20_NEW, SLOT20_NEW_N)
     for slot, (tab, n) in SLOTS.items():
         if slot == 22:
             continue
@@ -212,7 +216,7 @@ def patch_main(main):
         gui[g(tab) + 8 * k:g(tab) + 8 * k + 8] = struct.pack("<IHH", pm, sid, 0)
 
     grad_extra = tuple((b[1], b[2], 0) for b in BINDINGS if b[0] == 22)
-    check(len(grad_extra) <= 1, "at most one slot-22 binding is supported")
+    check(len(grad_extra) >= 1, "a slot-22 binding is required")
     if grad_extra:
         rows = tuple(struct.unpack_from("<IHH", gui, g(GRAD_OLD) + 8 * k) for k in range(GRAD_N))
         check(rows == GRAD_STOCK, "idx-22 table differs from stock: %r" % (rows,))
@@ -226,7 +230,7 @@ def patch_main(main):
         for k, r in enumerate(rows + grad_extra):
             struct.pack_into("<IHH", gui, g(GRAD_NEW) + 8 * k, *r)
         gui[g(GRAD_REF):g(GRAD_REF) + 6] = GRAD_REF_NEW
-        gui[g(GRAD_BOUND):g(GRAD_BOUND) + 2] = GRAD_BOUND_NEW
+        gui[g(GRAD_BOUND):g(GRAD_BOUND) + 2] = bytes((0xAA, GRAD_N + len(grad_extra)))
 
     # 2. direct-function list, the Saturation editor record and the group entry
     kind, ptr, count = struct.unpack_from("<IIH", gui, g(GROUP_ENTRY))
@@ -237,8 +241,6 @@ def patch_main(main):
     check(len(ids) == DF_N, "direct-function ids are not unique")
     for sid, rec in DF_STOCK.items():
         check(rec in recs, "stock direct-function record for %#x differs" % sid)
-    for sid, _route in DF_ADD:
-        check(sid not in ids, "direct-function list already has %#x" % sid)
     size = DF_ENT * (DF_N + len(DF_ADD))
     check(set(gui[g(DF_NEW):g(DF_NEW) + size]) == {0xFF},
           "direct-function relocation area %#x is not free" % DF_NEW)
@@ -259,14 +261,31 @@ def patch_main(main):
         check(editor == DF_EDITOR_STOCK, "editor entry record differs from the expected one")
         struct.pack_into("<6I", gui, g(DF_NEW) + DF_ENT * sat,
                          DF_SAT, 0x1B, DF_EDITOR, 0x93, 0, 0)
-        print("  SCP cells: Saturation 0x7a -> stock route (editor entrance blocked)")
+        print("  SCP cells: Saturation 0x7a -> editor 0x%x (0x93)" % DF_EDITOR)
     else:
         print("  SCP cells: no 0x%x editor entry in this build; "
               "Saturation keeps its stock route" % DF_EDITOR)
-    for k, (sid, route) in enumerate(DF_ADD):
-        o = g(DF_NEW) + DF_ENT * (DF_N + k)
-        gui[o:o + DF_ENT] = struct.pack("<6I", sid, 0x1B, sid, 0x42, route, 0)
-    struct.pack_into("<IH", gui, g(GROUP_ENTRY) + 4, DF_NEW, DF_N + len(DF_ADD))
+    appended = 0
+    for sid, route in DF_ADD:
+        o = g(DF_NEW)
+        found = None
+        for k in range(DF_N + appended):
+            r = struct.unpack_from("<6I", gui, o + DF_ENT * k)
+            if r[0] == sid:
+                found = (k, r)
+                break
+        if found is not None:
+            k, r = found
+            if r[4] != route:
+                rr = list(r); rr[4] = route
+                struct.pack_into("<6I", gui, o + DF_ENT * k, *rr)
+            print("  SCP cells: setting %#x keeps/gets route %#x at DF %d" % (sid, route, k))
+        else:
+            oo = o + DF_ENT * (DF_N + appended)
+            gui[oo:oo + DF_ENT] = struct.pack("<6I", sid, 0x1B, sid, 0x42, route, 0)
+            appended += 1
+            print("  SCP cells: appended DF %#x route %#x" % (sid, route))
+    struct.pack_into("<IH", gui, g(GROUP_ENTRY) + 4, DF_NEW, DF_N + appended)
 
     # 3. focused-cell title map (relocated, slot keyed)
     check(bytes(gui[g(TITLE_MAP):g(TITLE_MAP) + 8 * TITLE_N]) == TITLE_STOCK,
@@ -296,35 +315,50 @@ def patch_main(main):
     struct.pack_into("<I", gui, g(SLOT22_JT), SLOT22_JT_NEW)
     gui[g(STUB22_AT):g(STUB22_AT) + len(STUB22)] = STUB22
 
-    # 4. active/highlight gate: for PM 0x36..0x38 return 0 so 0x60e07f06 keeps
-    #    d2=1 (active tone mode) instead of bouncing focus to slot 17.
+    # 5. active/highlight gate for the three Color Profile Picture Modes.
+    #    For PM 0x36..0x38 jump straight to 0x60e07ee3's enabled return
+    #    (0x60e07f2a, d2=1).  Other PMs replay the original body inline.
     from patch_color_profile_editor import asm
-    check(bytes(gui[g(ACTIVE_SITE):g(ACTIVE_SITE) + 5]) == ACTIVE_STOCK,
+    check(bytes(gui[g(ACTIVE_SITE):g(ACTIVE_SITE) + 5]) == bytes.fromhex("f80440adc9"),
           "SCP active-gate site differs from stock")
     active_code = asm([
-        "ADD -8,SP",
-        "MOV a0,(4,SP)",
+        "ADD -24,SP",
+        "MOV a0,(20,SP)",
         "MOV 0x6f,d0",
         "CALL 0x602cb8f4,[d2,d3,a2,a3],20",
-        "MOV (4,SP),a0",
-        "ADD 8,SP",
+        "MOV (20,SP),a0",
+        "ADD 24,SP",
         "ADD -0x36,d0",
         "CMP 2,d0",
         "BLS cp_active",
         "MOV (64,a0),d1",
         "CMP d3,d1",
-        "BNE not_disable",
+        "BNE skip40",
         "CLR d2",
-        "not_disable:",
-        "JMP 0x%x" % ACTIVE_BACK,
-        "cp_active:",
+    "skip40:",
+        "MOV (72,a0),d1",
+        "CMP d3,d1",
+        "BNE skip48",
+        "CLR d2",
+    "skip48:",
+        "MOV (76,a0),d1",
+        "CMP d3,d1",
+        "BNE skip4c",
+        "CLR d2",
+    "skip4c:",
+        "CALL 0x60e08e10,[d2,a2],20",
+        "CMP 0,d0",
+        "BEQ cp_active",
+        "CLR d2",
+    "cp_active:",
         "JMP 0x60e07f2a",
     ], ACTIVE_STUB)
     check(set(gui[g(ACTIVE_STUB):g(ACTIVE_STUB) + len(active_code)]) == {0xFF},
           "SCP active-gate stub area %#x is not free" % ACTIVE_STUB)
     gui[g(ACTIVE_STUB):g(ACTIVE_STUB) + len(active_code)] = active_code
     gui[g(ACTIVE_SITE):g(ACTIVE_SITE) + 5] = asm(["JMP 0x%x" % ACTIVE_STUB], ACTIVE_SITE)
-    print("  SCP tone-cell active gate %#x -> %#x (%d B)" % (ACTIVE_SITE, ACTIVE_STUB, len(active_code)))
+    print("  SCP tone-cell active gate %#x -> %#x (stub %d B, PM 0x36..0x38 -> 0x60e07f2a)"
+          % (ACTIVE_SITE, ACTIVE_STUB, len(active_code)))
 
     cg = olycompress.pack(bytes(gui))
     check(len(cg) <= (BLOB_END - BASE) - (BLOB_B_OFF + 32), "blob B does not fit")
