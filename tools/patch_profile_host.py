@@ -2700,12 +2700,16 @@ bars_try2:
     BNE bars_fail
 bars_req_ok:
     MOVHU (0x7a,a0),d1
-    CMP 12,d1
-    BLS bars_selok
-    CLR d1
+    CMP 0,d1
+    BEQ bars_sel_zero
+    ADD -1,d1
+    BRA bars_selok
+bars_sel_zero:
+    MOV 12,d1          # row 0 (profile selector) selected: no underline
 bars_selok:
     MOV d1,(4,SP)
     ADD 0x7c,a0
+    ADD 4,a0          # 13-row model: skip the row-0 (selector) pointer
     MOV a0,(8,SP)
     CLR d0
     MOV d0,(12,SP)

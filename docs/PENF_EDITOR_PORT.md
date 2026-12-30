@@ -2950,3 +2950,23 @@ Final file: `out/E1399999.BIN` (copy of
 - simulated stale state in Live View (nonzero SESSION/OUR_REQ/INFO_ARM/DRAW_ARM)
   was cleared on the next INFO key without a crash;
 - MENU exit was clean; no OSD errors or CPU faults.
+
+
+
+## 0x2300: restore the 13-row Color Profile editor model
+
+`CP_ROWS13` now defaults to `1`: the 0x13b2 profile table keeps all 13 rows
+(row 0 = 0x447 profile selector, rows 1-12 = the 12 colour values).  The
+default `CP_REBIND=rows` path now supports the 13-row model by rebinding pair
+list entries 1..12 and row-action entries 128..139 as before.  `bars_lean`
+skips row 0 when drawing the 12 channel bars and treats selected row 0 as
+having no underlined bar; selected rows 1..12 map to bars 0..11.  The shared
+facade keeps the documented (8+r) mod 12 rotation for the 13-row model.
+
+Build: `out/E1399999.BIN` (copy of `out/E1399999_cp_2300_rows13.BIN`),
+version `0x2300`, sha256
+`5003e48461c30537225362e423c83dd28486567881a19469a1bdcd88e3d1605a`.
+OM-Emu E139 verification: INFO opens the editor with 13 rows, row 0 has no bar
+underline, RIGHT selects row 1 (first bar underlined), UP/DOWN edits and
+clamps at +5/-5, -5 renders, and INFO exit is clean.  `builder/mods.json`'s
+`color_profile` entry was regenerated from this 13-row build.

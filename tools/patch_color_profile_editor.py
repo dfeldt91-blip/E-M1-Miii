@@ -167,7 +167,7 @@ INIT_TRANSLATE = os.environ.get("CP_INIT_TRANSLATE", "1") != "0"
 # (row 0 = the 0x447 selector) and the original (9+r) rotation instead of the
 # 12-row model with row 0 dropped.
 SYNC_ON = os.environ.get("CP_SYNC", "1") != "0"
-ROWS13 = os.environ.get("CP_ROWS13", "0") == "1"
+ROWS13 = os.environ.get("CP_ROWS13", "1") == "1"
 # CP_GROUP=0 is an isolation switch: the gate keeps the stock bridge binding and
 # the old sector rotation (A/B for the mode->profile rebind).  CP_REBIND=0 keeps
 # the group helper call but leaves the bridge alone.
@@ -1526,7 +1526,9 @@ def patch_tri(main, donor, shared=None):
                 "BNE bloop",
             ]
         else:
-            check(not ROWS13, "CP_REBIND=rows needs the 12-row model")
+            # Both models rebind the 12 colour rows: in the 13-row model
+            # pair-list entry 0 is the 0x447 selector and entries 1..12 are
+            # the colour rows, exactly where pairs+8 points.
             action_dst = next(dst for src, ln, dst in regions if src == 0x60F489C0)
             cb = relocate(regions, 0x60C828B7)
             for i in range(12):
