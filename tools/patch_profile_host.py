@@ -1431,6 +1431,7 @@ def patch_host(main, donor, shared=None):
     flag_stub = trap_asm(("""
     MOV 1,d0
     MOV d0,(0x%x)
+    MOV d0,(0x%x)
     %s
     CLR d0
     %s    MOV d0,(0x%x)
@@ -1439,7 +1440,7 @@ def patch_host(main, donor, shared=None):
     CLR d0
     MOV d0,(0x%x)
     JMP.W 0x%x
-    """ % (SESSION,
+    """ % (SESSION, INFO_ARM,
            ("MOV 1,d0\n    MOV d0,(0x%x)\n    CLR d0\n    MOV d0,(0x%x)"
             % (TAKE_ARM, TAKE_FLAG)) if TAKEOVER_ON else "",
            ("MOV d0,(0x%x)\n    " % WHEEL_PAL_DONE) if (WHEEL_ART_UI or LEAN_BARS) else "",
@@ -3415,23 +3416,17 @@ skip:
     MOV a1,(20,SP)
     MOV a2,(24,SP)
     MOV a3,(28,SP)
-    MOVBU (0x6233adb0),d0
-    CMP 4,d0
-    BEQ redraw_state_ok
-redraw_state_bad:
-    CLR d0
-    MOV d0,(0x%x)
-    MOV d0,(0x%x)
-    MOV d0,(0x%x)
-    MOV d0,(0x%x)
-    JMP rret
-redraw_state_ok:
     MOV (0x%x),d0
     CMP 0,d0
     BEQ redraw_bad
     MOV (0x%x),a0
     CMP 0,a0
+    BNE redraw_req_ok
+    MOV (0x%x),a0
+    CMP 0,a0
     BEQ redraw_bad
+    MOV a0,(0x%x)
+redraw_req_ok:
     MOV (a0),a0
     CMP 0,a0
     BEQ redraw_bad
@@ -3490,7 +3485,7 @@ rret:
     MOV (28,SP),a3
     ADD 0x40,SP
     RET [],0
-    """ % (SESSION, OUR_REQ, INFO_ARM, DRAW_ARM, SESSION, OUR_REQ, VINFO, DEST_VINFO,
+    """ % (SESSION, OUR_REQ, REQ_SLOT, OUR_REQ, VINFO, DEST_VINFO,
            CLEAR_CODE, 0x60844C49, CHAR_OPS, GLYPH_BASE, VINFO, glyphfn,
            BARS_CODE, 0x60844CBE, VINFO, 0x60CFB921)).splitlines(), REDRAW_CODE)
          if REDRAW_ON else 0)

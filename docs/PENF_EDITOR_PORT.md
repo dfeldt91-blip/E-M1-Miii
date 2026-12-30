@@ -2978,3 +2978,17 @@ clamps at +5/-5, -5 renders, and INFO exit is clean.  `builder/mods.json`'s
 Restores the old Color Profile exit look on top of the 13-row model: `TEXT_LABELS` defaults to `1`, and `LABEL_ITEMS` contains the bottom `COLOR 1`, `COLOR 2`, `COLOR 3` labels.  `REDRAW` now appends the static label loop (calling `glyphfn` for the entries in `CHAR_OPS`) between `drawOsdStart` and `BARS_CODE`, so the labels appear in the direct redraw path without requiring a stock OSD flush.  The glyph set is kept to the three bottom labels so it fits the existing glyph windows.  The Picture Mode list still carries the three Color Profile entries (`0x36..0x38`) so the second picker can choose Color Profile 1, 2 or 3 and INFO opens the editor for that profile.
 
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2301_labels13.BIN`), version `0x2301`, sha256 `b765334feea57f9eb54475f9076dffdf8f25f16dea45b66634b4cdd97cdc8247` (two builds byte-identical).  OM-Emu E139: INFO opened the 13-row editor with COLOR 1/2/3 labels and 12 bars; RIGHT selected row 1; UP/DOWN edited and clamped at +5/-5; -5 rendered; MENU, S1 and INFO exits ran; no OSD errors or CPU faults.
+
+
+
+## 0x2302: single Color Profile Picture Mode + SCP selector/editor cells
+
+- `patch_profile_modes.py`: default `NEW_GUI = [0x36]` so the Picture Mode picker has ONE Color Profile entry.
+- `patch_color_profile_editor.py`: the 13-row editor remains the default; the preset group is selected from setting `0x386` (`0`/`1` -> group 1, `2` -> group 2, `3` -> group 3) and the shared facade uses the selected-group sync.
+- `patch_profile_scp_cells.py` / `patch_color_profile_full.py`:
+  - slot 18 (Sharpness cell): binding `0x36 -> 0x386`, title `0xABD`; direct-function record `{0x386,0x1b,0x386,0x42,0x1b,0}` enters the four-item selector page which writes `0x386`.
+  - slot 20 (focusable cell next to slot 18): binding `0x36 -> 0x7A`, title `0xE3`; the copied `0x7A` direct-function record is `{0x7a,0x1b,0x13b2,0x93,0,0}`, which opens the lifted Color Profile editor.
+  - The flag stub sets `INFO_ARM` so that SCP-OK entry draws through the same post/deferred `PAL_CODE` + `REDRAW` path as INFO entry.
+  - `REDRAW` falls back to `REQ_SLOT` when `OUR_REQ` is zero, allowing the SCP OK entry to draw.
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2302_scp_cells.BIN`), version `0x2302`, sha256 `3ed843f0c6c2435754d4cf093540f15ee09d3bf89be4a5e02a3f053dded46efb` (two builds byte-identical).  Lab E139 passed: one Color Profile entry in the PM picker; INFO opens the 13-row editor; SCP slot-18 OK opens the selector page and writes `0x386`; SCP slot-20 OK opens the editor and edits values; UP/DOWN clamp at +5/-5; MENU/S1/INFO exits run; no OSD errors or CPU faults.

@@ -131,7 +131,7 @@ STOCK_MODES = [7, 1, 2, 3, 4, 5, 6, 8, 10, 9, 100, 101, 102, 103, 104, 105,
 STOCK_ALT = [7, 0, 1, 2, 5, 3, 6, 0x14, 0x1c, 0x15, 8, 9, 10, 11, 12, 13, 14,
              15, 16, 17, 18, 19, 0x1a, 0x1b, 0x3c, 0x3f]
 NEW_GUI = [0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B] if "--all" in sys.argv \
-          else [0x36, 0x37, 0x38]          # default: Color Profile 1/2/3 (54/55/56)
+          else [0x36]                      # default: ONE Color Profile entry (54); profile 1/2/3 chosen with 0x386
 # 64-byte validator entries come from the stock dial lists: DIAL_NON for 54/57
 # (kept from the verified subset), DIAL_COLOR_CREATOR_2 / DIAL_MONOCHROME_CREATOR
 # for the other four ({11,2},{11,3},{12,2},{12,3}).

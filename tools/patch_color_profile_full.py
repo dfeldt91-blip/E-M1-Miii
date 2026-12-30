@@ -170,8 +170,8 @@ STOCK_DF_LIST = scp.DF_LIST   # 0x61240310, before patch_scp overrides it
 # route 0x17 (Gradation editor).  The 0x7a record is not appended - the SCP
 # tool rewrites the copied one to {0x7a,0x1b,0x13b2,0x93,0,0} when the 0x13b2
 # editor entry record is in the list (it always is in the combined build).
-SCP_BINDINGS = ((18, 0x36, 0x387), (20, 0x36, 0x7A), (22, 0x36, 0x69))
-SCP_DF_ADD = ((0x69, 0x17),)
+SCP_BINDINGS = ((18, 0x36, 0x386), (20, 0x36, 0x7A))
+SCP_DF_ADD = ((0x386, 0x1B),)
 
 # patch_color_profile_wheel.py is generic: it writes the -23 (Monochrome) and
 # -20 (Color) kind rows and widens both scan bounds 6 -> 8.  The Color Profile
@@ -354,10 +354,11 @@ def verify_scp(main):
         tab, n = scp.SLOTS[slot]
         rows = [struct.unpack_from("<IHH", read(tab, 8 * n), 8 * k) for k in range(n)]
         check((pm, sid, 0) in rows, "SCP slot %d binding %#x -> %#x missing" % (slot, pm, sid))
-    check(read(scp.GRAD_REF, 6) == scp.GRAD_REF_NEW, "idx-22 table reference differs")
-    check(read(scp.GRAD_BOUND, 2) == scp.GRAD_BOUND_NEW, "idx-22 loop bound differs")
-    check(SCP_GRAD_TABLE + 8 * (scp.GRAD_N + 1) <= common.OAPI_BASE,
-          "Gradation table runs into the OlyApi union")
+    if any(b[0] == 22 for b in scp.BINDINGS):
+        check(read(scp.GRAD_REF, 6) == scp.GRAD_REF_NEW, "idx-22 table reference differs")
+        check(read(scp.GRAD_BOUND, 2) == scp.GRAD_BOUND_NEW, "idx-22 loop bound differs")
+        check(SCP_GRAD_TABLE + 8 * (scp.GRAD_N + 1) <= common.OAPI_BASE,
+              "Gradation table runs into the OlyApi union")
 
     # 2. direct-function list: entry list, Saturation handoff, appended 0x69
     kind, ptr, count = struct.unpack_from("<IIH", read(scp.GROUP_ENTRY, 10))
@@ -387,10 +388,7 @@ def verify_scp(main):
 
     # 3. focused-cell titles: relocated slot-keyed map, count/reference sites,
     #    slot-20 branch and the slot-22 jump-table stub
-    titles = (scp.TITLE_FIRST
-              + tuple(struct.unpack_from("<2I", scp.TITLE_STOCK, 8 * k)
-                      for k in range(scp.TITLE_N))
-              + scp.TITLE_ADD)
+    titles = scp._TITLE_NEW_RECS
     check(len(titles) == scp.TITLE_COUNT_NEW_TOTAL, "title record count differs")
     check((0x36, 0x248) in titles and (0x14, 0xE3) in titles,
           "title map lacks the 0x36 or 0x14 entry")

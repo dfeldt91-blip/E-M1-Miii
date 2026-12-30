@@ -95,9 +95,10 @@ GRAD_OLD, GRAD_NEW, GRAD_N = 0x611D6800, 0x612E4A00, 4
 SLOTS = {18: (0x611D6500, 9), 19: (0x611D6578, 9), 20: (0x611D65F0, 9),
          21: (0x611D6668, 45), 22: (GRAD_NEW, GRAD_N + 1)}
 # (slot, picture mode GUI, setting bound to that slot) - final owner set
-BINDINGS = ((18, 0x36, 0x387),
-            (20, 0x36, 0x7A),
-            (22, 0x36, 0x69))
+# slot 18 (Sharpness cell) -> Color Profile 1/2/3 selector (0x386)
+# slot 19 (Contrast cell)  -> Color Profile Editor entrance (0x7A -> 0x13B2)
+BINDINGS = ((18, 0x36, 0x386),
+            (20, 0x36, 0x7A))
 GRAD_STOCK = ((7, 0x12A, 0), (3, 0x80, 0), (0x11, 0x372, 0), (0xC, 0x1CC, 0))
 GRAD_REF, GRAD_REF_STOCK = 0x60E07BE2, bytes.fromhex("fcd00068 1d61")   # ADD 0x611d6800,a0
 GRAD_REF_NEW = bytes.fromhex("fcd0004a 2e61")                          # ADD 0x612e4a00,a0
@@ -107,7 +108,7 @@ GRAD_BOUND_NEW = bytes.fromhex("aa05")                                  # CMP 5,
 GROUP_ENTRY = 0x61243ED8 + 12 * 6        # {u32 kind 0x12, u32 list, u16 count}
 DF_LIST, DF_N, DF_ENT = 0x61240310, 227, 24
 DF_NEW = 0x612E0100                     # free blob-B tail
-DF_ADD = ((0x69, 0x17),)                # {record setting id: route}
+DF_ADD = ((0x386, 0x1B),)              # {record setting id: route} (0x386 four-item selector)
 DF_STOCK = {0x387: (0x387, 0x1B, 0x387, 0x42, 0x14, 0),
             0x7A: (0x7A, 0x1B, 0x7A, 0x42, 0x16, 0)}
 DF_SAT = 0x7A
@@ -153,8 +154,18 @@ STUB22, STUB22_AT = bytes.fromhex(
     "806f3c201cdd04bba1ffe01c581ca036c91cfccc004d2e6142088036421c9f01"
     "5c14fad010088014f070ca07dc6459b3ffdc3e5ab3ff"), 0x612E4E00
 
-_TITLE_NEW_RECS = TITLE_FIRST + tuple(struct.unpack_from("<2I", TITLE_STOCK, 8 * k)
-                                     for k in range(TITLE_N)) + TITLE_ADD
+def _stock_title_recs():
+    out = []
+    for k in range(TITLE_N):
+        slot, sid = struct.unpack_from("<2I", TITLE_STOCK, 8 * k)
+        if slot == 0x12:
+            sid = 0xABD          # "Color Profile 1" title for the selector cell
+        elif slot == 0x13:
+            sid = 0xE3           # "Saturation"/editor entrance cell
+        out.append((slot, sid))
+    return tuple(out)
+
+_TITLE_NEW_RECS = TITLE_FIRST + _stock_title_recs() + TITLE_ADD
 TITLE_COUNT_NEW_TOTAL = len(_TITLE_NEW_RECS)   # 17
 
 
@@ -192,20 +203,21 @@ def patch_main(main):
         gui[g(tab) + 8 * k:g(tab) + 8 * k + 8] = struct.pack("<IHH", pm, sid, 0)
 
     grad_extra = tuple((b[1], b[2], 0) for b in BINDINGS if b[0] == 22)
-    check(len(grad_extra) == 1, "exactly one slot-22 binding is supported")
-    rows = tuple(struct.unpack_from("<IHH", gui, g(GRAD_OLD) + 8 * k) for k in range(GRAD_N))
-    check(rows == GRAD_STOCK, "idx-22 table differs from stock: %r" % (rows,))
-    check(bytes(gui[g(GRAD_REF):g(GRAD_REF) + 6]) == GRAD_REF_STOCK,
-          "idx-22 table reference differs from stock")
-    check(bytes(gui[g(GRAD_BOUND):g(GRAD_BOUND) + 2]) == GRAD_BOUND_STOCK,
-          "idx-22 loop bound differs from stock")
-    size = 8 * (GRAD_N + len(grad_extra))
-    check(set(gui[g(GRAD_NEW):g(GRAD_NEW) + size]) == {0xFF},
-          "gradation table area %#x is not free" % GRAD_NEW)
-    for k, r in enumerate(rows + grad_extra):
-        struct.pack_into("<IHH", gui, g(GRAD_NEW) + 8 * k, *r)
-    gui[g(GRAD_REF):g(GRAD_REF) + 6] = GRAD_REF_NEW
-    gui[g(GRAD_BOUND):g(GRAD_BOUND) + 2] = GRAD_BOUND_NEW
+    check(len(grad_extra) <= 1, "at most one slot-22 binding is supported")
+    if grad_extra:
+        rows = tuple(struct.unpack_from("<IHH", gui, g(GRAD_OLD) + 8 * k) for k in range(GRAD_N))
+        check(rows == GRAD_STOCK, "idx-22 table differs from stock: %r" % (rows,))
+        check(bytes(gui[g(GRAD_REF):g(GRAD_REF) + 6]) == GRAD_REF_STOCK,
+              "idx-22 table reference differs from stock")
+        check(bytes(gui[g(GRAD_BOUND):g(GRAD_BOUND) + 2]) == GRAD_BOUND_STOCK,
+              "idx-22 loop bound differs from stock")
+        size = 8 * (GRAD_N + len(grad_extra))
+        check(set(gui[g(GRAD_NEW):g(GRAD_NEW) + size]) == {0xFF},
+              "gradation table area %#x is not free" % GRAD_NEW)
+        for k, r in enumerate(rows + grad_extra):
+            struct.pack_into("<IHH", gui, g(GRAD_NEW) + 8 * k, *r)
+        gui[g(GRAD_REF):g(GRAD_REF) + 6] = GRAD_REF_NEW
+        gui[g(GRAD_BOUND):g(GRAD_BOUND) + 2] = GRAD_BOUND_NEW
 
     # 2. direct-function list, the Saturation editor record and the group entry
     kind, ptr, count = struct.unpack_from("<IIH", gui, g(GROUP_ENTRY))

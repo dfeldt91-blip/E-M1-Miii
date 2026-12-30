@@ -321,8 +321,8 @@ SYNC_ASM_13 = [
 
 
 def sync_asm(base_word):
-    """active[i] = preset[BASE_WORD - 0x399 + i] after a row set (12-row model)."""
-    if ROWS13 or not GROUP_ON:
+    """active[i] = preset[BASE_WORD - 0x399 + i] after a row set."""
+    if not GROUP_ON:
         return SYNC_ASM_13
     return [
         # d0 (the setter's return value) is preserved; d1/d3/a0/a1/a3 are scratch in
@@ -978,7 +978,7 @@ def patch_tri(main, donor, shared=None):
         old_lo, new_lo = bytes.fromhex("8f02"), bytes.fromhex("8f04")
         check(sync[0x48:0x4C] in (old_hi, new_hi), "shared sync hi loop differs")
         check(sync[0x5A:0x5C] in (old_lo, new_lo), "shared sync lo count differs")
-        if ROWS13 or not GROUP_ON:
+        if not GROUP_ON:
             if sync[0x48:0x4C] == old_hi:
                 check(sync[0x5A:0x5C] == old_lo, "shared sync lo count is not the old one")
                 sync[0x48:0x4C] = new_hi
@@ -1472,18 +1472,15 @@ def patch_tri(main, donor, shared=None):
         pool.extend(asm([
             "MOVM [d2,d3,a2,a3],(SP)",
             "ADD -20,SP",
-            "MOV 0x6f,d0",
-            "CALL 0x602cb8f4,[d2,d3,a2,a3],20",
-            "ADD 20,SP",
-            "MOV d0,d1",
-            "ADD -54,d1",
-            "CMP 2,d1",
-            "BLS have_k",
-            "ADD -20,SP",
+            # ONE Color Profile Picture Mode (0x36): the profile group comes
+            # from the SCP selector setting 0x386 (0/1 -> Color Profile 1,
+            # 2 -> Color Profile 2, 3 -> Color Profile 3).
             "MOV 0x386,d0",
             "CALL 0x602cb8f4,[d2,d3,a2,a3],20",
             "ADD 20,SP",
             "MOV d0,d1",
+            "CMP 0,d1",
+            "BEQ have_k",
             "ADD -1,d1",
             "CMP 2,d1",
             "BLS have_k",
