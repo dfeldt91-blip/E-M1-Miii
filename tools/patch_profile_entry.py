@@ -210,36 +210,12 @@ def patch(main, shared=None):
     img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
 
     if shared and shared.get("builder") and shared.get("fake_parent") and shared.get("info_arm"):
-        open_code = asm([
-            "ADD -12,SP",
-            "MOV 0x12,d0",
-            "MOV 0x%x,d1" % KEY,
-            "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
-            "CMP 0,a0",
-            "BEQ open_done",
-            "MOV a0,(0x%x)" % shared["our_req"],
-            "MOV 0,d0",
-            "MOV 0,d1",
-            "MOV a2,(4,SP)",
-            "MOV a3,(8,SP)",
-            "MOV 0x%x,a0" % shared["fake_parent"],
-            "CALL 0x%x,[d2,d3],12" % shared["builder"],
-            "MOV (4,SP),a2",
-            "MOV (8,SP),a3",
-            "MOV (0x%x),a0" % shared["our_req"],
-            "MOV a0,(0x%x)" % SCREEN,
-            "MOV 1,d0",
-            "MOV d0,(0x%x)" % SESSION,
-            "MOV d0,(0x%x)" % shared["info_arm"],
-            "open_done:",
-            "ADD 12,SP",
-            "RET [],0",
-        ], OPEN_HELPER)
-        check(OPEN_HELPER + len(open_code) <= SCP_OK_STUB,
-              "open helper overlaps the SCP OK stub")
-        check(set(img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)]) == {0xFF},
-              "open helper area %#x is not free" % OPEN_HELPER)
-        img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)] = open_code
+        # Real Slot-20 OK path: 0x60e7ea89 CALL 0x60e7062d.  On PM 7 and
+        # focused cell 0x129 (or 0x7A), enter the proven INFO handler path
+        # (0x60e7e4e1 -> our 0x60e7e4e6 stub) instead of rewriting the stock
+        # Saturation/class-0x42 record.  The entry stub builds the host
+        # container through wire_builder's 0x612e63c0 trampoline and returns
+        # with its own frame.
         scp_ok_code = asm([
             "CMP.W 0x7A,d1",
             "BEQ scp_ok_match",
@@ -256,13 +232,14 @@ def patch(main, shared=None):
             "ADD 24,SP",
             "CMP 7,d0",
             "BNE scp_ok_stock",
-            "CALL 0x%x,[],0" % OPEN_HELPER,
-            "CLR d0",
-            "JMP 0x%x" % SCP_OK_EPILOGUE,
-            "scp_ok_stock:",
+            "MOV.W 0x9014,d0",
+            "MOV 0,a1",
+            "CALL 0x60e7e4e1,[],0",
+            "JMP 0x60e7ea90",
+        "scp_ok_stock:",
             "MOV 0x12,d0",
             "CALL 0x60e7062d,[d2,d3,a2,a3],52",
-            "JMP 0x%x" % SCP_OK_BACK,
+            "JMP 0x60e7ea90",
         ], SCP_OK_STUB)
         check(SCP_OK_STUB + len(scp_ok_code) <= 0x612E5000,
               "SCP OK stub does not fit")
@@ -273,8 +250,8 @@ def patch(main, shared=None):
         check(len(jmp_ok) == 5, "SCP OK hook jump is not 5 bytes")
         img[off(SCP_OK_SITE):off(SCP_OK_SITE) + 5] = jmp_ok
         img[off(SCP_OK_SITE) + 5:off(SCP_OK_SITE) + len(SCP_OK_STOCK)] = b"\xcb" * (len(SCP_OK_STOCK) - 5)
-        print("  SCP OK hook %#x -> %#x (Slot20 0x7A + PM7 -> open helper %#x)"
-              % (SCP_OK_SITE, SCP_OK_STUB, OPEN_HELPER))
+        print("  SCP OK hook %#x -> %#x (Slot20 0x129 + PM7 -> 0x60e7e4e1 INFO path)"
+              % (SCP_OK_SITE, SCP_OK_STUB))
 
     print("  hook  %#x: 5-byte jmp %#x (rest nop)" % (HOOK, STUB))
     print("  stub  %#x..%#x: INFO + SCP-OK Slot20 / PM7 -> 0x%x(%#x, %#x)" %
