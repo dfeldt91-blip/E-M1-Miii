@@ -763,7 +763,7 @@ TEXT_ON = os.environ.get("CP_TEXT", "1") != "0"
 # The 12-row {marker, sign, digit} text column is removed: it was the L2
 # freeze family (0x1783) and the owner's final layout keeps only the bars and
 # their values.
-TEXT_LABELS = os.environ.get("CP_TEXT_LABELS", "1") != "0"
+TEXT_LABELS = os.environ.get("CP_TEXT_LABELS", "0") != "0"
 TEXT_BARS = os.environ.get("CP_TEXT_BARS", "1") != "0"
 # CP_TEXT_IND=1 draws the compact channel/value indicator ("04 -2": the
 # selected channel 0..11 as two digits and the row's signed value) through the
