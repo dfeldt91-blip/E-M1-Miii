@@ -3007,3 +3007,15 @@ Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2302_scp_cells.BIN`), v
 Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_2309_scp_cells_final.BIN`), version `0x2309`, sha256 `6ba8635868e982c4582fa87090e9a812f6b5b37bf6e0398ec046da58aa6f6c03` (two builds byte-identical).
 
 OM-Emu E139: `verify_scp()` passes; INFO opens the 13-row editor; SCP highlight moves from Saturation (slot 20) to Gradation (slot 22) after the STUB22 view-slot fix; OK on slot 20 opens the working editor; clamp and exits pass.  Slot 18 still did not draw a highlight box in the OM-Emu frame despite the binding and active hook (focus title `Sharpness` and slot index `0x12` are reached).
+
+
+
+## 0x230a: route the SCP OK install site through the builder trampoline
+
+Camera testing of 0x2309 showed Sharpness (slot 18) and Gradation (slot 22) OK work, but Saturation (slot 20) OK did nothing.
+Tracing the SCP OK path found it calls GROUP_DISPATCH(0x12, 0x7A) at 0x60e7ea89 and then installs the request with `MOV a0,(0x61ea04d8)` at 0x60e7ea90; unlike the INFO entry stub, this install site was not wired to the builder trampoline, so the host container/widget was never built for SCP-launched editor sessions.
+0x230a adds a second builder trampoline at 0x612E4F00 and patches the 0x60e7ea90 install store to jump there (builds the container, installs the request, writes OUR_REQ, then continues at 0x60e7ea96).
+Slot 18 (0x387) and Slot 22 (0x69) remain as in 0x2309.
+The Slot-22 view-slot fix in STUB22 (view slot 0x16 instead of 0x14) and active-gate stub at 0x60e07f06 -> 0x612e4ec0 are kept.
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_230a_scp_ok_fix.BIN`), version `0x230a`, sha256 `e673290a01dfffd7654cfee304e4e37d3240e95889bcdf29da05617e4f4d6578` (two builds byte-identical).
+OM-Emu E139: verify_scp() passes; Slot 20 OK hits the new builder trampoline 0x612e4f00, opens the 13-row editor, edits row 1 and REDRAWs, and MENU exits to the shooting menu; state after OK was 0x04071300 (major 0x04, direct byte 0x07).

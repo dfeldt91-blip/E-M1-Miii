@@ -2077,9 +2077,9 @@
   },
   {
    "id": "color_profile",
-   "title": "Color Profile editor (single Color Profile mode, Sharpness/Saturation/Gradation SCP cells)",
+   "title": "Color Profile editor (single mode, Sharpness/Saturation/Gradation SCP cells)",
    "description": "Adds ONE Color Profile option to the Picture Mode list. In the SCP, the bright cell under Picture Profile selects Color Profile 1/2/3 and the cell next to it opens the 13-row Color Profile editor with 12 saturation bars and -5..+5 values.",
-   "camera": "Lab-verified in OM-Emu (0x2309). Slot 18/20/22 bindings and OK actions verified; slot 18 highlight rendering is still under investigation.",
+   "camera": "Lab-verified in OM-Emu (0x230a): SCP Slot 20 OK opens the 13-row editor; slots 18/20/22 bound for PM 0x36-0x38; camera testing pending.",
    "requires": [],
    "conflicts": [
     "panorama",
@@ -2087,7 +2087,7 @@
     "cmode_video",
     "art_gradation"
    ],
-   "stock_sha256": "8c2d0751ca684e6a1961af5e6c813c5321b25aafa745eebf482d99ec9cf328d5",
+   "stock_sha256": "65187bd383ec226454310528804ff569d989c48821462a4fef950a3e75e9b6db",
    "edits": [
     [
      0,
@@ -2321,6 +2321,11 @@
     ],
     [
      0,
+     "0x60e7ea90",
+     "dc7064460000"
+    ],
+    [
+     0,
      "0x60ed6abc",
      "00c064"
     ],
@@ -2512,7 +2517,7 @@
     [
      0,
      "0x612e4ec0",
-     "f8fee84314806fdd2d6afefef0145c14f8fe1828caa002c723f80440adc90308f80448adc90308f8044cadc90308dd223fb2ffa014a000c80308dc3030b2"
+     "f8fee84314806fdd2d6afefef0145c14f8fe1828caa002c723f80440adc90308f80448adc90308f8044cadc90308dd223fb2ffa014a000c80308dc3030b2ffffcfb0f1d280008500fcdca00a2f61dd7caf0000c00cf1e8fc80d804ea61fc804c0c2f61ceb0dc719bb9"
     ],
     [
      0,

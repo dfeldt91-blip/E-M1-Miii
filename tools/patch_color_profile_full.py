@@ -262,6 +262,7 @@ def patch_modes(main):
 # trampoline that builds the host screen's container (the container ctor asks
 # class 0x13 for the widget), installs the request and jumps back.
 BUILDER_TRAMP = 0x612E63C0
+BUILDER_TRAMP_SCP = 0x612E4F00
 INSTALL_STORE = bytes.fromhex("fc80d804ea61")
 
 
@@ -299,6 +300,35 @@ def wire_builder(main, shared):
     img[off(site) + len(jmp):off(site) + len(INSTALL_STORE)] = b"\x00" * (len(INSTALL_STORE) - len(jmp))
     print("  builder trampoline %#x -> %#x (parent %#x), stub site %#x"
           % (BUILDER_TRAMP, shared["builder"], shared["fake_parent"], site))
+    # The SCP OK direct-function path installs the request at 0x60e7ea90 with
+    # the same MOV a0,(0x61ea04d8); route that install through the builder too,
+    # so a Slot-20 OK gets the host container/widget just like INFO entry.
+    scp_site = 0x60E7EA90
+    check(bytes(img[off(scp_site):off(scp_site) + len(INSTALL_STORE)]) == INSTALL_STORE,
+          "SCP OK install store differs from stock")
+    tramp_scp = asm([
+        "MOVM [d2,a2,a3],(SP)",
+        "MOV a0,d2",
+        "MOV 0,d0",
+        "MOV 0,d1",
+        "MOV 0x%x,a0" % shared["fake_parent"],
+        "CALL 0x%x,[d2,d3],12" % shared["builder"],
+        "MOV d2,a0",
+        "MOV a0,(0x61ea04d8)",
+        "MOV a0,(0x%x)" % shared["our_req"],
+        "MOVM (SP),[d2,a2,a3]",
+        "JMP 0x60E7EA96",
+    ], BUILDER_TRAMP_SCP)
+    check(len(tramp_scp) <= 0x40, "SCP builder trampoline does not fit")
+    check(set(img[off(BUILDER_TRAMP_SCP):off(BUILDER_TRAMP_SCP) + len(tramp_scp)]) == {0xFF},
+          "SCP builder trampoline area %#x is not free" % BUILDER_TRAMP_SCP)
+    img[off(BUILDER_TRAMP_SCP):off(BUILDER_TRAMP_SCP) + len(tramp_scp)] = tramp_scp
+    jmp_scp = asm(["JMP 0x%x" % BUILDER_TRAMP_SCP], scp_site)
+    check(len(jmp_scp) <= len(INSTALL_STORE), "SCP builder jump is too long")
+    img[off(scp_site):off(scp_site) + len(jmp_scp)] = jmp_scp
+    img[off(scp_site) + len(jmp_scp):off(scp_site) + len(INSTALL_STORE)] = b"\x00" * (len(INSTALL_STORE) - len(jmp_scp))
+    print("  SCP OK builder trampoline %#x -> %#x, site %#x"
+          % (BUILDER_TRAMP_SCP, shared["builder"], scp_site))
     return modcore.rebuild_main(main, bytes(img))
 
 
