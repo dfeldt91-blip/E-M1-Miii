@@ -241,6 +241,7 @@ def patch(main, shared=None):
             "MOV a0,(0x%x)" % SCREEN,
             "MOV 1,d0",
             "MOV d0,(0x%x)" % SESSION,
+            "MOV d0,(0x%x)" % shared["info_arm"],
         "open_done:",
             "MOV (4,SP),d1",
             "MOV (8,SP),d2",
@@ -273,9 +274,9 @@ def patch(main, shared=None):
             "ADD 24,SP",
             "CMP 7,d0",
             "BNE scp_ok_stock",
-            "MOV 1,d0",
-            "MOV d0,(0x%x)" % AUTO_OPEN,
-            "JMP 0x60e7eaa4",
+            "CALL 0x%x,[],0" % OPEN_HELPER,
+            "MOV (0x61ea04d0),a0",
+            "JMP 0x60e7ea96",
         "scp_ok_stock:",
             "MOV 0x12,d0",
             "CALL 0x60e7062d,[d2,d3,a2,a3],52",
@@ -290,7 +291,7 @@ def patch(main, shared=None):
         check(len(jmp_ok) == 5, "SCP OK hook jump is not 5 bytes")
         img[off(SCP_OK_SITE):off(SCP_OK_SITE) + 5] = jmp_ok
         img[off(SCP_OK_SITE) + 5:off(SCP_OK_SITE) + len(SCP_OK_STOCK)] = b"\xcb" * (len(SCP_OK_STOCK) - 5)
-        print("  SCP OK hook %#x -> %#x (Slot20 0x129 + PM7 -> 0x60e7e4e1 INFO path)"
+        print("  SCP OK hook %#x -> %#x (Slot20 0x129 + PM7 -> open helper -> 0x60e7ea96)"
               % (SCP_OK_SITE, SCP_OK_STUB))
 
     print("  hook  %#x: 5-byte jmp %#x (rest nop)" % (HOOK, STUB))
