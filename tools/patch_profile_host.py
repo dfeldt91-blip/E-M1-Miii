@@ -465,6 +465,7 @@ PAL_CODE = 0x612EA180
 PAL_CODE_END = 0x612EA200
 REDRAW_CODE = 0x612EA300     # free when TAKEOVER_ON is False (old TAKE/REST area)
 REDRAW_CODE_END = 0x612EA500
+BG_CLEAR_CODE = 0x612E4E80    # full-screen transparent clear before the bars
 EVENT_CODE = 0x612EA108
 EVENT_CODE_END = 0x612EA130
 RESOLVE_CODE = 0x612EA130
@@ -3453,6 +3454,7 @@ redraw_ok:
     MOV a0,(0x%x)
     CALL 0x%x,[d2,d3,a2,a3],0
     CALL 0x%x,[],4
+    CALL 0x%x,[],0
     MOV 0x%x,a2
 redraw_labels:
     MOVHU (4,a2),d0
@@ -3490,13 +3492,32 @@ rret:
     ADD 0x40,SP
     RET [],0
     """ % (SESSION, OUR_REQ, REQ_SLOT, OUR_REQ, VINFO, DEST_VINFO,
-           CLEAR_CODE, 0x60844C49, CHAR_OPS, GLYPH_BASE, VINFO, glyphfn,
+           CLEAR_CODE, 0x60844C49, BG_CLEAR_CODE, CHAR_OPS, GLYPH_BASE, VINFO, glyphfn,
            BARS_CODE, 0x60844CBE, VINFO, 0x60CFB921)).splitlines(), REDRAW_CODE)
          if REDRAW_ON else 0)
     if REDRAW_ON:
         check(set(img[off(REDRAW_CODE):off(REDRAW_CODE) + len(redraw_code)]) == {0xFF},
               "redraw routine area %#x is not free" % REDRAW_CODE)
         img[off(REDRAW_CODE):off(REDRAW_CODE) + len(redraw_code)] = redraw_code
+        bg_clear_code = asm(("""
+    ADD -92,SP
+    MOV 0x300,d0
+    MOV d0,(4,SP)
+    MOV 0x7f,d0
+    MOV d0,(8,SP)
+    MOV 2,d0
+    MOV d0,(12,SP)
+    CLR d0
+    CLR d1
+    MOV 0x480,a1
+    MOV (0x%x),a0
+    CALL 0x%x,[d2,d3,a2,a3],92
+    ADD 92,SP
+    RET [],0
+    """ % (VINFO, OSD_RECT)).splitlines(), BG_CLEAR_CODE)
+        check(set(img[off(BG_CLEAR_CODE):off(BG_CLEAR_CODE) + len(bg_clear_code)]) == {0xFF},
+              "background clear routine area %#x is not free" % BG_CLEAR_CODE)
+        img[off(BG_CLEAR_CODE):off(BG_CLEAR_CODE) + len(bg_clear_code)] = bg_clear_code
         redraw = REDRAW_CODE
     else:
         redraw = 0
@@ -3971,6 +3992,11 @@ replay:
         CALL @CLEAR@,[d2,d3,a2,a3],0
         CLR d0
         CALL 0x60cfb921,[d2,a2],92
+        MOV 0x231,d0
+        MOV 0x65,d1
+        CALL 0x60ed582d,[d2,d3],12
+        MOV 0x231,d0
+        CALL 0x60ed5854,[d2],8
         MOV (16,SP),d0
         CMP.W 0x9014,d0
         BNE no_exit_guard
