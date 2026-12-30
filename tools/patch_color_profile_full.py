@@ -263,7 +263,6 @@ def patch_modes(main):
 # trampoline that builds the host screen's container (the container ctor asks
 # class 0x13 for the widget), installs the request and jumps back.
 BUILDER_TRAMP = 0x612E63C0
-BUILDER_TRAMP_SCP = 0x612E4F00
 INSTALL_STORE = bytes.fromhex("fc80d804ea61")
 
 
@@ -301,35 +300,6 @@ def wire_builder(main, shared):
     img[off(site) + len(jmp):off(site) + len(INSTALL_STORE)] = b"\x00" * (len(INSTALL_STORE) - len(jmp))
     print("  builder trampoline %#x -> %#x (parent %#x), stub site %#x"
           % (BUILDER_TRAMP, shared["builder"], shared["fake_parent"], site))
-    # The SCP OK direct-function path installs the request at 0x60e7ea90 with
-    # the same MOV a0,(0x61ea04d8); route that install through the builder too,
-    # so a Slot-20 OK gets the host container/widget just like INFO entry.
-    scp_site = 0x60E7EA90
-    check(bytes(img[off(scp_site):off(scp_site) + len(INSTALL_STORE)]) == INSTALL_STORE,
-          "SCP OK install store differs from stock")
-    tramp_scp = asm([
-        "MOVM [d2,a2,a3],(SP)",
-        "MOV a0,d2",
-        "MOV 0,d0",
-        "MOV 0,d1",
-        "MOV 0x%x,a0" % shared["fake_parent"],
-        "CALL 0x%x,[d2,d3],12" % shared["builder"],
-        "MOV d2,a0",
-        "MOV a0,(0x61ea04d8)",
-        "MOV a0,(0x%x)" % shared["our_req"],
-        "MOVM (SP),[d2,a2,a3]",
-        "JMP 0x60E7EA96",
-    ], BUILDER_TRAMP_SCP)
-    check(len(tramp_scp) <= 0x40, "SCP builder trampoline does not fit")
-    check(set(img[off(BUILDER_TRAMP_SCP):off(BUILDER_TRAMP_SCP) + len(tramp_scp)]) == {0xFF},
-          "SCP builder trampoline area %#x is not free" % BUILDER_TRAMP_SCP)
-    img[off(BUILDER_TRAMP_SCP):off(BUILDER_TRAMP_SCP) + len(tramp_scp)] = tramp_scp
-    jmp_scp = asm(["JMP 0x%x" % BUILDER_TRAMP_SCP], scp_site)
-    check(len(jmp_scp) <= len(INSTALL_STORE), "SCP builder jump is too long")
-    img[off(scp_site):off(scp_site) + len(jmp_scp)] = jmp_scp
-    img[off(scp_site) + len(jmp_scp):off(scp_site) + len(INSTALL_STORE)] = b"\x00" * (len(INSTALL_STORE) - len(jmp_scp))
-    print("  SCP OK builder trampoline %#x -> %#x, site %#x"
-          % (BUILDER_TRAMP_SCP, shared["builder"], scp_site))
     return modcore.rebuild_main(main, bytes(img))
 
 
@@ -612,10 +582,27 @@ def build_clean(main):
     return main
 
 
+def build_pm7_editor(main, donor):
+    """v0x2501: PM7 -> Color Profile + lifted 13-row editor opened from Slot20 OK."""
+    main = defaults.patch(main, True, True)
+    main = modes.patch_pm7(main)
+    img = bytearray(modcore.runtime_image(main))
+    move_bridge()
+    shared = common.write_shared(img, donor, editor.asm)
+    main = modcore.rebuild_main(main, bytes(img))
+    main, host_info = host.patch_host(main, donor, shared=shared)
+    shared.update(host_info)
+    main = editor.patch_tri(main, donor, shared=shared)
+    main = entry.patch(main, shared=shared)
+    main = wire_builder(main, shared)
+    return main, shared
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
     clean = "--clean" in argv
-    if len(args) < 2 or (not clean and "--donor" not in argv):
+    use_editor = "--editor" in argv
+    if len(args) < 2 or ((not clean or use_editor) and "--donor" not in argv):
         print(__doc__)
         return 1
     src, dst = args[0], args[1]
@@ -628,7 +615,7 @@ def main(argv):
         sys.exit("refusing to patch: %s" % e)
     blocks = olyfw.unpack_blocks(fw)
     check(all(b["stored"] == b["calc"] for b in blocks), "input has a bad block checksum")
-    if clean:
+    if clean and not use_editor:
         donor = None
     else:
         donor_fw = olyfw.read(argv[argv.index("--donor") + 1])
@@ -640,7 +627,11 @@ def main(argv):
 
     check(len(blocks) > 1 and blocks[1]["info"]["type"] == "OE",
           "second block is not the E-M1 III resource block")
-    if clean:
+    if clean and use_editor:
+        new_main, shared = build_pm7_editor(blocks[0]["plain"], donor)
+        new_res = blocks[1]["plain"]
+        print("  PM7 Color Profile + lifted editor build: PM7 pipeline, defaults, host, editor, entry")
+    elif clean:
         new_main = build_clean(blocks[0]["plain"])
         new_res = blocks[1]["plain"]
         print("  clean Color Profile build: modes + defaults only; no host/editor/entry/SCP hooks")

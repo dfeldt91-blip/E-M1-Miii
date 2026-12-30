@@ -89,6 +89,12 @@ BASE_IMM_STOCK = bytes.fromhex("fcd050b42361")
 BOUND = 0x60E70227            # CMP 48,d1
 BOUND_STOCK = bytes.fromhex("a530")
 STUB = common.ENTRY_STUB
+SCP_OK_SITE = 0x60E7EA89
+SCP_OK_STOCK = bytes.fromhex("dda41bfffff034")   # CALL 0x60e7062d,[d2,d3,a2,a3],52
+SCP_OK_BACK = 0x60E7EA90
+SCP_OK_EPILOGUE = 0x60E7EAA4                    # ADD 400,sp; RET [d2,a2],8
+OPEN_HELPER = 0x612E4F00
+SCP_OK_STUB = 0x612E4F80
 
 
 def check(cond, msg):
@@ -105,6 +111,8 @@ def patch(main, shared=None):
     # ---- stock checks -----------------------------------------------------
     check(img[off(HOOK):off(HOOK) + len(HOOK_STOCK)] == HOOK_STOCK,
           "entry site %#x differs from stock" % HOOK)
+    check(img[off(SCP_OK_SITE):off(SCP_OK_SITE) + len(SCP_OK_STOCK)] == SCP_OK_STOCK,
+          "SCP OK group-dispatch site %#x differs from stock" % SCP_OK_SITE)
     ge = GROUP_TABLE + 12 * GROUP_INDEX
     check(u32(ge) == GROUP and u32(ge + 4) == RECORDS and u16(ge + 8) == RECORD_COUNT,
           "group-0x12 table entry differs from stock")
@@ -160,18 +168,17 @@ def patch(main, shared=None):
         "MOV d1,(0x%x)" % EXIT_GUARD,
         "JMP stock_replay",
         "entry_no_guard:",
-        "ADD -12,SP",
-        "MOV d0,(4,SP)",
-        "MOV a1,(8,SP)",
+        "ADD -28,SP",
+        "MOV d0,(20,SP)",
+        "MOV a1,(24,SP)",
         "MOV 0x6f,d0",
         "CALL 0x%x,[d2,d3,a2,a3],20" % GETTER,
         "MOV d0,d1",
-        "MOV (4,SP),d0",
-        "MOV (8,SP),a1",
-        "ADD 12,SP",
-        "ADD -0x36,d1",
-        "CMP 2,d1",
-        "BLS open",
+        "MOV (20,SP),d0",
+        "MOV (24,SP),a1",
+        "ADD 28,SP",
+        "CMP 7,d1",
+        "BEQ open",
         "stock_replay:",
         "MOV (0x61ea04d8),a0",
         "JMP 0x60e7e4ec",
@@ -202,8 +209,75 @@ def patch(main, shared=None):
     img[off(HOOK):off(HOOK) + 5] = b"\xDC" + struct.pack("<I", (STUB - HOOK) & 0xFFFFFFFF)
     img[off(HOOK) + 5:off(HOOK) + len(HOOK_STOCK)] = b"\xcb" * (len(HOOK_STOCK) - 5)
 
+    if shared and shared.get("builder") and shared.get("fake_parent") and shared.get("info_arm"):
+        open_code = asm([
+            "ADD -12,SP",
+            "MOV 0x12,d0",
+            "MOV 0x%x,d1" % KEY,
+            "CALL 0x%x,[d2,d3,a2,a3],52" % GROUP_DISPATCH,
+            "CMP 0,a0",
+            "BEQ open_done",
+            "MOV a0,(0x%x)" % shared["our_req"],
+            "MOV 0,d0",
+            "MOV 0,d1",
+            "MOV a2,(4,SP)",
+            "MOV a3,(8,SP)",
+            "MOV 0x%x,a0" % shared["fake_parent"],
+            "CALL 0x%x,[d2,d3],12" % shared["builder"],
+            "MOV (4,SP),a2",
+            "MOV (8,SP),a3",
+            "MOV (0x%x),a0" % shared["our_req"],
+            "MOV a0,(0x%x)" % SCREEN,
+            "MOV 1,d0",
+            "MOV d0,(0x%x)" % SESSION,
+            "MOV d0,(0x%x)" % shared["info_arm"],
+            "open_done:",
+            "ADD 12,SP",
+            "RET [],0",
+        ], OPEN_HELPER)
+        check(OPEN_HELPER + len(open_code) <= SCP_OK_STUB,
+              "open helper overlaps the SCP OK stub")
+        check(set(img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)]) == {0xFF},
+              "open helper area %#x is not free" % OPEN_HELPER)
+        img[off(OPEN_HELPER):off(OPEN_HELPER) + len(open_code)] = open_code
+        scp_ok_code = asm([
+            "CMP.W 0x7A,d1",
+            "BEQ scp_ok_match",
+            "CMP.W 0x129,d1",
+            "BNE scp_ok_stock",
+        "scp_ok_match:",
+            "ADD -24,SP",
+            "MOV d1,(4,SP)",
+            "MOV a1,(8,SP)",
+            "MOV 0x6f,d0",
+            "CALL 0x%x,[d2,d3,a2,a3],20" % GETTER,
+            "MOV (4,SP),d1",
+            "MOV (8,SP),a1",
+            "ADD 24,SP",
+            "CMP 7,d0",
+            "BNE scp_ok_stock",
+            "CALL 0x%x,[],0" % OPEN_HELPER,
+            "CLR d0",
+            "JMP 0x%x" % SCP_OK_EPILOGUE,
+            "scp_ok_stock:",
+            "MOV 0x12,d0",
+            "CALL 0x60e7062d,[d2,d3,a2,a3],52",
+            "JMP 0x%x" % SCP_OK_BACK,
+        ], SCP_OK_STUB)
+        check(SCP_OK_STUB + len(scp_ok_code) <= 0x612E5000,
+              "SCP OK stub does not fit")
+        check(set(img[off(SCP_OK_STUB):off(SCP_OK_STUB) + len(scp_ok_code)]) == {0xFF},
+              "SCP OK stub area %#x is not free" % SCP_OK_STUB)
+        img[off(SCP_OK_STUB):off(SCP_OK_STUB) + len(scp_ok_code)] = scp_ok_code
+        jmp_ok = asm(["JMP 0x%x" % SCP_OK_STUB], SCP_OK_SITE)
+        check(len(jmp_ok) == 5, "SCP OK hook jump is not 5 bytes")
+        img[off(SCP_OK_SITE):off(SCP_OK_SITE) + 5] = jmp_ok
+        img[off(SCP_OK_SITE) + 5:off(SCP_OK_SITE) + len(SCP_OK_STOCK)] = b"\xcb" * (len(SCP_OK_STOCK) - 5)
+        print("  SCP OK hook %#x -> %#x (Slot20 0x7A + PM7 -> open helper %#x)"
+              % (SCP_OK_SITE, SCP_OK_STUB, OPEN_HELPER))
+
     print("  hook  %#x: 5-byte jmp %#x (rest nop)" % (HOOK, STUB))
-    print("  stub  %#x..%#x: PM 0x36..0x38 -> 0x%x(%#x, %#x)" %
+    print("  stub  %#x..%#x: INFO + SCP-OK Slot20 / PM7 -> 0x%x(%#x, %#x)" %
           (STUB, STUB + len(stub), GROUP_DISPATCH, GROUP, KEY))
     print("  group 0x12 records %#x (%d) -> %#x (%d), record 0 = %s" %
           (RECORDS, RECORD_COUNT, NEW_RECORDS, RECORD_COUNT + 1,
