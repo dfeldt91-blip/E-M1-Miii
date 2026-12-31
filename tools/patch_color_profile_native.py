@@ -94,6 +94,7 @@ DMA_WRITE_HOOK = 0x6004399D
 DMA_WRITE_STOCK = bytes.fromhex("8357fcdcc8686da2")
 DMA_STUB = 0x612D6E00
 VSC_PAL = 0x612D7000
+BOOT_ACTIVE = 0x600D6380
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
 BG_VINFO = 0x612D4D1C
@@ -182,6 +183,9 @@ def build_native(main):
     for lo, hi in ((0x600D6100, 0x600D61F0), (0x600D62E0, 0x600D6380)):
         check(set(m[lo - BASE:hi - BASE]) == {0xFF},
               "button patch area %#x..%#x is not free" % (lo, hi))
+    check(set(m[BOOT_ACTIVE - BASE:BOOT_ACTIVE - BASE + 4]) == {0xFF},
+          "boot-active flag area is not free")
+    struct.pack_into("<I", m, BOOT_ACTIVE - BASE, 0)
     for rec in FULL_RECS:
         sid, fl, lp, ap, nb, el = struct.unpack_from("<HHIIHH", m, rec - BASE)
         check((fl, nb, el) == (0x80, 76, 2), "full-button record %#x differs" % rec)
@@ -223,14 +227,15 @@ def build_native(main):
     CALL 0x@INIT@,[],0
     CLR d0
     MOV d0,(0x@CLEARPEND@)
-    MOV d0,(0x@PALDONE@)
     MOV 1,d0
     MOV d0,(0x@PALARM@)
     MOV d0,(0x@DRAWARM@)
+    MOV d0,(0x@BOOT@)
     BRA button_done
 button_close:
     CLR d0
     MOV d0,(0x@FLAG@)
+    MOV d0,(0x@BOOT@)
     MOV 1,d0
     MOV d0,(0x@CLEARPEND@)
     MOV d0,(0x@DRAWARM@)
@@ -240,6 +245,7 @@ button_done:
        .replace("@INIT@", "%x" % CODE_INIT).replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
        .replace("@PALDONE@", "%x" % SKIP_OK)
        .replace("@PALARM@", "%x" % PAL_ARM).replace("@DRAWARM@", "%x" % DRAW_ARM)
+       .replace("@BOOT@", "%x" % BOOT_ACTIVE)
        .replace("@BACK@", "%x" % BUTTON_BACK)).splitlines(), BUTTON_STUB)
     check(len(toggle_code) <= 0x80, "button toggle stub does not fit")
     check(set(m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)]) == {0xFF},
@@ -876,6 +882,7 @@ not_key_dial_down:
 post_exit:
     CLR d0
     MOV d0,(0x@FLAG@)
+    MOV d0,(0x@BOOT@)
     MOV 1,d0
     MOV d0,(0x@CLEARPEND@)
     MOV d0,(0x@DRAWARM@)
@@ -947,6 +954,7 @@ post_done:
     JMP 0x60CE5A41
     """.replace("@PALARM@", "%x" % PAL_ARM).replace("@ARGB@", "%x" % ARGB)
        .replace("@FLAG@", "%x" % FLAG).replace("@SKIPOK@", "%x" % SKIP_OK)
+       .replace("@BOOT@", "%x" % BOOT_ACTIVE)
        .replace("@CLEARPEND@", "%x" % CLEAR_PENDING).replace("@DRAWARM@", "%x" % DRAW_ARM)
        .replace("@ACTION@", "%x" % ACTION)
        .replace("@SEL@", "%x" % SEL).replace("@VALS@", "%x" % VALS)
@@ -1037,6 +1045,11 @@ defer_skip:
 
     # ---- CODE_XLAT: raw key translator hook (blob A entry 0x608d377e) ----
     xlat_code = asm(("""
+    MOV (0x@BOOT@),d1
+    CMP 0,d1
+    BNE xlat_boot_active
+    JMP xlat_stock
+xlat_boot_active:
     MOV (0x@S1GUARD@),d1
     CMP 0,d1
     BEQ xlat_check_active
@@ -1153,11 +1166,12 @@ xlat_stock:
 xlat_scan:
     JMP 0x608d378c
     """.replace("@FLAG@", "%x" % FLAG).replace("@ACTION@", "%x" % ACTION)
-       .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)).splitlines(), XLAT_CODE)
+       .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)
+       .replace("@BOOT@", "%x" % BOOT_ACTIVE)).splitlines(), XLAT_CODE)
 
     # ---- CODE_DMA: wrapper around the VSC DMA enable writer ------------------
     dma_code = asm(("""
-    MOV (0x@FLAG@),d2
+    MOV (0x@BOOT@),d2
     CMP 0,d2
     BEQ dma_stock
     MOV d0,d2
@@ -1172,7 +1186,7 @@ dma_stock:
     ASL2 d3
     MOV 0xA26D68C8,a0
     JMP 0x600439A5
-    """.replace("@FLAG@", "%x" % FLAG)).splitlines(), DMA_STUB)
+    """.replace("@BOOT@", "%x" % BOOT_ACTIVE)).splitlines(), DMA_STUB)
 
     # ---- write all code/data into blob B ----------------------------------
     blobs = [

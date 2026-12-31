@@ -2079,12 +2079,12 @@
    "id": "color_profile",
    "title": "Color Profile 12-bar editor (custom button, PM 7 / i-Enhance)",
    "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; OSD2/OSD3 are hidden by masking the firmware VSC DMA7 writer while active, so the stock HUD is preserved and returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks from the deferred GUI hook, so inactive channels are dim (alpha 0x20), the selected channel is bright, and digits/underline are white with no palette-bank flicker. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it.",
-   "camera": "OM-Emu verified (0x2514): Picture Mode picker and stock keys match stock; custom button toggles editor, VSC DMA7 writer hook keeps OSD2/OSD3 masked to 0x4 while active and restores 0x7 on close, both VSC palette banks hold the channel palette, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F, layer 1->2 fixed), layer 1 HUD buffers are preserved and restored on close, display-switch raw events request redraw, and S1 half-press exits. Not camera-tested.",
+   "camera": "OM-Emu verified (0x2515): Picture Mode picker and stock keys match stock; custom button toggles editor, VSC DMA7 writer hook keeps OSD2/OSD3 masked to 0x4 while active and restores 0x7 on close, both VSC palette banks hold the channel palette, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F, layer 1->2 fixed), layer 1 HUD buffers are preserved and restored on close, display-switch raw events request redraw, and S1 half-press exits. Boot-safe active flag lives in main-block RAM at 0x600d6380 so early boot hooks never read blob B before it is loaded. Not camera-tested.",
    "requires": [],
    "conflicts": [
     "picture_mode_button"
    ],
-   "stock_sha256": "1c0bc4585901c97a463c5dc3440fb41f34e34ff0bc0a2b0f239bf7c81d8ef77d",
+   "stock_sha256": "3ff910f2506312fe33d2394c79da0293ec1dcc168aaf754b64448bb9780cfe98",
    "edits": [
     [
      0,
@@ -2104,7 +2104,7 @@
     [
      0,
      "0x600d6180",
-     "fca400482d61a000c942f8fee442144718806fdd61571f00f0148158145d18f8fe1ca507c93bdd5aee1f01000000fc81184d2d61fc8138482d618001fc813c482d61fc81144d2d61ca1700fc8100482d618001fc81184d2d61fc81144d2d61dccce8be00"
+     "fca400482d61a000c942f8fee442144718806fdd61571f00f0148158145d18f8fe1ca507c941dd5aee1f01000000fc81184d2d618001fc813c482d61fc81144d2d61fc8180630d60ca1d00fc8100482d61fc8180630d608001fc81184d2d61fc81144d2d61dcc6e8be00"
     ],
     [
      0,
@@ -2114,7 +2114,7 @@
     [
      0,
      "0x600d6320",
-     "890c050d2c006a0054005500e10c58001600cf0c140d150d160d170d0d0d2200aa029705180dd8015b0206000900b4013702500dc401fd0273040c0530049d00640d9006670df100240050071c01800c436f6c6f722050726f66696c6500"
+     "890c050d2c006a0054005500e10c58001600cf0c140d150d160d170d0d0d2200aa029705180dd8015b0206000900b4013702500dc401fd0273040c0530049d00640d9006670df100240050071c01800c436f6c6f722050726f66696c6500ffff00000000"
     ],
     [
      0,
@@ -2334,7 +2334,7 @@
     [
      0,
      "0x612d6000",
-     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cc8501fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cc6301fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd100a002c905cce200a003c905ccf300a004c905ccf000cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc0901fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5500fcc90a900000c905cc6200fcc904900000c905cc6f00fcc906900000c905cc6800fcc932900000c905cc5900fcc931900000c905cc5200cc950000fc8100482d618001fc81184d2d61fc81144d2d61cc7d00fca404482d61a000c905cc680028fffc8104482d61cc5d00fca404482d61a00bc905cc50002801fc8104482d61cc45008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb60fca704482d61fac38d038e8188f8fefcddc746fffec010f8fe048001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc84f8a0"
+     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cc8b01fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cc6901fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd700a002c905cce800a003c905ccf900a004c905ccf600cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc0f01fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5b00fcc90a900000c905cc6800fcc904900000c905cc7500fcc906900000c905cc6e00fcc932900000c905cc5f00fcc931900000c905cc5800cc9b0000fc8100482d61fc8180630d608001fc81184d2d61fc81144d2d61cc7d00fca404482d61a000c905cc680028fffc8104482d61cc5d00fca404482d61a00bc905cc50002801fc8104482d61cc45008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb60fca704482d61fac38d038e8188f8fefcddc146fffec010f8fe048001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc7ef8a0"
     ],
     [
      0,
@@ -2344,7 +2344,7 @@
     [
      0,
      "0x612d6600",
-     "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc2101fca500482d61a500c905cc1801fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cce200fcc805000002c9078503ccc300fcc806000002c9078504ccb600fcc807000002c9078501cca900fcc808000002c9078502cc9c00fcc802190302c9078502cc8f00fcc803190302c9078501cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dc32d35fffdc43d05f"
+     "fca580630d60a500c905cc4101fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc2101fca500482d61a500c905cc1801fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cce200fcc805000002c9078503ccc300fcc806000002c9078504ccb600fcc807000002c9078501cca900fcc808000002c9078502cc9c00fcc802190302c9078502cc8f00fcc803190302c9078501cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dc25d35fffdc36d05f"
     ],
     [
      0,
@@ -2354,7 +2354,7 @@
     [
      0,
      "0x612d6e00",
-     "fca600482d61aa00c81182aa00c90c86fccffcfffffff20e898357fcdcc8686da2dc84cbd6fe"
+     "fca680630d60aa00c81182aa00c90c86fccffcfffffff20e898357fcdcc8686da2dc84cbd6fe"
     ],
     [
      0,

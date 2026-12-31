@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2514: Color Profile editor on a custom button over live view
+## 0x2510-0x2515: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3130,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2514
+  --version 0x2515
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2514_editor_fix.BIN`), version `0x2514`, sha256
-`9483bcd7cdd83df057116bfb71792fbedb693e5f9c82aed1a1054d541dc943e6` (two builds
+`out/E1399999_cp_2515_editor_fix.BIN`), version `0x2515`, sha256
+`c844396ac56f30d7ce73ccc75bd4ae31a04ea7de7ed475325e37993f1fa81ead` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(55 edits, 3352 changed bytes).
+(55 edits, 3383 changed bytes).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3207,5 +3207,16 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
     `0x20..0x38`) on every editor draw.  `GPISetPalette` is no longer called.
   - This also removes the palette-bank race that made the editor flicker after
     the EVF/TFT switch.
+- 0x2515 fixes the camera not powering on after 0x2514:
+  - The DMA7 writer hook and raw-key translator hook live outside blob B (main
+    block / blob A) and could run during power-on before blob B was loaded.
+    Reading the active flag from blob B at `0x612d4800` in that early window
+    could read unmapped/uninitialised RAM and mask the display or fault.
+  - The active gate is now a main-block word `BOOT_ACTIVE` at `0x600d6380`
+    (warm/loaded with the main block at boot, written 0 in the build). The DMA7
+    writer hook reads only that word; the raw-key translator hook checks it
+    before touching any blob-B state. It is set to 1 when the button opens the
+    editor and cleared on close/exit. Early boot leaves both hooks in their
+    stock paths.
 
 Not camera-tested.
