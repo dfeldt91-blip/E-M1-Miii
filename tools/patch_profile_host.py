@@ -2677,13 +2677,16 @@ labels_done:""" % (CHAR_OPS, GLYPH_BASE,
 bars_try2:
     MOV (0x%x),a0
     CMP 0,a0
-    BEQ bars_fail
+    BEQ bars_fail_near
     MOV (a0),a0
     CMP 0,a0
-    BEQ bars_fail
+    BEQ bars_fail_near
     MOV (0x64,a0),d0
     CMP 0x13b2,d0
-    BNE bars_fail
+    BNE bars_fail_near
+    BRA bars_req_ok
+bars_fail_near:
+    JMP bars_fail
 bars_req_ok:
     MOVHU (0x7a,a0),d1
     CMP 0,d1

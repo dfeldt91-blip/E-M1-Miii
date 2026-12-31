@@ -1,8 +1,25 @@
 #!/usr/bin/env python3
-"""patch_color_profile_native.py - native E-M1 III 12-bar Color Profile editor (v0x2600).
-No PEN-F lifted host/editor code is emitted.  Uses the stock 0x129 Saturation
-direct-function page for entry/exit and draws the 12 bars from settings
-0x38d..0x398 inside the stock OSD flush.
+"""patch_color_profile_native.py - native E-M1 III 12-bar Color Profile editor.
+
+Builds on stock 1.6 plus the 0x2500 Color Profile base (native defaults sync,
+Picture Mode 7 / i-Enhance repurposed as Color Profile, pipeline 11).  No PEN-F
+lifted host/editor code is emitted.
+
+Entry is a repurposed custom Button Function: stock Picture Mode function code
+284 / action 99 (the infrastructure of patch_picture_mode_button.py), labelled
+"Color Profile".  First press on live view (in Color Profile mode) shows the
+editor; the second press closes it.  No SCP cell or INFO hook is installed.
+
+The 12 saturation bars come from settings 0x38d..0x398 and are drawn inside
+the stock OSD flush, using the stock opaque layer-1 white palette entry (4).
+The OSD wrapper calls the stock block copy with the original stack frame before
+using its own frame, so surrounding GUI drawing is not disturbed, and clearing
+layer 1 removes the stock live-view HUD while keeping live view on IMG1.
+
+Key input: physical keys are caught in the stock raw-key translator (blob A
+0x608d3783) while the editor is active; UP/DOWN edit the selected value,
+LEFT/RIGHT and the dials select the channel, and OK/MENU/INFO exit.  When the
+editor is closed the translator replays the stock path unchanged.
 """
 import hashlib
 import os
@@ -17,6 +34,8 @@ import patch_color_profile_defaults as defaults  # noqa: E402
 import patch_profile_modes as modes  # noqa: E402
 
 BASE = 0x60021020
+BLOB_A = 0x60803000
+BLOB_A_OFF = 0x7E1FE0
 BLOB_B = 0x60C6C000
 BLOB_B_OFF = 0xC4AFE0
 BLOB_END = 0x612F1000
@@ -54,7 +73,7 @@ NDEST = 0x612D4B18
 CLEAR_LAYER = 0x612D4B1C
 CODE_OSD = 0x612D4B20
 CODE_BG = 0x612D4D20
-CODE_BARS = 0x612D4BE0
+CODE_BARS = 0x612D6A00
 CODE_DIGIT = 0x612D4D60
 CODE_KEY = 0x612D4E00
 CODE_INIT = 0x612D5000
@@ -62,8 +81,47 @@ CODE_CAPTURE = 0x612D5200
 CODE_SCPOK = 0x612D5300
 CODE_POST = 0x612D6000
 DIGIT_TABLE = 0x612D5400
+CODE_INFO = 0x612D5500
 PAL_ARM = 0x612D483C
 SKIP_OK = 0x612D4838
+KEY_TMP = 0x612D4D10
+CLEAR_PENDING = 0x612D4D18
+DRAW_ARM = 0x612D4D14
+DEFER_CODE = 0x612D6400
+XLAT_CODE = 0x612D6600
+ACTION = 0x612D4D0C
+BG_VINFO = 0x612D4D1C
+
+# Custom button: repurpose Picture Mode function 284 / action 99
+BUTTON_CODE = 284
+BUTTON_STUB = 0x600D6180
+BUTTON_LIST = 0x600D6100
+BUTTON_TABLE = 0x600D62E0
+BUTTON_SPECIAL = 0x600D6320
+BUTTON_FUNC_ROW = 0x60F23504
+BUTTON_JUMP_TABLE = 0x60F37E64
+BUTTON_BACK = 0x60CC4AAB
+BUTTON_ROW_STOCK = (69, 284, 29)
+BUTTON_JUMP_STOCK = 0x60CC4AAB
+BUTTON_STR = 0x600D6370
+BUTTON_LABEL = b"Color Profile\0"
+BUTTON_LABELS = (
+    (0x611D8A64, (284, 3, 54)),
+    (0x61296124, (284, 3, 54)),
+    (0x61295F20, (284, 4, 0x169)),
+    (0x6129649C, (284, 4, 0x170)),
+)
+STOCK_FULL = [3333, 44, 106, 84, 85, 3297, 88, 22, 3279, 3348, 3349, 3350,
+               3351, 3341, 34, 682, 1431, 3352, 472, 603, 6, 9, 436, 567,
+               3408, 452, 765, 1139, 1292, 1072, 157, 3428, 1680, 3431, 241,
+               36, 1872, 3200]
+SPECIAL_SID, SPECIAL_PREFIX = 0x38, 3209
+FULL_RECS = (0x604DB608, 0x604DB61C, 0x604DB630, 0x604DB644, 0x604DB658,
+              0x604DB66C, 0x604DB680, 0x604DB694, 0x604DB6A8, 0x604DB6BC,
+              0x604DB6D0, 0x604DB6E4, 0x604DB6F8, 0x604DB70C, 0x604DB720,
+              0x604DB734)
+SPECIAL_REC = 0x604DB748
+DEFAULT_MODES = [0, 1, 2, 3, 4, 5, 6, 7, 9]
 
 SECTOR_RGB = (
     (255, 255, 0), (255, 128, 0), (255, 64, 0), (255, 0, 0),
@@ -96,6 +154,104 @@ def build_native(main):
     main = defaults.patch(main, True, True)
     main = modes.patch_pm7(main)
     m = bytearray(main)
+
+    # ---- custom button: repurpose Picture Mode function 284 / action 99 ----
+    for lo, hi in ((0x600D6100, 0x600D61F0), (0x600D62E0, 0x600D6380)):
+        check(set(m[lo - BASE:hi - BASE]) == {0xFF},
+              "button patch area %#x..%#x is not free" % (lo, hi))
+    for rec in FULL_RECS:
+        sid, fl, lp, ap, nb, el = struct.unpack_from("<HHIIHH", m, rec - BASE)
+        check((fl, nb, el) == (0x80, 76, 2), "full-button record %#x differs" % rec)
+        check(list(struct.unpack_from("<38H", m, lp - BASE)) == STOCK_FULL,
+              "stock button list behind record %#x differs" % rec)
+    sid, fl, lp, ap, nb, el = struct.unpack_from("<HHIIHH", m, SPECIAL_REC - BASE)
+    check((sid, fl, nb, el) == (SPECIAL_SID, 0x80, 78, 2), "special button record differs")
+    check(list(struct.unpack_from("<39H", m, lp - BASE)) == [SPECIAL_PREFIX] + STOCK_FULL,
+          "stock special button list differs")
+    new_list = STOCK_FULL[:-1] + [BUTTON_CODE, 3200]
+    special = [SPECIAL_PREFIX] + new_list
+    table = struct.pack("<%dH" % (len(DEFAULT_MODES) + 1), *(DEFAULT_MODES + [0xffff]))
+    m[BUTTON_LIST - BASE:BUTTON_LIST - BASE + 2 * len(new_list)] = struct.pack(
+        "<%dH" % len(new_list), *new_list)
+    m[BUTTON_SPECIAL - BASE:BUTTON_SPECIAL - BASE + 2 * len(special)] = struct.pack(
+        "<%dH" % len(special), *special)
+    m[BUTTON_TABLE - BASE:BUTTON_TABLE - BASE + len(table)] = table
+    for rec in FULL_RECS:
+        struct.pack_into("<I", m, rec - BASE + 4, BUTTON_LIST)
+        struct.pack_into("<H", m, rec - BASE + 12, 2 * len(new_list))
+    struct.pack_into("<I", m, SPECIAL_REC - BASE + 4, BUTTON_SPECIAL)
+    struct.pack_into("<H", m, SPECIAL_REC - BASE + 12, 2 * len(special))
+
+    toggle_code = asm(("""
+    MOV (0x@FLAG@),d0
+    CMP 0,d0
+    BNE button_close
+    ADD -28,SP
+    MOV d0,(20,SP)
+    MOV a1,(24,SP)
+    MOV 0x6f,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    MOV d0,d1
+    MOV (20,SP),d0
+    MOV (24,SP),a1
+    ADD 28,SP
+    CMP 7,d1
+    BNE button_done
+    CALL 0x@INIT@,[],0
+    CLR d0
+    MOV d0,(0x@CLEARPEND@)
+    MOV d0,(0x@PALDONE@)
+    MOV 1,d0
+    MOV d0,(0x@PALARM@)
+    MOV d0,(0x@DRAWARM@)
+    BRA button_done
+button_close:
+    CLR d0
+    MOV d0,(0x@FLAG@)
+    MOV 1,d0
+    MOV d0,(0x@CLEARPEND@)
+    MOV d0,(0x@DRAWARM@)
+button_done:
+    JMP 0x@BACK@
+    """.replace("@FLAG@", "%x" % FLAG).replace("@GET@", "%x" % GETTER)
+       .replace("@INIT@", "%x" % CODE_INIT).replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
+       .replace("@PALDONE@", "%x" % SKIP_OK)
+       .replace("@PALARM@", "%x" % PAL_ARM).replace("@DRAWARM@", "%x" % DRAW_ARM)
+       .replace("@BACK@", "%x" % BUTTON_BACK)).splitlines(), BUTTON_STUB)
+    check(len(toggle_code) <= 0x80, "button toggle stub does not fit")
+    check(set(m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)]) == {0xFF},
+          "button stub area is not free")
+    m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)] = toggle_code
+    check(set(m[BUTTON_STR - BASE:BUTTON_STR - BASE + len(BUTTON_LABEL)]) == {0xFF},
+          "button label string area is not free")
+    m[BUTTON_STR - BASE:BUTTON_STR - BASE + len(BUTTON_LABEL)] = BUTTON_LABEL
+    print("  button toggle stub %#x (%d B), code 284 / action 99, label %r"
+          % (BUTTON_STUB, len(toggle_code), BUTTON_LABEL[:-1].decode()))
+
+    # ---- raw key translator hook in blob A (0x608d377e) -------------------
+    acsz = struct.unpack_from("<I", m, BLOB_A_OFF + 16)[0]
+    ga = bytearray(olycompress.unpack(m, BLOB_A_OFF))
+    check(olycompress.pack(bytes(ga)) == bytes(m[BLOB_A_OFF + 32:BLOB_A_OFF + 32 + acsz]),
+          "native: blob A does not recompress identically")
+    xlat_stock = bytes.fromhex("938308abc505")
+    xo = 0x608D3783 - BLOB_A
+    check(bytes(ga[xo:xo + len(xlat_stock)]) == xlat_stock,
+          "translator hook site differs from stock")
+    xjmp = asm(["JMP 0x%x" % XLAT_CODE], 0x608D3783)
+    check(len(xjmp) == 5, "translator hook jump is not 5 bytes")
+    ga[xo:xo + 5] = xjmp
+    ga[xo + 5] = 0xCB
+    cga = olycompress.pack(bytes(ga))
+    old_a_end = BLOB_A_OFF + 32 + acsz
+    check(len(cga) <= (BLOB_B_OFF - BLOB_A_OFF - 32),
+          "native: blob A does not fit")
+    m[BLOB_A_OFF + 32:BLOB_A_OFF + 32 + len(cga)] = cga
+    if len(cga) < acsz:
+        m[BLOB_A_OFF + 32 + len(cga):old_a_end] = b"\xff" * (old_a_end - BLOB_A_OFF - 32 - len(cga))
+    struct.pack_into("<I", m, BLOB_A_OFF + 16, len(cga))
+    check(olycompress.unpack(bytes(m), BLOB_A_OFF) == bytes(ga),
+          "native: recompressed blob A does not decode to the edit")
+
     csz = struct.unpack_from("<I", m, BLOB_B_OFF + 16)[0]
     gui = bytearray(olycompress.unpack(m, BLOB_B_OFF))
     check(olycompress.pack(bytes(gui)) == bytes(m[BLOB_B_OFF + 32:BLOB_B_OFF + 32 + csz]),
@@ -103,6 +259,21 @@ def build_native(main):
 
     def g(a):
         return a - BLOB_B
+
+    # ---- custom button labels and action row ------------------------------
+    for a, stock_lbl in BUTTON_LABELS:
+        c, t, l = struct.unpack_from("<IHH", gui, g(a))
+        check((c, t, l) == stock_lbl, "button label entry %#x differs" % a)
+        # type 1 = inline ASCII pointer (same form patch_hsl_button uses)
+        struct.pack_into("<HHI", gui, g(a) + 4, 1, 8, BUTTON_STR)
+    row = g(BUTTON_FUNC_ROW)
+    check(struct.unpack_from("<3I", gui, row) == BUTTON_ROW_STOCK,
+          "button function row differs")
+    struct.pack_into("<I", gui, row + 8, 99)
+    j = g(BUTTON_JUMP_TABLE)
+    check(struct.unpack_from("<I", gui, j)[0] == BUTTON_JUMP_STOCK,
+          "button action-99 jump entry differs")
+    struct.pack_into("<I", gui, j, BUTTON_STUB)
 
     # ---- palette data and object -----------------------------------------
     check(set(gui[g(ARGB):g(ARGB) + 4 * PAL_COUNT]) == {0xFF}, "palette ARGB area not free")
@@ -116,48 +287,53 @@ def build_native(main):
     # Keep the digit segment table in blob B right after CODE_DIGIT's code below?
 
     # ---- CODE_OSD ----------------------------------------------------------
+    clear_lines = []
+    for base, layer in ((0x621F009C, 2), (0x621F00DC, 0), (0x621F011C, 1)):
+        for k in range(4):
+            vinfo = base + 16 * k
+            clear_lines += [
+                "MOV 0x%x,d0" % vinfo,
+                "MOV d0,(0x%x)" % BG_VINFO,
+                "MOV %d,d0" % layer,
+                "MOV d0,(0x%x)" % CLEAR_LAYER,
+                "CALL 0x%x,[],0" % CODE_BG,
+            ]
     osd_code = asm(("""
-    ADD -20,SP
-    MOV d2,(4,SP)
-    MOV d3,(8,SP)
-    MOV a2,(12,SP)
-    MOV a3,(16,SP)
     MOV a0,(0x@NVINFO@)
     MOV a1,(0x@NDEST@)
     CALL 0x@OSDCOPY@,[d2,d3,a2,a3],0x6c
     MOV (0x@FLAG@),d0
     CMP 0,d0
-    BEQ osd_done
-    MOV (0x@NDEST@),d0
-    ADD -0x621f011c,d0
-    CMP 0x80,d0
-    BCS osd_layer1
-    ADD 0x80,d0
-    CMP 0x80,d0
-    BCS osd_layer2
-    JMP osd_done
-osd_layer2:
-    MOV (0x@NDEST@),d0
-    CMP.W 0x621f00dc,d0
-    BCS osd_layer0
-    MOV 2,d1
-    BRA osd_layer2_go
-osd_layer0:
-    MOV 0,d1
-osd_layer2_go:
-    MOV d1,(0x@CLEARLAYER@)
-    CLR d1
-    MOV d1,(0x@NVINFO@)
-    CALL 0x@CODEBG@,[],0
-    JMP osd_done
-osd_layer1:
-    MOV 1,d1
-    MOV d1,(0x@CLEARLAYER@)
-    MOV 0x7f,d1
-    MOV d1,(0x@NVINFO@)   # clear colour 0x7f
-    CALL 0x@CODEBG@,[],0
+    BNE osd_start_clear
+    MOV (0x@CLEARPEND@),d0
+    CMP 0,d0
+    BEQ osd_none
+    CLR d0
+    MOV d0,(0x@CLEARPEND@)
+    BRA osd_start_clear
+osd_none:
+    JMP 0x@OSDBACK@
+osd_start_clear:
+    ADD -20,SP
+    MOV d2,(4,SP)
+    MOV d3,(8,SP)
+    MOV a2,(12,SP)
+    MOV a3,(16,SP)
+    MOV 0x7f,d0
+    MOV d0,(0x@NVINFO@)
+@CLEARS@
+    MOV (0x@FLAG@),d0
+    CMP 0,d0
+    BNE osd_draw
+    JMP osd_restore
+osd_draw:
+    MOV 0x621F011C,d0
+    MOV d0,(0x@NDEST@)
     CALL 0x@CODEBARS@,[],0
-osd_done:
+    MOV 0x621F013C,d0
+    MOV d0,(0x@NDEST@)
+    CALL 0x@CODEBARS@,[],0
+osd_restore:
     MOV (4,SP),d2
     MOV (8,SP),d3
     MOV (12,SP),a2
@@ -165,11 +341,12 @@ osd_done:
     ADD 20,SP
     JMP 0x@OSDBACK@
     """.replace("@NVINFO@", "612d4b14").replace("@NDEST@", "612d4b18")
+       .replace("@BGVINFO@", "%x" % BG_VINFO)
        .replace("@OSDCOPY@", "60cfb4a0").replace("@FLAG@", "612d4800")
        .replace("@CODEBG@", "%x" % CODE_BG).replace("@CLEARLAYER@", "%x" % CLEAR_LAYER).replace("@CODEBARS@", "%x" % CODE_BARS)
-       .replace("@OSDBACK@", "60cfaf26").replace("@PALOBJ@", "%x" % PALOBJ)
-       .replace("@ARGB@", "%x" % ARGB).replace("@FIRST@", "%x" % PAL_FIRST)
-       .replace("@SETPAL@", "%x" % OSD_SETPAL)).splitlines(), CODE_OSD)
+       .replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
+       .replace("@CLEARS@", "\n    ".join(clear_lines))
+       .replace("@OSDBACK@", "60cfaf26")).splitlines(), CODE_OSD)
 
     bg_code = asm(("""
     ADD -92,SP
@@ -182,11 +359,11 @@ osd_done:
     CLR d0
     CLR d1
     MOV 0x2d0,a1
-    MOV (0x@NDEST@),a0
+    MOV (0x@BGVINFO@),a0
     CALL 0x@RECT@,[d2,d3,a2,a3],92
     ADD 92,SP
     RET [],0
-    """.replace("@NVINFO@", "612d4b14").replace("@NDEST@", "612d4b18").replace("@CLEARLAYER@", "612d4b1c").replace("@RECT@", "60cfb2a3")).splitlines(), CODE_BG)
+    """.replace("@NVINFO@", "612d4b14").replace("@BGVINFO@", "%x" % BG_VINFO).replace("@CLEARLAYER@", "612d4b1c").replace("@RECT@", "60cfb2a3")).splitlines(), CODE_BG)
 
     bars_code = asm(("""
     ADD -0x28,SP
@@ -464,7 +641,7 @@ init_loop:
     # While the native editor is active, swallow editing keys so the stock
     # Saturation slider never moves.  Code_post does the actual state update.
     key_code = asm(("""
-    MOV d1,(28,SP)
+    MOV d1,(0x@KEYTMP@)
     MOV (0x@FLAG@),d1
     CMP 0,d1
     BEQ key_replay
@@ -480,14 +657,16 @@ init_loop:
     BEQ key_consume
     CMP.W 0x9032,d0
     BEQ key_consume
+    CMP.W 0x972b,d0
+    BEQ key_consume
 key_replay:
-    MOV (28,SP),d1
+    MOV (0x@KEYTMP@),d1
     JMP 0x@REPLAY@
 key_consume:
-    MOV (28,SP),d1
+    MOV (0x@KEYTMP@),d1
     CLR d0
     RET [d2,d3,a2,a3],0x30
-    """.replace("@FLAG@", "%x" % FLAG).replace("@REPLAY@", "%x" % KEY_REPLAY)).splitlines(), CODE_KEY)
+    """.replace("@FLAG@", "%x" % FLAG).replace("@KEYTMP@", "%x" % KEY_TMP).replace("@REPLAY@", "%x" % KEY_REPLAY)).splitlines(), CODE_KEY)
 
     # ---- CODE_CAPTURE -----------------------------------------------------
     cap_code = asm(("""
@@ -512,17 +691,46 @@ key_consume:
     CMP 7,d0
     BNE scpok_stock
     MOV 1,d0
-    MOV d0,(0x@SKIPOK@)
     MOV d0,(0x@PALARM@)
     CALL 0x@INIT@,[],0
-    CLR d0
-    JMP 0x60e7eaa4
+    JMP scpok_stock
 scpok_stock:
     MOV 0x12,d0
     CALL 0x60e7062d,[d2,d3,a2,a3],52
     JMP 0x60e7ea90
     """.replace("@GET@", "%x" % GETTER).replace("@INIT@", "%x" % CODE_INIT).replace("@PALARM@", "%x" % PAL_ARM).replace("@SKIPOK@", "%x" % SKIP_OK)).splitlines(), CODE_SCPOK)
 
+
+    info_code = asm(("""
+    CMP.W 0x9014,d0
+    BNE info_stock
+    MOV (0x@FLAG@),d1
+    CMP 0,d1
+    BNE info_stock
+    ADD -28,SP
+    MOV d0,(20,SP)
+    MOV a1,(24,SP)
+    MOV 0x6f,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    MOV d0,d1
+    MOV (20,SP),d0
+    MOV (24,SP),a1
+    ADD 28,SP
+    CMP 7,d1
+    BNE info_stock
+    CALL 0x@INIT@,[],0
+    MOV 1,d0
+    MOV d0,(0x@PALARM@)
+    CLR d0
+    MOV 4,d2
+    MOV 7,a3
+    RET [d2,d3,a2,a3],128
+info_stock:
+    MOV (0x61ea04d8),a0
+    JMP 0x60e7e4ec
+    """.replace("@GET@", "%x" % GETTER).replace("@INIT@", "%x" % CODE_INIT)
+       .replace("@FLAG@", "%x" % FLAG)
+       .replace("@PALARM@", "%x" % PAL_ARM)).splitlines(), CODE_INFO)
 
     post_code = asm(("""
     ADD -32,SP
@@ -538,13 +746,39 @@ scpok_stock:
     BNE post_has_flag
     JMP post_done
 post_has_flag:
-    MOV 0x@PALOBJ@,a0
-    MOV 0x@ARGB@,a1
-    MOV 0x60,d0
-    MOV 25,d1
-    CALL 0x60cfaf38,[],0
+    MOV (0x@PALARM@),d0
+    CMP 0,d0
+    BEQ post_process_key
     CLR d0
-    CALL 0x60cfb921,[d2,a2],92
+    MOV d0,(0x@PALARM@)
+    MOV d0,(0x@SKIPOK@)
+    MOV 1,d0
+    MOV d0,(0x@DRAWARM@)
+    JMP post_done
+post_process_key:
+    MOV (0x@ACTION@),d0
+    CMP 0,d0
+    BEQ post_no_action
+    CLR d1
+    MOV d1,(0x@ACTION@)
+    CMP 1,d0
+    BNE act_not_left
+    JMP post_left
+act_not_left:
+    CMP 2,d0
+    BNE act_not_right
+    JMP post_right
+act_not_right:
+    CMP 3,d0
+    BNE act_not_up
+    JMP post_up
+act_not_up:
+    CMP 4,d0
+    BNE act_not_down
+    JMP post_down
+act_not_down:
+    JMP post_exit
+post_no_action:
     MOV.W (428,SP),d1
     MOV (0x@SKIPOK@),d0
     CMP 0,d0
@@ -603,6 +837,9 @@ not_key_dial_down:
 post_exit:
     CLR d0
     MOV d0,(0x@FLAG@)
+    MOV 1,d0
+    MOV d0,(0x@CLEARPEND@)
+    MOV d0,(0x@DRAWARM@)
     JMP post_done
 post_left:
     MOV (0x@SEL@),d0
@@ -654,26 +891,9 @@ post_lo:
     ADD -4,SP
     CALL 0x602ca855,[d2,d3],16
     ADD 4,SP
-    MOV 0xffff,d0
-    MOV.W d0,(428,SP)
 post_repaint:
-    MOV 0xffff,d0
-    MOV.W d0,(428,SP)
-    MOV (0x@OSDMGR@),a0
-    CMP 0,a0
-    BNE post_do_repaint
-    JMP post_done
-post_do_repaint:
-    ADD -8,SP
-    MOV 0x1e0,d0
-    MOV d0,(4,SP)
-    MOV (0x@OSDMGR@),a0
-    CLR d0
-    CLR d1
-    MOV 0x2d0,a1
-    CALL 0x60cfaec3,[],0
-    CALL 0x60cfae82,[],4
-    ADD 8,SP
+    MOV 1,d0
+    MOV d0,(0x@DRAWARM@)
 post_done:
     MOV (4,SP),d1
     MOV (8,SP),d2
@@ -688,8 +908,162 @@ post_done:
     JMP 0x60CE5A41
     """.replace("@PALARM@", "%x" % PAL_ARM).replace("@ARGB@", "%x" % ARGB)
        .replace("@FLAG@", "%x" % FLAG).replace("@SKIPOK@", "%x" % SKIP_OK)
+       .replace("@CLEARPEND@", "%x" % CLEAR_PENDING).replace("@DRAWARM@", "%x" % DRAW_ARM)
+       .replace("@ACTION@", "%x" % ACTION)
        .replace("@SEL@", "%x" % SEL).replace("@VALS@", "%x" % VALS)
        .replace("@OSDMGR@", "%x" % OSD_MGR).replace("@PALOBJ@", "%x" % PALOBJ)).splitlines(), CODE_POST)
+
+    # ---- CODE_DEFER: draw after the GUI state word has been updated --------
+    defer_code = asm(("""
+    MOV (0x@DRAWARM@),d0
+    CMP 0,d0
+    BNE defer_go
+    JMP defer_skip
+defer_go:
+    CLR d0
+    MOV d0,(0x@DRAWARM@)
+    ADD -32,SP
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
+    MOV (0x@FLAG@),d0
+    CMP 0,d0
+    BEQ defer_no_pal
+    MOV (0x@PALDONE@),d0
+    CMP 0,d0
+    BNE defer_no_pal
+    MOV 0x@PALOBJ@,a0
+    MOV 0x@ARGB@,a1
+    MOV 0x@PALFIRST@,d0
+    MOV @PALCOUNT@,d1
+    CALL 0x60cfaf38,[],0
+    MOV 1,d0
+    MOV d0,(0x@PALDONE@)
+defer_no_pal:
+    MOV (0x@OSDMGR@),d0
+    CMP 0,d0
+    BEQ defer_restore
+    ADD -8,SP
+    MOV 0x1e0,d0
+    MOV d0,(4,SP)
+    MOV (0x@OSDMGR@),a0
+    CLR d0
+    CLR d1
+    MOV 0x2d0,a1
+    CALL 0x60cfaec3,[],0
+    CLR d0
+    CALL 0x60cfb921,[d2,a2],92
+    MOVBU (0x61e8c2a4),d0
+    XOR 2,d0
+    MOVBU d0,(0x61e8c2a4)
+    ADD 8,SP
+defer_restore:
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    ADD 32,SP
+defer_skip:
+    MOV (0x61e8bee0),d0
+    JMP 0x60ce5a7e
+    """.replace("@DRAWARM@", "%x" % DRAW_ARM)
+       .replace("@FLAG@", "%x" % FLAG).replace("@PALDONE@", "%x" % SKIP_OK)
+       .replace("@PALOBJ@", "%x" % PALOBJ).replace("@ARGB@", "%x" % ARGB)
+       .replace("@PALFIRST@", "%x" % PAL_FIRST).replace("@PALCOUNT@", "%d" % PAL_COUNT)
+       .replace("@OSDMGR@", "%x" % OSD_MGR)).splitlines(), DEFER_CODE)
+
+    # ---- CODE_XLAT: raw key translator hook (blob A entry 0x608d377e) ----
+    xlat_code = asm(("""
+    MOV (0x@FLAG@),d1
+    CMP 0,d1
+    BNE xlat_active
+    JMP xlat_stock
+xlat_active:
+    CMP.W 0x02000005,d0
+    BNE xl1
+    MOV 3,d1
+    JMP xlat_act
+xl1:
+    CMP.W 0x02000006,d0
+    BNE xl2
+    MOV 4,d1
+    JMP xlat_act
+xl2:
+    CMP.W 0x02000007,d0
+    BNE xl3
+    MOV 1,d1
+    JMP xlat_act
+xl3:
+    CMP.W 0x02000008,d0
+    BNE xl4
+    MOV 2,d1
+    JMP xlat_act
+xl4:
+    CMP.W 0x02031902,d0
+    BNE xl5
+    MOV 2,d1
+    JMP xlat_act
+xl5:
+    CMP.W 0x02031903,d0
+    BNE xl6
+    MOV 1,d1
+    JMP xlat_act
+xl6:
+    CMP.W 0x02000004,d0
+    BNE xl7
+    MOV 5,d1
+    JMP xlat_act
+xl7:
+    CMP.W 0x02000089,d0
+    BNE xl8
+    MOV 5,d1
+    JMP xlat_act
+xl8:
+    CMP.W 0x02001205,d0
+    BNE xl9
+    MOV 5,d1
+    JMP xlat_act
+xl9:
+    CMP.W 0x02010005,d0
+    BEQ xlat_consume
+    CMP.W 0x02010006,d0
+    BEQ xlat_consume
+    CMP.W 0x02010007,d0
+    BEQ xlat_consume
+    CMP.W 0x02010008,d0
+    BEQ xlat_consume
+    CMP.W 0x02010004,d0
+    BEQ xlat_consume
+    CMP.W 0x02010089,d0
+    BEQ xlat_consume
+    CMP.W 0x02011205,d0
+    BEQ xlat_consume
+    JMP xlat_stock
+xlat_act:
+    MOV d1,(0x@ACTION@)
+    MOV 1,d1
+    MOV d1,(0x@DRAWARM@)
+xlat_consume:
+    CLR d0
+    RET [d2,d3,a2,a3],20
+xlat_stock:
+    MOV a0,a3
+    MOV d0,d3
+    CLR d2
+    CMP d2,d3
+    BHI xlat_scan
+    JMP 0x608d3a76
+xlat_scan:
+    JMP 0x608d378c
+    """.replace("@FLAG@", "%x" % FLAG).replace("@ACTION@", "%x" % ACTION)
+       .replace("@DRAWARM@", "%x" % DRAW_ARM)).splitlines(), XLAT_CODE)
 
     # ---- write all code/data into blob B ----------------------------------
     blobs = [
@@ -700,8 +1074,9 @@ post_done:
         ("CODE_KEY", CODE_KEY, key_code),
         ("CODE_INIT", CODE_INIT, init_code),
         ("CODE_CAPTURE", CODE_CAPTURE, cap_code),
-        ("CODE_SCPOK", CODE_SCPOK, scpok_code),
         ("CODE_POST", CODE_POST, post_code),
+        ("CODE_DEFER", DEFER_CODE, defer_code),
+        ("CODE_XLAT", XLAT_CODE, xlat_code),
     ]
     for name, addr, data in blobs:
         check(set(gui[g(addr):g(addr) + len(data)]) == {0xFF},
@@ -718,8 +1093,8 @@ post_done:
         ("OSD_COPY", OSD_HOOK, OSD_STOCK, CODE_OSD),
         ("KEY", KEY_HOOK, KEY_STOCK, CODE_KEY),
         ("FLUSH", FLUSH_SITE, FLUSH_STOCK, CODE_CAPTURE),
-        ("SCP_OK", SCP_OK_SITE, SCP_OK_STOCK, CODE_SCPOK),
         ("POST", 0x60CE5A37, bytes.fromhex("fab48c01fc"), CODE_POST),
+        ("DEFER", 0x60CE5A78, bytes.fromhex("fca4e0bee861"), DEFER_CODE),
     ):
         check(bytes(gui[g(site):g(site) + len(stock)]) == stock,
               "%s hook site %#x differs from stock" % (name, site))
@@ -737,7 +1112,9 @@ post_done:
 
     # state init
     check(set(gui[g(FLAG):g(FLAG) + 0x40]) == {0xFF}, "native state area is not free")
-    for a, v in ((FLAG, 0), (SEL, 0), (SKIP_OK, 0), (OSD_MGR, 0), (NVINFO, 0), (NDEST, 0)):
+    for a, v in ((FLAG, 0), (SEL, 0), (SKIP_OK, 0), (PAL_ARM, 0), (DRAW_ARM, 0),
+                  (ACTION, 0), (CLEAR_PENDING, 0), (BG_VINFO, 0), (OSD_MGR, 0),
+                  (NVINFO, 0), (NDEST, 0), (CLEAR_LAYER, 0)):
         struct.pack_into("<I", gui, g(a), v)
 
     # repack blob B

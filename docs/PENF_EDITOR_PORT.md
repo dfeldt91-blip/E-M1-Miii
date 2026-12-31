@@ -3060,3 +3060,104 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 - Palette entries 0x60..0x78 are uploaded with GPISetPalette (OSD_SETPAL 0x60cfaf38) from the GUI post-event context using AARRGGBB input; bars use palette indices 0x60+i and white 0x78.
 - Build: `--clean --editor` was replaced in the native tool; final file `out/E1399999.BIN` v0x2600 sha256 0769faeb78bbacded620e8904c9fa7774f8ddd90692da3314ffd89cead9fb5a0 (two builds byte-identical).
 - OM-Emu (`--cpu-faults strict --osd-errors fail`): Slot 20 OK opens the 12-bar overlay directly (no stock Saturation page, no SCP); RIGHT moves SEL 0->1 and the underline moves to bar 1; UP raises bar 1 to +1 and updates its digit; SCP is gone; exit clears state with no faults.
+
+
+
+
+## 0x2510/0x2511: Color Profile editor on a custom button over live view
+
+Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
+and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
+The 0x2600/0x2601 firmware files were not used as a base.
+
+Entry is now a custom Button Function, not an SCP cell or INFO hook:
+
+- Repurposes the Picture Mode button function infrastructure from
+  `tools/patch_picture_mode_button.py` (code `284`, action `99`, press jump at
+  `0x60f37e64`, return `0x60cc4aab`).
+- The button label is the inline ASCII string "Color Profile" at `0x600d6370`
+  (type 1 label entries).
+- The toggle stub at `0x600d6180` only does state work:
+  - First press, only when picture mode `0x6f == 7`: calls `CODE_INIT` to load
+    `0x38d..0x398`, sets `FLAG = 1` (`0x612d4800`), sets `PAL_ARM` so the
+    button event itself is not treated as an edit/exit, and sets `DRAW_ARM`.
+  - Second press: sets `FLAG = 0`, `CLEAR_PENDING = 1`, `DRAW_ARM = 1`.
+- `builder/mods.json` declares a conflict with the stock `picture_mode_button`
+  mod because both use code `284` / action `99`.
+
+Drawing:
+
+- No OSD work is done at `0x60ce5a37` (before the GUI state update). The
+  deferred hook at `0x60ce5a78` runs after the GUI state word is stored.
+- `DEFER_CODE` calls the stock OSD flush `0x60cfaec3`, then `gpiUpdateDisplay`
+  `0x60cfb921`, then toggles the OSD buffer index `0x61e8c2a4 ^= 2`. The
+  pending byte is left set as stock leaves it after a flush.
+- `CODE_OSD` first calls the stock `gpiDrawOsdBlockCopy` with the unmodified
+  caller stack (the 0x2600/0x2601 UI corruption was caused by pushing a 20-byte
+  frame before that call).
+- 0x2511 camera fixes: on every active flush it clears all 12 OSD buffer records
+  (3 layers x 4 buffers) to transparent `0x7f`, then draws the bars into **both**
+  layer-1 buffers (records `0x621f011c` and `0x621f013c`). This hides the stock
+  live-view HUD (battery, shutter speed and all other icons) and keeps both
+  display buffers current so edits do not flash back to the previous channel.
+  On exit the same clear runs for all buffers, removing remnants.
+- The channel palette is uploaded once per open from `DEFER_CODE` with
+  `GPISetPalette` (`0x60cfaf38`, `PALOBJ`/`PAL_ARGB`): inactive channels use
+  `DIM_ARGB` (alpha `0x20`), the selected channel uses the bright `SECTOR_ARGB`,
+  and the underline/7-segment digits use white entry `0x78`. No `GPISetPalette`
+  call is made from the button or key context, and the stock update driver
+  `0x60cfae82` is not called from the entry/key context.
+
+Input while the editor is active:
+
+- Hook at the stock raw-key translator (`0x608d3783` in blob A, table
+  `0x60b7b6f0`) so keys are caught before shooting-screen shortcuts run.
+- UP/DOWN press edit the selected value `0x38d + SEL` (-5..+5); LEFT/RIGHT and
+  the dials change `SEL` 0..11; OK/MENU/INFO exit; corresponding releases are
+  swallowed.
+- The translator only records an action word (`0x612d4d0c`); `CODE_POST`
+  applies it on the next GUI event in the GUI task.
+- Menu inactivity event `0x972b` is swallowed while the editor is active.
+- When `FLAG == 0`, the translator executes the stock path unchanged, so normal
+  shooting, menus, SCP and direct-setting shortcuts behave like stock.
+- `patch_profile_host.py`'s `bars_lean` branch-range fix is kept (it is not part
+  of this build's entry path).
+
+Build:
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
+  --version 0x2511
+```
+
+Final file: `out/E1399999.BIN` (copy of
+`out/E1399999_cp_2511_editor_fix.BIN`), version `0x2511`, sha256
+`bac91123be9da0b6a1ce5995c7cd0825c9e86b9cbb7319b4835f82fe464d36bb` (two builds
+byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
+(52 edits, 3213 changed bytes).
+
+OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
+
+- Picture Mode picker frame matches stock (`72fcc92c67c69593`); the translator
+  and stock key path are transparent when the editor is closed.
+- Button stub first press sets `FLAG = 1` and draws the 12 bars with dim
+  inactive channels and a bright selected channel; second press sets
+  `FLAG = 0` and clears all OSD buffers.
+- RIGHT selects bar 1; UP twice writes `0x38e = 2`; screenshots update on each
+  buffer index flip; values clamp at `+5` and `-5`.
+- The editor is still active and editable after 12 s.
+- OK exits (`FLAG = 0`, overlay cleared) and the next stock RIGHT press opens the
+  normal Flash direct-setting page, confirming stock key behaviour is restored.
+- No CPU faults or OSD errors.
+- The custom button itself is exercised through its stub in the lab; the
+  physical Button Function assignment still needs the camera test.
+- Layer dumps after open show only editor palette indices on the visible layer-1
+  buffers (no stock HUD icons) and the inactive/selected palette entries.
+- 0x2511 was rebuilt after the first camera report (white opaque bars, battery
+  and shutter speed showing, flicker on edit, remnants on exit) and addresses
+  each of those: palette upload, clearing all OSD layers/buffers, drawing both
+  layer-1 buffers, and full clear on exit.
+
+Not camera-tested.

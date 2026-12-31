@@ -4,7 +4,7 @@ I am not in a position to pay for AI usage, so this project is back on HOLD.
 If you would like to support the project, I am setting up a way to donate to the AI fund.
 A one month subscription to SubQ AI is $50.
 
-I am porting the PEN-F Color Profiles to the E-M1 MIII. The Color Profile editor opens on INFO in the SCP Profile picker and shows 12 full-width, channel-coloured bars with each channel's value below it. The selected channel is highlighted, and the other channels are nearly fully transparent so live view shows through. The bar-only build is lab-verified in OM-Emu and needs camera testing. Saturation editing for the 12 channels of Color Profile 1/2/3 works and takes/saves the photos.
+I am porting the PEN-F Color Profiles to the E-M1 MIII. The Color Profile editor opens from a custom button (the repurposed Picture Mode button function) on live view and shows 12 full-width bars with each channel's value below it. The live image stays visible and the stock live-view HUD is hidden while it is open; press the button again to close it. The build is lab-verified in OM-Emu and needs camera testing.
 The next step is hue shifting and luminance control for full HSL control in camera. 
 IF you can help financially, this will go much faster because as of right now I do not have access to an AI that is capable of doing this.
 
@@ -36,7 +36,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
-- **Color Profile 1-3 editor:** 12-channel saturation bars with signed -5..+5 values; select COLOR 1/2/3 in the SCP Picture Mode picker and press INFO (experimental: INFO entry can still reboot in some cases)
+- **Color Profile editor:** 12-channel saturation bars with signed -5..+5 values; toggle it from a custom button on live view (repurposes the Picture Mode button function)
 - **Tone Curves:** a large selection added to the Gradation menu, two configurable custom slots via the app
 - **High Res Mode:** Manual/Fill Flash in Handheld (TTL lens required)
 - **Digital Teleconverter:** works in High Res Mode (best results with sharpness set lower), Enabled 3x DTC, DTC button cycles through OFF/2x/3x
@@ -57,7 +57,7 @@ The Diorama I/II bug should be fixed now. If the camera reboots when you pass Di
 
 ## Working on
 
-- **HSL Color Profile** - The saturation editor for Color Profile 1/2/3 works. INFO in the SCP Picture Mode picker arms the editor (the first dial or arrow key opens it), which draws 12 full-width, channel-coloured bars with the signed value under each bar; the selected channel is solid and the other channels are nearly fully transparent (about 95%) so the live image shows through. The Color Profile editor uses the 13-row PEN-F model (row 0 profile selector + 12 colour rows) with 12 saturation bars; build `out/E1399999_cp_2500_pm7.BIN` (also `out/E1399999.BIN`, version `0x2500`). Camera testing is pending. Hue shifting and luminance control are the next HSL step.
+- **HSL Color Profile** - The Color Profile editor draws 12 full-width channel-coloured bars with the signed value under each bar; inactive channels are dim/transparent and the selected channel is bright with a white underline. A custom button (the repurposed Picture Mode button function) toggles it over live view, hiding the live-view HUD while keeping the live image; UP/DOWN edit the selected channel, LEFT/RIGHT and the dials select a channel, and the same button or OK/MENU/INFO closes it. Build `out/E1399999_cp_2511_editor_fix.BIN` (also `out/E1399999.BIN`, version `0x2511`). Raw arrow/dial input is caught in the stock key translator and drawing is deferred to the end of the GUI event through the stock OSD flush and stock white palette entry. Camera testing is pending. Hue shifting and luminance control are the next HSL step.
 
 ## Credits
 
