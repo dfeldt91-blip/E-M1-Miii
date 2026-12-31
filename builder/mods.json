@@ -863,151 +863,6 @@
    ]
   },
   {
-   "id": "picture_mode_button",
-   "title": "Picture Mode on a custom button",
-   "description": "Adds 'Picture Mode' to the Button Function picker. Pressing the assigned button cycles i-Enhance -> Vivid -> Natural -> Muted -> Portrait -> Monochrome -> Custom; Soft Focus, art filters and the rest of the stock Picture Mode list are skipped. The stock cycle table is kept unchanged so the camera keeps the button assignment.",
-   "camera": "Five-profile version worked on the camera (test 1.755); Portrait/Custom expansion needs re-test.",
-   "requires": [],
-   "stock_sha256": "b72e70b3bc9d7d8136cc4425c4bc4ad90d796baed6899c37a5b3d065d7a4e362",
-   "edits": [
-    [
-     0,
-     "0x600d6100",
-     "050d2c006a0054005500e10c58001600cf0c140d150d160d170d0d0d2200aa029705180dd8015b0206000900b4013702500dc401fd0273040c0530049d00640d9006670df100240050071c01800c"
-    ],
-    [
-     0,
-     "0x600d6180",
-     "806fdd9cb9bd00a01883af07c9068000ca34af00c9068001ca2caf01c9068002ca24af02c9068005ca1caf05c9068003ca14af03c9068006ca0caf06c9068007ca04800781806fddacb8bd00a014dcdde8be00"
-    ],
-    [
-     0,
-     "0x600d62e0",
-     "000001000200030004000500060007000900"
-    ],
-    [
-     0,
-     "0x600d6320",
-     "890c050d2c006a0054005500e10c58001600cf0c140d150d160d170d0d0d2200aa029705180dd8015b0206000900b4013702500dc401fd0273040c0530049d00640d9006670df100240050071c01800c"
-    ],
-    [
-     0,
-     "0x604db60c",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db620",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db634",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db648",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db65c",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db670",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db684",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db698",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db6ac",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db6c0",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db6d4",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db6e8",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db6fc",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db710",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db724",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db738",
-     "00610d60000000004e"
-    ],
-    [
-     0,
-     "0x604db74c",
-     "20630d600000000050"
-    ],
-    [
-     0,
-     "0x60f2350c",
-     "63"
-    ],
-    [
-     0,
-     "0x60f37e64",
-     "80610d"
-    ],
-    [
-     0,
-     "0x611d8a68",
-     "0400cb"
-    ],
-    [
-     0,
-     "0x61295f26",
-     "cb00"
-    ],
-    [
-     0,
-     "0x61296128",
-     "0400cb"
-    ],
-    [
-     0,
-     "0x612964a2",
-     "0b0b"
-    ]
-   ]
-  },
-  {
    "id": "hhrs_flash",
    "title": "Flash in handheld High Res",
    "description": "Allows the flash setting in handheld High Res Shot and offers both Fill In and Manual flash with every flash type (tripod and handheld).",
@@ -2078,13 +1933,11 @@
   {
    "id": "color_profile",
    "title": "Color Profile 12-bar editor (custom button, PM 7 / i-Enhance)",
-   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; the stock live-view HUD planes OSD2/OSD3 are hidden by setting their VSC plane levels (OSD8/OSD9) to 0 while active, so their buffers are preserved and the HUD returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks and re-applied on every active OSD flush plus every GUI event while active, so EVF/display palette reloads cannot reset the channel colours. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it. The Color Profile 1 name uses its own language SID 0xF60, so art_gradation's Faded Matte string at 0xABD does not rename it.",
-   "camera": "OM-Emu verified (0x2518): Picture Mode picker and stock keys match stock; custom button toggles editor, OSD8/OSD9 levels go 0x100 -> 0 while active and restore 0x100 on close, both VSC palette banks hold the channel palette, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F), layer 1 HUD buffers are preserved and restored on close, raw display-switch events request redraw, and S1 half-press exits. All boot-path hooks were removed so boot follows stock until the button is pressed. Not camera-tested.",
+   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; the stock live-view HUD planes OSD2/OSD3 are hidden by setting their VSC plane levels (OSD8/OSD9) to 0 while active, so their buffers are preserved and the HUD returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks and re-applied on every active OSD flush plus every GUI event while active, so EVF/display palette reloads cannot reset the channel colours. The Color Profile name uses its own language SID 0xF60 (\"Color Profile\") and is used in the main Picture Mode screen, Picture Mode Settings page, SCP picker/cell and all iconed Picture Mode label lists, so art_gradation's Faded Matte string at 0xABD does not rename it. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it.",
+   "camera": "OM-Emu verified (0x2519): Picture Mode picker and stock keys match stock; custom button toggles editor, OSD8/OSD9 levels go 0x100 -> 0 while active and restore 0x100 on close, both VSC palette banks hold the channel palette, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F), layer 1 HUD buffers are preserved and restored on close, raw display-switch events request redraw, S1 half-press exits on first press, main Picture Mode screen and SCP picker show \"Color Profile\", and Picture Mode Settings row 0 points at SID 0xF60. Not camera-tested.",
    "requires": [],
-   "conflicts": [
-    "picture_mode_button"
-   ],
-   "stock_sha256": "5034bc804dbbac001ab042263b40a14b9f2331d86943809db86dffebd1451b41",
+   "conflicts": [],
+   "stock_sha256": "15f8a939418e35bdc6c5e5fef220fb21b08917904f284b52fa20a453b2f0ebdb",
    "edits": [
     [
      0,
@@ -2248,6 +2101,21 @@
     ],
     [
      0,
+     "0x611b3f9a",
+     "600f"
+    ],
+    [
+     0,
+     "0x611b6f3e",
+     "600f"
+    ],
+    [
+     0,
+     "0x611bae0a",
+     "600f"
+    ],
+    [
+     0,
      "0x611d8a68",
      "0100080070630d60"
     ],
@@ -2258,7 +2126,52 @@
     ],
     [
      0,
+     "0x611ecc2e",
+     "600f"
+    ],
+    [
+     0,
+     "0x611ed426",
+     "600f"
+    ],
+    [
+     0,
      "0x611f2458",
+     "600f"
+    ],
+    [
+     0,
+     "0x61265b4a",
+     "600f"
+    ],
+    [
+     0,
+     "0x6126958e",
+     "600f"
+    ],
+    [
+     0,
+     "0x6126c5a6",
+     "600f"
+    ],
+    [
+     0,
+     "0x61270636",
+     "600f"
+    ],
+    [
+     0,
+     "0x61277c02",
+     "600f"
+    ],
+    [
+     0,
+     "0x6127ac92",
+     "600f"
+    ],
+    [
+     0,
+     "0x6127ed22",
      "600f"
     ],
     [
@@ -2364,7 +2277,7 @@
     [
      1,
      "0x25a790",
-     "43006f006c006f0072002000500072006f00660069006c006500200031"
+     "43006f006c006f0072002000500072006f00660069006c0065"
     ]
    ]
   }

@@ -93,8 +93,12 @@ DEFER_CODE = 0x612D6400
 VSC_PAL = 0x612D7000
 CODE_PAL = 0x612D6800
 CP_NAME_SID = 0xF60
-CP_NAME_TEXT = "Color Profile 1"
+CP_NAME_TEXT = "Color Profile"
 LANG_SEC, LANG_TAB, LANG_RAM, LANG_RUN = 0x223C00, 0x32C9C, 0xA402B560, 0x36A90
+EXTRA_TEXT_LISTS = (0x611ECC28, 0x611ED420)
+LABEL_LISTS = (0x611B3F94, 0x611B6F38, 0x611BAE04, 0x61269588,
+                0x6126C5A0, 0x61270630, 0x61277BFC, 0x6127AC8C, 0x6127ED1C)
+PM_SET_ROWS = 0x61265B44
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
 BG_VINFO = 0x612D4D1C
@@ -314,6 +318,22 @@ button_done:
     check(struct.unpack_from("<I", gui, j)[0] == BUTTON_JUMP_STOCK,
           "button action-99 jump entry differs")
     struct.pack_into("<I", gui, j, BUTTON_STUB)
+
+    # ---- remaining i-Enhance label tables ----------------------------------
+    for a in EXTRA_TEXT_LISTS:
+        row = g(a)
+        check(struct.unpack_from("<IHH", gui, row) == (0x7, 4, 0x91),
+              "PM text list %#x row 0 is not i-Enhance" % a)
+        struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
+    for a in LABEL_LISTS:
+        row = g(a)
+        check(struct.unpack_from("<IHH", gui, row) == (0x7, 4, 0xCA9),
+              "PM label list %#x row 0 is not i-Enhance" % a)
+        struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
+    row = g(PM_SET_ROWS)
+    check(struct.unpack_from("<IHH", gui, row) == (0x157, 4, 0x91),
+          "Picture Mode Settings row 0 is not i-Enhance")
+    struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
 
     # ---- palette data and object -----------------------------------------
     check(set(gui[g(ARGB):g(ARGB) + 4 * PAL_COUNT]) == {0xFF}, "palette ARGB area not free")

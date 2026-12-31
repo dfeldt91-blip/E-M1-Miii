@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2518: Color Profile editor on a custom button over live view
+## 0x2510-0x2519: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3082,8 +3082,9 @@ Entry is now a custom Button Function, not an SCP cell or INFO hook:
     `0x38d..0x398`, sets `FLAG = 1` (`0x612d4800`), sets `PAL_ARM` so the
     button event itself is not treated as an edit/exit, and sets `DRAW_ARM`.
   - Second press: sets `FLAG = 0`, `CLEAR_PENDING = 1`, `DRAW_ARM = 1`.
-- `builder/mods.json` declares a conflict with the stock `picture_mode_button`
-  mod because both use code `284` / action `99`.
+- The old `picture_mode_button` mod was removed from the Mod Builder app and
+  from `tools/make_modpack.py` so it cannot clash with Color Profile's use of
+  code `284` / action `99`.
 
 Drawing:
 
@@ -3130,14 +3131,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2518
+  --version 0x2519
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2518_editor_fix.BIN`), version `0x2518`, sha256
-`b4d92e8d20e94c45fd4012073f64902ee3348f50a0d6dfe7eb77d6a06bbdb04d` (two builds
+`out/E1399999_cp_2519_editor_fix.BIN`), version `0x2519`, sha256
+`c403b23a39c36ce2f9b7c9d7bcb335f74c41c6a03c7130dd2292c4c8fc90907a` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(56 edits, 3448 changed bytes, blocks 0 and 1).
+(68 edits, 3468 changed bytes, blocks 0 and 1).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3247,8 +3248,17 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
   - The SCP Picture Mode cell/picker read "Faded Matte" because the
     `art_gradation` mod overwrites language SID `0xABD` ("Color Profile 1")
     with its "Faded Matte" curve label. `patch_pm7` now takes a `name_sid`
-    argument and the native build uses new SID `0xF60`, with "Color Profile 1"
-    written into block 1's free language area. It no longer collides with
-    `art_gradation`.
+    argument and the native build uses new SID `0xF60`, written into block 1's
+    free language area. It no longer collides with `art_gradation`.
+- 0x2519 changes the name to plain "Color Profile" and points all remaining
+  i-Enhance label tables at SID `0xF60`:
+  - extra PM text lists `0x611ecc28` and `0x611ed420` (row 0, SID `0x91`);
+  - the nine iconed Picture Mode label lists at `0x611b3f94`, `0x611b6f38`,
+    `0x611bae04`, `0x61269588`, `0x6126c5a0`, `0x61270630`, `0x61277bfc`,
+    `0x6127ac8c`, `0x6127ed1c` (row 0, SID `0xca9`);
+  - Picture Mode Settings rows at `0x61265b44`, row 0 (setting `0x157`,
+    type 4, old SID `0x91`) now uses `0xF60`.
+  - OM-Emu text capture: the main menu Picture Mode screen shows "Color Profile"
+    and the SCP Picture Mode picker strip shows "Color Profile".
 
 Not camera-tested.
