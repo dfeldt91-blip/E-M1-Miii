@@ -355,6 +355,22 @@ osd_draw:
     MOV 0x621F00BC,d0
     MOV d0,(0x@NDEST@)
     CALL 0x@CODEBARS@,[],0
+    # Re-upload the channel palette to both VSC banks on every active flush.
+    # A display/EVF switch reloads stock palette banks, which previously reset
+    # the bars to the stock blank/blank/white/RGB colours.
+    MOV 0x@PALTAB@,a0
+    MOV 0x9C000880,a1
+    MOV 0x9C000A80,a2
+    MOV 25,d2
+osd_pal_loop:
+    MOV (a0),d0
+    MOV d0,(a1)
+    MOV d0,(a2)
+    ADD 4,a0
+    ADD 4,a1
+    ADD 4,a2
+    ADD -1,d2
+    BNE osd_pal_loop
     CLR d0
     MOV d0,(0x9C0002E4)
     MOV d0,(0x9C0002E8)
@@ -370,6 +386,7 @@ osd_restore:
        .replace("@OSDCOPY@", "60cfb4a0").replace("@FLAG@", "612d4800")
        .replace("@CODEBG@", "%x" % CODE_BG).replace("@CLEARLAYER@", "%x" % CLEAR_LAYER).replace("@CODEBARS@", "%x" % CODE_BARS)
        .replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
+       .replace("@PALTAB@", "%x" % VSC_PAL)
        .replace("@CLEARS@", "\n    ".join(clear_lines))
        .replace("@OSDBACK@", "60cfaf26")).splitlines(), CODE_OSD)
 

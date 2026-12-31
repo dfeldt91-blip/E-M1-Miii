@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2516: Color Profile editor on a custom button over live view
+## 0x2510-0x2517: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3130,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2516
+  --version 0x2517
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2516_editor_fix.BIN`), version `0x2516`, sha256
-`2756b55b3ea47fd9f7ded1d28621b5eb53a187333e0d938ec42427c2a4c1aae3` (two builds
+`out/E1399999_cp_2517_editor_fix.BIN`), version `0x2517`, sha256
+`03d994dd7d7c9a3cb3042f61095c0f01cbf7986e47fce533c1045f2bf6ec6187` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(53 edits, 3284 changed bytes).
+(53 edits, 3317 changed bytes).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3230,5 +3230,14 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
   - The direct 25-entry palette write to both VSC banks (`0x9c000880` and
     `0x9c000a80`) is kept, which fixes the wrong first-frame colours and the
     palette-bank flicker without calling `GPISetPalette`.
+- 0x2517 fixes the remaining EVF palette reset:
+  - Switching through the EVF reloads stock palette banks, so the layer-2
+    entries `0x20..0x38` returned to the stock blank/blank/white/RGB pattern
+    even while the bars stayed drawn.
+  - `CODE_OSD` now re-writes the 25-entry channel palette into both VSC banks
+    on **every active OSD flush** (in addition to the deferred open/edit path),
+    so any stock palette reload is immediately corrected. The palette table is
+    at `0x612d7000`; the loop writes `0x9c000880` and `0x9c000a80` as plain
+    memory stores with no firmware calls.
 
 Not camera-tested.
