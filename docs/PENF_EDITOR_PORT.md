@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2517: Color Profile editor on a custom button over live view
+## 0x2510-0x2518: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3130,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2517
+  --version 0x2518
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2517_editor_fix.BIN`), version `0x2517`, sha256
-`03d994dd7d7c9a3cb3042f61095c0f01cbf7986e47fce533c1045f2bf6ec6187` (two builds
+`out/E1399999_cp_2518_editor_fix.BIN`), version `0x2518`, sha256
+`b4d92e8d20e94c45fd4012073f64902ee3348f50a0d6dfe7eb77d6a06bbdb04d` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(53 edits, 3317 changed bytes).
+(56 edits, 3448 changed bytes, blocks 0 and 1).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3239,5 +3239,16 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
     so any stock palette reload is immediately corrected. The palette table is
     at `0x612d7000`; the loop writes `0x9c000880` and `0x9c000a80` as plain
     memory stores with no firmware calls.
+- 0x2518:
+  - `CODE_PAL` (`0x612d6800`) is also called at the start of `DEFER_CODE` on
+    every GUI event while the editor is active. It rewrites both VSC palette
+    banks and keeps OSD8/OSD9 at 0, so an EVF/TFT palette reload is corrected
+    even if it does not trigger an OSD flush.
+  - The SCP Picture Mode cell/picker read "Faded Matte" because the
+    `art_gradation` mod overwrites language SID `0xABD` ("Color Profile 1")
+    with its "Faded Matte" curve label. `patch_pm7` now takes a `name_sid`
+    argument and the native build uses new SID `0xF60`, with "Color Profile 1"
+    written into block 1's free language area. It no longer collides with
+    `art_gradation`.
 
 Not camera-tested.

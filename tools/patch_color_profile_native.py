@@ -91,6 +91,10 @@ CLEAR_PENDING = 0x612D4D18
 DRAW_ARM = 0x612D4D14
 DEFER_CODE = 0x612D6400
 VSC_PAL = 0x612D7000
+CODE_PAL = 0x612D6800
+CP_NAME_SID = 0xF60
+CP_NAME_TEXT = "Color Profile 1"
+LANG_SEC, LANG_TAB, LANG_RAM, LANG_RUN = 0x223C00, 0x32C9C, 0xA402B560, 0x36A90
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
 BG_VINFO = 0x612D4D1C
@@ -169,10 +173,27 @@ def check(cond, msg):
         sys.exit("refusing to patch: " + msg)
 
 
+def patch_lang(block1):
+    """Add our own Color Profile 1 string so art_gradation's Faded Matte SID 0xABD does not collide."""
+    b = bytearray(block1)
+    o = LANG_SEC
+    check(set(b[o + LANG_RUN:o + LANG_RUN + 0x150]) == {0}, "language zero run is not free")
+    sid = CP_NAME_SID
+    ptr = struct.unpack_from("<I", b, o + LANG_TAB + 4 * sid)[0]
+    check(not (LANG_RAM <= ptr < LANG_RAM + 0x36C00), "sid %#x already points into the section" % sid)
+    enc = CP_NAME_TEXT.encode("utf-16-le") + b"\0\0"
+    pos = LANG_RUN + 0x100
+    check(pos + len(enc) <= LANG_RUN + 0x150, "no room for %r" % CP_NAME_TEXT)
+    b[o + pos:o + pos + len(enc)] = enc
+    struct.pack_into("<I", b, o + LANG_TAB + 4 * sid, LANG_RAM + pos)
+    print("  language string %#x = %r at block1+%#x" % (sid, CP_NAME_TEXT, o + pos))
+    return bytes(b)
+
+
 def build_native(main):
     from patch_color_profile_editor import asm
     main = defaults.patch(main, True, True)
-    main = modes.patch_pm7(main)
+    main = modes.patch_pm7(main, name_sid=CP_NAME_SID)
     m = bytearray(main)
 
     # ---- custom button: repurpose Picture Mode function 284 / action 99 ----
@@ -957,6 +978,11 @@ post_done:
 
     # ---- CODE_DEFER: draw after the GUI state word has been updated --------
     defer_code = asm(("""
+    MOV (0x@FLAG@),d0
+    CMP 0,d0
+    BEQ defer_check_arm
+    CALL 0x@CODEPAL@,[],0
+defer_check_arm:
     MOV (0x@DRAWARM@),d0
     CMP 0,d0
     BNE defer_go
@@ -1030,7 +1056,7 @@ defer_restore:
 defer_skip:
     MOV (0x61e8bee0),d0
     JMP 0x60ce5a7e
-    """.replace("@DRAWARM@", "%x" % DRAW_ARM)
+    """.replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@CODEPAL@", "%x" % CODE_PAL)
        .replace("@FLAG@", "%x" % FLAG).replace("@PALDONE@", "%x" % SKIP_OK)
        .replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
        .replace("@PALTAB@", "%x" % VSC_PAL)
@@ -1156,6 +1182,43 @@ xlat_scan:
     """.replace("@FLAG@", "%x" % FLAG).replace("@ACTION@", "%x" % ACTION)
        .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)).splitlines(), XLAT_CODE)
 
+    # ---- CODE_PAL: write channel palette to both VSC banks + hide HUD planes ----
+    pal_code = asm(("""
+    ADD -32,SP
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
+    MOV 0x@PALTAB@,a0
+    MOV 0x9C000880,a1
+    MOV 0x9C000A80,a2
+    MOV 25,d2
+code_pal_loop:
+    MOV (a0),d0
+    MOV d0,(a1)
+    MOV d0,(a2)
+    ADD 4,a0
+    ADD 4,a1
+    ADD 4,a2
+    ADD -1,d2
+    BNE code_pal_loop
+    CLR d0
+    MOV d0,(0x9C0002E4)
+    MOV d0,(0x9C0002E8)
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    ADD 32,SP
+    RET [],0
+    """.replace("@PALTAB@", "%x" % VSC_PAL)).splitlines(), CODE_PAL)
+
     # ---- write all code/data into blob B ----------------------------------
     blobs = [
         ("CODE_OSD", CODE_OSD, osd_code),
@@ -1168,6 +1231,7 @@ xlat_scan:
         ("CODE_POST", CODE_POST, post_code),
         ("CODE_DEFER", DEFER_CODE, defer_code),
         ("CODE_XLAT", XLAT_CODE, xlat_code),
+        ("CODE_PAL", CODE_PAL, pal_code),
     ]
     for name, addr, data in blobs:
         check(set(gui[g(addr):g(addr) + len(data)]) == {0xFF},
@@ -1240,6 +1304,8 @@ def main(argv):
     blocks = olyfw.unpack_blocks(fw)
     check(all(b["stored"] == b["calc"] for b in blocks), "input has a bad block checksum")
     new_main = build_native(blocks[0]["plain"])
+    check(len(blocks) > 1, "second block missing")
+    new_res = patch_lang(blocks[1]["plain"])
     ver = int(argv[argv.index("--version") + 1], 0) if "--version" in argv else None
     out = bytearray()
     for i, b in enumerate(blocks):
@@ -1247,7 +1313,8 @@ def main(argv):
         if i == 0 and ver is not None:
             struct.pack_into("<H", head, 16, ver)
             struct.pack_into("<H", tail, 16, ver)
-        out += olyfw.build_block(bytes(head), new_main if i == 0 else b["plain"], bytes(tail))
+        plain = new_main if i == 0 else (new_res if i == 1 else b["plain"])
+        out += olyfw.build_block(bytes(head), plain, bytes(tail))
     check(len(out) == len(fw), "size changed")
     again = olyfw.unpack_blocks(bytes(out))
     check(all(b["stored"] == b["calc"] for b in again), "output checksum check failed")

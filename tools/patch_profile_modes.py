@@ -553,7 +553,7 @@ def verify(main):
 
 
 
-def patch_pm7(main):
+def patch_pm7(main, name_sid=0xABD):
     """v0x2500 in-place repurpose of PM 7 (i-Enhance) as Color Profile (pipeline 11).
     No tables are relocated and no new Picture Mode value is added."""
     m = bytearray(main)
@@ -577,13 +577,13 @@ def patch_pm7(main):
         return a - BLOB_B
     check(struct.unpack_from("<2I", g, go(NAME_TABLE)) == (0x7, 0x91),
           "PM name table row 0 is not i-Enhance")
-    struct.pack_into("<I", g, go(NAME_TABLE) + 4, 0xABD)
+    struct.pack_into("<I", g, go(NAME_TABLE) + 4, name_sid)
     check(struct.unpack_from("<2I", g, go(CELL_TAB)) == (0x7, 0xCA9),
           "PM cell name row 0 is not i-Enhance")
-    struct.pack_into("<I", g, go(CELL_TAB) + 4, 0xABD)
+    struct.pack_into("<I", g, go(CELL_TAB) + 4, name_sid)
     v, typ, sid, cond = struct.unpack_from("<IHHI", g, go(TEXT_B))
     check((v, typ, sid) == (0x7, 4, 0x91), "picker text row 0 is not i-Enhance")
-    struct.pack_into("<H", g, go(TEXT_B) + 6, 0xABD)
+    struct.pack_into("<H", g, go(TEXT_B) + 6, name_sid)
     cg = olycompress.pack(bytes(g))
     check(len(cg) <= (BLOB_END - BASE) - (BLOB_B_OFF + 32), "blob B does not fit")
     old_end = BLOB_B_OFF + 32 + csz
@@ -593,7 +593,7 @@ def patch_pm7(main):
     struct.pack_into("<I", m, BLOB_B_OFF + 16, len(cg))
     check(olycompress.unpack(bytes(m), BLOB_B_OFF) == bytes(g),
           "recompressed blob B does not decode to the edit")
-    print("  PM 7 names: i-Enhance 0x91/0xca9 -> Color Profile 0x%x" % 0xABD)
+    print("  PM 7 names: i-Enhance 0x91/0xca9 -> Color Profile 0x%x" % name_sid)
     return bytes(m)
 
 def main(argv):

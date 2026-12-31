@@ -2078,13 +2078,13 @@
   {
    "id": "color_profile",
    "title": "Color Profile 12-bar editor (custom button, PM 7 / i-Enhance)",
-   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; the stock live-view HUD planes OSD2/OSD3 are hidden by setting their VSC plane levels (OSD8/OSD9) to 0 while active, so their buffers are preserved and the HUD returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks from the deferred hook and re-applied on every active OSD flush, so EVF/display palette reloads cannot reset the channel colours. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it.",
-   "camera": "OM-Emu verified (0x2517): Picture Mode picker and stock keys match stock; custom button toggles editor, OSD8/OSD9 levels go 0x100 -> 0 while active and restore 0x100 on close, both VSC palette banks hold the channel palette and are re-uploaded in CODE_OSD on active flushes, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F), layer 1 HUD buffers are preserved and restored on close, raw display-switch events request redraw, and S1 half-press exits. All boot-path hooks were removed so boot follows stock until the button is pressed. Not camera-tested.",
+   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; the stock live-view HUD planes OSD2/OSD3 are hidden by setting their VSC plane levels (OSD8/OSD9) to 0 while active, so their buffers are preserved and the HUD returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks and re-applied on every active OSD flush plus every GUI event while active, so EVF/display palette reloads cannot reset the channel colours. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it. The Color Profile 1 name uses its own language SID 0xF60, so art_gradation's Faded Matte string at 0xABD does not rename it.",
+   "camera": "OM-Emu verified (0x2518): Picture Mode picker and stock keys match stock; custom button toggles editor, OSD8/OSD9 levels go 0x100 -> 0 while active and restore 0x100 on close, both VSC palette banks hold the channel palette, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F), layer 1 HUD buffers are preserved and restored on close, raw display-switch events request redraw, and S1 half-press exits. All boot-path hooks were removed so boot follows stock until the button is pressed. Not camera-tested.",
    "requires": [],
    "conflicts": [
     "picture_mode_button"
    ],
-   "stock_sha256": "641547e5c0008810152c220530d91dce5cf942a4891d871e3c2bb354752f5309",
+   "stock_sha256": "5034bc804dbbac001ab042263b40a14b9f2331d86943809db86dffebd1451b41",
    "edits": [
     [
      0,
@@ -2254,12 +2254,12 @@
     [
      0,
      "0x611ec24a",
-     "bd0a"
+     "600f"
     ],
     [
      0,
      "0x611f2458",
-     "bd0a"
+     "600f"
     ],
     [
      0,
@@ -2279,7 +2279,7 @@
     [
      0,
      "0x612cfe74",
-     "bd0a"
+     "600f"
     ],
     [
      0,
@@ -2334,12 +2334,17 @@
     [
      0,
      "0x612d6400",
-     "fca4144d2d61a000c905ccc00000fc81144d2d61f8fee046044a084e0c431047144b184f1cfca4104b2d61a000c905cc8a00f8fef82ce0014204fca0104b2d61000425d002dd7e4aa2ff0000fca400482d61a000c83bfcdc00702d61fcdd8008009cfcde800a009c8a197061622004210422042affc9f500dda954a2ffa05c00fc81e402009cfc81e802009ccc1a0000dd9154a2ffa05c2c0001fc81e402009cfc81e802009cfca8a4c2e861fae80200fc82a4c2e861f8fe0859045a085b0c5c105d145e185f1cf8fe20fca4e0bee861dcaef5a0"
+     "fca400482d61a000c807cdf6030000fca4144d2d61a000c905ccc00000fc81144d2d61f8fee046044a084e0c431047144b184f1cfca4104b2d61a000c905cc8a00f8fef82ce0014204fca0104b2d61000425d002dd6f4aa2ff0000fca400482d61a000c83bfcdc00702d61fcdd8008009cfcde800a009c8a197061622004210422042affc9f500dd9a54a2ffa05c00fc81e402009cfc81e802009ccc1a0000dd8254a2ffa05c2c0001fc81e402009cfc81e802009cfca8a4c2e861fae80200fc82a4c2e861f8fe0859045a085b0c5c105d145e185f1cf8fe20fca4e0bee861dc9ff5a0"
     ],
     [
      0,
      "0x612d6600",
      "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc2101fca500482d61a500c905cc1801fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cce200fcc805000002c9078503ccc300fcc806000002c9078504ccb600fcc807000002c9078501cca900fcc808000002c9078502cc9c00fcc802190302c9078502cc8f00fcc803190302c9078501cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dc32d35fffdc43d05f"
+    ],
+    [
+     0,
+     "0x612d6800",
+     "f8fee046044a084e0c431047144b184f1cfcdc00702d61fcdd8008009cfcde800a009c8a197061622004210422042affc9f500fc81e402009cfc81e802009c59045a085b0c5c105d145e185f1cf8fe20df0000"
     ],
     [
      0,
@@ -2350,6 +2355,16 @@
      0,
      "0x612d7000",
      "e1009404972ac904713fe4044c54ff0469d4ea0443e9ab041dff6b0468d53504b2ab0004a46b0a04952b1504bb155504e100941f972ac91f713fe41f4c54ff1f69d4ea1f43e9ab1f1dff6b1f68d5351fb2ab001fa46b0a1f952b151fbb15551fff80801f"
+    ],
+    [
+     1,
+     "0x25a61c",
+     "f02006a4"
+    ],
+    [
+     1,
+     "0x25a790",
+     "43006f006c006f0072002000500072006f00660069006c006500200031"
     ]
    ]
   }
