@@ -2079,10 +2079,10 @@
    "id": "color_profile",
    "title": "Color Profile native 12-bar editor (PM 7)",
    "description": "Repurposes PM 7 as Color Profile and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. SCP Slot 20 OK opens the editor directly with no lifted PEN-F host code.",
-   "camera": "OM-Emu verified (0x2600): 12 hue bars, selection/edit updates, no E-P7 code, no raw OSD index writes.",
+   "camera": "OM-Emu verified (0x2601): native 12-bar editor; no lifted PEN-F host; SCP hidden over Live View; key register preservation fix.",
    "requires": [],
    "conflicts": [],
-   "stock_sha256": "7c6bceb9abe3238698ff3d3c9c86cd59076b01500eae9fa3db676bc7d889a7ce",
+   "stock_sha256": "cd6a8d7c153fa6638aec5b211e2de423db9fc232859301a323c4bf3bc545d915",
    "edits": [
     [
      0,
@@ -2172,7 +2172,7 @@
     [
      0,
      "0x612d4e00",
-     "fca500482d61a500c832fcc808900000c82ffcc80a900000c827fcc804900000c81ffcc806900000c817fcc831900000c80ffcc832900000c807dc674da2ff00dff030"
+     "461cfca500482d61a500c832fcc808900000c831fcc80a900000c829fcc804900000c821fcc806900000c819fcc831900000c811fcc832900000c809591cdc634da2ff591c00dff030"
     ],
     [
      0,

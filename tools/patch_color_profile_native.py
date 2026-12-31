@@ -464,6 +464,7 @@ init_loop:
     # While the native editor is active, swallow editing keys so the stock
     # Saturation slider never moves.  Code_post does the actual state update.
     key_code = asm(("""
+    MOV d1,(28,SP)
     MOV (0x@FLAG@),d1
     CMP 0,d1
     BEQ key_replay
@@ -480,8 +481,10 @@ init_loop:
     CMP.W 0x9032,d0
     BEQ key_consume
 key_replay:
+    MOV (28,SP),d1
     JMP 0x@REPLAY@
 key_consume:
+    MOV (28,SP),d1
     CLR d0
     RET [d2,d3,a2,a3],0x30
     """.replace("@FLAG@", "%x" % FLAG).replace("@REPLAY@", "%x" % KEY_REPLAY)).splitlines(), CODE_KEY)
