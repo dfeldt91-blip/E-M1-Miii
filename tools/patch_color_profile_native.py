@@ -7,14 +7,22 @@ lifted host/editor code is emitted.
 
 Entry is a repurposed custom Button Function: stock Picture Mode function code
 284 / action 99 (the infrastructure of patch_picture_mode_button.py), labelled
-"Color Profile".  First press on live view (in Color Profile mode) shows the
-editor; the second press closes it.  No SCP cell or INFO hook is installed.
+"Color Profile".  On live view (in Color Profile mode) the button cycles
+Off -> Saturation -> Luminance -> Off.  No SCP cell or INFO hook is installed.
 
 The 12 saturation bars come from settings 0x38d..0x398 and are drawn inside
-the stock OSD flush, using the stock opaque layer-1 white palette entry (4).
-The OSD wrapper calls the stock block copy with the original stack frame before
-using its own frame, so surrounding GUI drawing is not disturbed, and clearing
-layer 1 removes the stock live-view HUD while keeping live view on IMG1.
+the stock OSD flush, using the stock opaque layer-2 VSC palette.  The 12
+luminance bars come from settings 0x3b1..0x3bc (hidden Color Profile preset 3)
+and are applied by hooking the single Color Profile colour-builder call at
+0x603def9a: the stock builder 0x603ded29 runs first (writing the saturation
+change at record +20), then the stub writes the per-sector lightness shift at
+record +22 from LIGHT_LUT.  Stock leaves +22 at 0.  The factory default of
+0x3b1..0x3bc is a non-zero vector (4,4,4,4,4,3,4,4,4,4,4,4), which is treated
+as neutral and normalised to zeros when the luminance page is first opened.
+The full "SATURATION" or "LUMINANCE" heading is drawn centred at the top of
+the panel in a 5x7 pixel font at twice the digit scale; the 12 bars and their
+values sit in the lower part of the screen (bars y 208..408, digits y 426..442)
+so the middle of the live view stays clear.
 
 Key input: physical keys are caught in the stock raw-key translator (blob A
 0x608d3783) while the editor is active; UP/DOWN edit the selected value,
@@ -92,6 +100,26 @@ DRAW_ARM = 0x612D4D14
 DEFER_CODE = 0x612D6400
 VSC_PAL = 0x612D7000
 CODE_PAL = 0x612D6800
+# Luminance axis: editor state in the free gap after ARGB (0x612D48A4..),
+# the builder hook and its tables in main-block free space after the defaults
+# stub (0x600D7CA8.., before 0x600D8000; 0x600D6200 is used by panorama in
+# all-mods builds), and the editor loader after VSC_PAL (0x612D7000..0x612D7064).
+AXIS = 0x612D48A4
+CODE_LUM = 0x600D7D00
+LUM_LUT = 0x600D7DB0
+LUM_DEFAULT = 0x600D7DD0
+CODE_LUMLOAD = 0x612D7600
+CODE_LABEL = 0x612D7800
+LABEL_SAT_TAB = 0x612D7A00
+LABEL_LUM_TAB = 0x612D7C00
+BUILDER_SITE = 0x603DEF9A
+BUILDER_STOCK = bytes.fromhex("cd8ffdf060")
+BUILDER_RESUME = 0x603DEF9F
+PROP_DESC = 0xA26A3DC8
+F6FA_DESC_OFF = 0x7B78          # (property 0xf6fa >> 4) * 8
+LUM_BASE = 0x3B1
+LUM_LUT_VALUES = (-300, -240, -180, -120, -60, 0, 60, 120, 180, 240, 300)
+LUM_DEFAULT_VALUES = (4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4)
 CP_NAME_SID = 0xF60
 CP_NAME_TEXT = "Color Profile"
 LANG_SEC, LANG_TAB, LANG_RAM, LANG_RUN = 0x223C00, 0x32C9C, 0xA402B560, 0x36A90
@@ -171,6 +199,55 @@ MASKS = (0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F)
 SEG_BYTES = b"".join(struct.pack("<4H", *r) for r in SEGS)
 TAB_BYTES = SEG_BYTES + bytes(MASKS)
 
+# 5x7 pixel font for the full "SATURATION" / "LUMINANCE" page labels.
+AXIS_FONT = {
+    "S": (".###.", "#....", "#....", ".###.", "....#", "....#", ".###."),
+    "A": (".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    "U": ("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "R": ("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
+    "I": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"),
+    "O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+    "N": ("#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#"),
+    "L": ("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
+    "M": ("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
+    "C": (".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."),
+    "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+}
+
+
+def _label_rects(word, y_top=24, scale=4, gap=4, center=360):
+    """Rectangles {x, y, w, h} for WORD in AXIS_FONT, centred at CENTER."""
+    gw = 5 * scale
+    width = len(word) * gw + (len(word) - 1) * gap
+    x0 = center - width // 2
+    rects = []
+    for li, ch in enumerate(word):
+        gx = x0 + li * (gw + gap)
+        for ry, row in enumerate(AXIS_FONT[ch]):
+            c = 0
+            while c < 5:
+                if row[c] != "#":
+                    c += 1
+                    continue
+                s = c
+                while c < 5 and row[c] == "#":
+                    c += 1
+                x, y, w = gx + s * scale, y_top + ry * scale, (c - s) * scale
+                for r in rects:
+                    if r[0] == x and r[1] + r[3] == y and r[2] == w:
+                        r[3] += scale
+                        break
+                else:
+                    rects.append([x, y, w, scale])
+    return tuple(tuple(r) for r in rects)
+
+
+LABEL_SAT_RECTS = _label_rects("SATURATION")
+LABEL_LUM_RECTS = _label_rects("LUMINANCE")
+LABEL_SAT_BYTES = b"".join(struct.pack("<4H", *r) for r in LABEL_SAT_RECTS)
+LABEL_LUM_BYTES = b"".join(struct.pack("<4H", *r) for r in LABEL_LUM_RECTS)
+
 
 def check(cond, msg):
     if not cond:
@@ -199,6 +276,17 @@ def build_native(main):
     main = defaults.patch(main, True, True)
     main = modes.patch_pm7(main, name_sid=CP_NAME_SID)
     m = bytearray(main)
+
+    # ---- Color Profile luminance hook: after the stock colour builder ----
+    check(bytes(m[BUILDER_SITE - BASE:BUILDER_SITE - BASE + len(BUILDER_STOCK)]) == BUILDER_STOCK,
+          "colour builder call site %#x differs from stock" % BUILDER_SITE)
+    builder_jmp = asm(["JMP 0x%x" % CODE_LUM], BUILDER_SITE)
+    check(len(builder_jmp) == 5, "colour builder hook jump is not 5 bytes")
+    check(set(m[CODE_LUM - BASE:LUM_DEFAULT - BASE + 24]) == {0xFF},
+          "luminance hook/tables area %#x..%#x is not free"
+          % (CODE_LUM, LUM_DEFAULT + 24))
+    m[BUILDER_SITE - BASE:BUILDER_SITE - BASE + 5] = builder_jmp
+    print("  native hook BUILDER %#x -> %#x" % (BUILDER_SITE, CODE_LUM))
 
     # ---- custom button: repurpose Picture Mode function 284 / action 99 ----
     for lo, hi in ((0x600D6100, 0x600D61F0), (0x600D62E0, 0x600D6380)):
@@ -230,7 +318,7 @@ def build_native(main):
     toggle_code = asm(("""
     MOV (0x@FLAG@),d0
     CMP 0,d0
-    BNE button_close
+    BNE button_active
     ADD -28,SP
     MOV d0,(20,SP)
     MOV a1,(24,SP)
@@ -249,6 +337,15 @@ def build_native(main):
     MOV d0,(0x@PALARM@)
     MOV d0,(0x@DRAWARM@)
     BRA button_done
+button_active:
+    MOV (0x@AXIS@),d0
+    CMP 0,d0
+    BNE button_close
+    CALL 0x@LUMLOAD@,[],0
+    MOV 1,d0
+    MOV d0,(0x@PALARM@)
+    MOV d0,(0x@DRAWARM@)
+    BRA button_done
 button_close:
     CLR d0
     MOV d0,(0x@FLAG@)
@@ -260,9 +357,10 @@ button_done:
     """.replace("@FLAG@", "%x" % FLAG).replace("@GET@", "%x" % GETTER)
        .replace("@INIT@", "%x" % CODE_INIT).replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
        .replace("@PALDONE@", "%x" % SKIP_OK)
+       .replace("@AXIS@", "%x" % AXIS).replace("@LUMLOAD@", "%x" % CODE_LUMLOAD)
        .replace("@PALARM@", "%x" % PAL_ARM).replace("@DRAWARM@", "%x" % DRAW_ARM)
        .replace("@BACK@", "%x" % BUTTON_BACK)).splitlines(), BUTTON_STUB)
-    check(len(toggle_code) <= 0x80, "button toggle stub does not fit")
+    check(len(toggle_code) <= 0x140, "button toggle stub does not fit")
     check(set(m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)]) == {0xFF},
           "button stub area is not free")
     m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)] = toggle_code
@@ -455,6 +553,7 @@ osd_restore:
     CLR d0
     MOV d0,(12,SP)
     MOV (0x@NDEST@),a2
+    CALL 0x@LABEL@,[d2,d3,a2,a3],0x10
 bars_loop:
     MOV (12,SP),d0
     CMP 12,d0
@@ -495,7 +594,10 @@ bars_col_ok:
     MOV d0,(12,SP)
     MOV d2,d0
     ADD 21,d0
-    MOV 0x50,d1
+    # BAR_TOP = 0xd0 (208): the custom encoder's imm8 range allows 128..255
+    # but the CPU sign-extends it, so build 208 as 256 - 48.
+    MOV 0x100,d1
+    ADD -48,d1
     MOV 2,a1
     MOV a2,a0
     CALL 0x@RECT@,[d2,d3,a2,a3],92
@@ -517,7 +619,7 @@ bars_hok:
     BNE bars_fill
     JMP bars_after_fill
 bars_fill:
-    MOV 0x118,d3
+    MOV 0x198,d3
     MOV a3,d0
     SUB d0,d3
     ADD -92,SP
@@ -546,7 +648,7 @@ bars_after_fill:
     MOV 2,d0
     MOV d0,(12,SP)
     MOV d2,d0
-    MOV 0x11c,d1
+    MOV 0x19c,d1
     MOV 44,a1
     MOV a2,a0
     CALL 0x@RECT@,[d2,d3,a2,a3],92
@@ -569,7 +671,7 @@ bars_digit:
     MOV 2,d0
     MOV d0,(12,SP)
     MOV d2,d0
-    MOV 0x131,d1
+    MOV 0x1b1,d1
     MOV 6,a1
     MOV a2,a0
     CALL 0x@RECT@,[d2,d3,a2,a3],92
@@ -602,10 +704,13 @@ bars_done:
     RET [],0
     """.replace("@SEL@", "612d4804").replace("@NVINFO@", "612d4b14").replace("@NDEST@", "612d4b18")
        .replace("@VALS@", "612d4808").replace("@RECT@", "60cfb2a3")
+       .replace("@AXIS@", "%x" % AXIS)
+       .replace("@LABEL@", "%x" % CODE_LABEL)
        .replace("@DIGIT@", "%x" % CODE_DIGIT)).splitlines(), CODE_BARS)
 
     # ---- digits ------------------------------------------------------------
-    # Digit routine from patch_profile_host, white colour 0x78, at y base 0x12a.
+    # Digit routine from patch_profile_host, white colour 0x38, at y base 0x1aa
+    # (bars occupy y 0xd0..0x198 so the middle of the live view stays clear).
     digit_code = asm(("""
     ADD -0x10,SP
     MOV d1,(8,SP)
@@ -644,7 +749,7 @@ digit_seg:
     ADD d1,d0
     MOV d0,d2
     MOVHU (2,a0),d0
-    ADD 0x12a,d0
+    ADD 0x1aa,d0
     MOV d0,d3
     MOVHU (4,a0),d0
     MOV d0,a3
@@ -687,6 +792,8 @@ digit_done:
     MOV a1,(20,SP)
     MOV a2,(24,SP)
     MOV a3,(28,SP)
+    CLR d0
+    MOV d0,(0x@AXIS@)
     CLR d2
 init_loop:
     MOV 0x38d,d0
@@ -718,7 +825,8 @@ init_loop:
     """.replace("@PALOBJ@", "%x" % PALOBJ).replace("@ARGB@", "%x" % ARGB)
        .replace("@FIRST@", "%x" % PAL_FIRST).replace("@SETPAL@", "%x" % OSD_SETPAL)
        .replace("@GET@", "%x" % GETTER).replace("@VALS@", "%x" % VALS)
-       .replace("@FLAG@", "%x" % FLAG).replace("@SEL@", "%x" % SEL)).splitlines(), CODE_INIT)
+       .replace("@FLAG@", "%x" % FLAG).replace("@SEL@", "%x" % SEL)
+       .replace("@AXIS@", "%x" % AXIS)).splitlines(), CODE_INIT)
 
     # ---- CODE_KEY ---------------------------------------------------------
     # While the native editor is active, swallow editing keys so the stock
@@ -967,7 +1075,14 @@ post_hi:
 post_lo:
     MOV d0,(a0)
     MOV (0x@SEL@),d3
+    MOV (0x@AXIS@),d1
+    CMP 0,d1
+    BEQ post_sat_base
+    ADD 0x@LUMBASE@,d3
+    BRA post_set_base
+post_sat_base:
     ADD 0x38d,d3
+post_set_base:
     MOV d3,d2
     MOV d0,d1
     MOV d2,d0
@@ -992,7 +1107,8 @@ post_done:
     """.replace("@PALARM@", "%x" % PAL_ARM).replace("@ARGB@", "%x" % ARGB)
        .replace("@FLAG@", "%x" % FLAG).replace("@SKIPOK@", "%x" % SKIP_OK)
        .replace("@CLEARPEND@", "%x" % CLEAR_PENDING).replace("@DRAWARM@", "%x" % DRAW_ARM)
-       .replace("@ACTION@", "%x" % ACTION)
+       .replace("@ACTION@", "%x" % ACTION).replace("@AXIS@", "%x" % AXIS)
+       .replace("@LUMBASE@", "%x" % LUM_BASE)
        .replace("@SEL@", "%x" % SEL).replace("@VALS@", "%x" % VALS)
        .replace("@OSDMGR@", "%x" % OSD_MGR).replace("@PALOBJ@", "%x" % PALOBJ)).splitlines(), CODE_POST)
 
@@ -1239,6 +1355,225 @@ code_pal_loop:
     RET [],0
     """.replace("@PALTAB@", "%x" % VSC_PAL)).splitlines(), CODE_PAL)
 
+    # ---- CODE_LUM: builder hook - stock builder + per-sector lightness (+22) ----
+    lum_code = asm(("""
+    CALL 0x603ded29,[d2,d3,a2,a3],96
+    ADD -24,SP
+    MOV d2,(4,SP)
+    MOV d3,(8,SP)
+    MOV a2,(12,SP)
+    MOV a3,(16,SP)
+    # Resolve property 0xf6fa in the descriptor table 0xa26a3dc8.
+    MOV 0x@PROPDESC@,a0
+    ADD 0x@DESCOFF@,a0
+    MOVHU (a0),d0
+    CMP.W 0xf6fa,d0
+    BNE lum_done
+    MOV (4,a0),a2
+    CMP 0,a2
+    BEQ lum_done
+    # a2 = &0xf6fa[24] = the 12 luminance settings (SET3, 0x3b1..0x3bc).
+    ADD 48,a2
+    # The stock factory default vector is neutral: leave +22 at 0.
+    MOV 0x@DEFAULT@,a1
+    MOV a2,a0
+    CLR d2
+lum_def_loop:
+    MOVHU (a0),d1
+    EXTH d1
+    MOVHU (a1),d3
+    EXTH d3
+    CMP d3,d1
+    BNE lum_apply
+    ADD 2,a0
+    ADD 2,a1
+    INC d2
+    CMP 12,d2
+    BLT lum_def_loop
+    JMP lum_done
+lum_apply:
+    MOV (12,SP),a0
+    MOV (12,a0),a1
+    ADD 0x2b0,a1
+    MOV 0x@LUT@,a3
+    CLR d2
+lum_loop:
+    # Read the setting (a2 points at 0x3b1..0x3bc), clamp to -5..+5 and
+    # look up the lightness shift in LIGHT_LUT (a3).
+    MOVHU (a2),d1
+    EXTH d1
+    CMP 5,d1
+    BLE lum_hi
+    MOV 5,d1
+lum_hi:
+    CMP -5,d1
+    BGE lum_lo
+    MOV -5,d1
+lum_lo:
+    ADD 5,d1
+    ADD d1,d1
+    MOV d1,a0
+    ADD a3,a0
+    MOVHU (a0),d0
+    # Record r for setting index i is r = 6*(i & 1) + (i >> 1); record
+    # stride is 24 bytes and the lightness shift is the s16 at +22.
+    MOV d2,d1
+    LSR 1,d1
+    MOV d2,d3
+    AND 1,d3
+    CMP 0,d3
+    BEQ lum_no6
+    ADD 6,d1
+lum_no6:
+    MOV 24,d3
+    MUL d3,d1
+    MOV d1,a0
+    ADD a1,a0
+    MOVHU d0,(22,a0)
+    ADD 2,a2
+    INC d2
+    CMP 12,d2
+    BLT lum_loop
+lum_done:
+    MOV (4,SP),d2
+    MOV (8,SP),d3
+    MOV (12,SP),a2
+    MOV (16,SP),a3
+    ADD 24,SP
+    JMP 0x@RESUME@
+    """.replace("@PROPDESC@", "%x" % PROP_DESC)
+       .replace("@DESCOFF@", "%x" % F6FA_DESC_OFF)
+       .replace("@DEFAULT@", "%x" % LUM_DEFAULT)
+       .replace("@LUT@", "%x" % LUM_LUT)
+       .replace("@RESUME@", "%x" % BUILDER_RESUME)).splitlines(), CODE_LUM)
+
+    # ---- CODE_LUMLOAD: switch to the luminance axis (0x3b1..0x3bc) --------
+    lumload_code = asm(("""
+    ADD -32,SP
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
+    MOV 1,d0
+    MOV d0,(0x@AXIS@)
+    CLR d2
+lumload_loop:
+    MOV 0x@LUMBASE@,d0
+    ADD d2,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    MOV d2,d1
+    ADD d1,d1
+    ADD d1,d1
+    MOV d1,a1
+    MOV 0x@VALS@,a0
+    ADD a1,a0
+    MOV d0,(a0)
+    INC d2
+    CMP 12,d2
+    BLT lumload_loop
+    # If all 12 values are the stock factory default vector, neutralise them.
+    MOV 0x@VALS@,a0
+    MOV 0x@DEF@,a1
+    CLR d2
+lumload_chk:
+    MOV (a0),d0
+    MOVHU (a1),d3
+    EXTH d3
+    CMP d3,d0
+    BNE lumload_done
+    ADD 4,a0
+    ADD 2,a1
+    INC d2
+    CMP 12,d2
+    BLT lumload_chk
+    CLR d2
+lumload_zero:
+    MOV 0x@LUMBASE@,d0
+    ADD d2,d0
+    CLR d1
+    ADD -4,SP
+    CALL 0x@SET@,[d2,d3],16
+    ADD 4,SP
+    MOV d2,d1
+    ADD d1,d1
+    ADD d1,d1
+    MOV d1,a1
+    MOV 0x@VALS@,a0
+    ADD a1,a0
+    CLR d0
+    MOV d0,(a0)
+    INC d2
+    CMP 12,d2
+    BLT lumload_zero
+lumload_done:
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    ADD 32,SP
+    RET [],0
+    """.replace("@AXIS@", "%x" % AXIS).replace("@GET@", "%x" % GETTER)
+       .replace("@SET@", "%x" % SETTER).replace("@VALS@", "%x" % VALS)
+       .replace("@LUMBASE@", "%x" % LUM_BASE)
+       .replace("@DEF@", "%x" % LUM_DEFAULT)).splitlines(), CODE_LUMLOAD)
+
+    # ---- CODE_LABEL: full "SATURATION" / "LUMINANCE" heading --------------
+    label_code = asm(("""
+    ADD -0x10,SP
+    MOV d1,(8,SP)
+    MOV (0x@AXIS@),d0
+    CMP 0,d0
+    BNE label_lum
+    MOV 0x@TABSAT@,a0
+    MOV @NSAT@,d0
+    BRA label_setup
+label_lum:
+    MOV 0x@TABLUM@,a0
+    MOV @NLUM@,d0
+label_setup:
+    MOV a0,(0,SP)
+    MOV d0,(4,SP)
+label_loop:
+    MOV (4,SP),d0
+    CMP 0,d0
+    BEQ label_done
+    MOV (0,SP),a0
+    MOVHU (0,a0),d0
+    MOVHU (2,a0),d1
+    MOVHU (4,a0),d2
+    MOVHU (6,a0),d3
+    ADD 8,a0
+    MOV a0,(0,SP)
+    MOV d2,a1
+    ADD -92,SP
+    MOV d3,(4,SP)
+    MOV 0x38,d3
+    MOV d3,(8,SP)
+    MOV 2,d3
+    MOV d3,(12,SP)
+    MOV a2,a0
+    CALL 0x60cfb2a3,[d2,d3,a2,a3],92
+    ADD 92,SP
+    MOV (4,SP),d0
+    ADD -1,d0
+    MOV d0,(4,SP)
+    JMP label_loop
+label_done:
+    MOV (8,SP),d1
+    ADD 0x10,SP
+    RET [d2,d3,a2,a3],0x10
+    """.replace("@AXIS@", "%x" % AXIS)
+       .replace("@TABSAT@", "%x" % LABEL_SAT_TAB)
+       .replace("@TABLUM@", "%x" % LABEL_LUM_TAB)
+       .replace("@NSAT@", "%d" % len(LABEL_SAT_RECTS))
+       .replace("@NLUM@", "%d" % len(LABEL_LUM_RECTS))).splitlines(), CODE_LABEL)
+
     # ---- write all code/data into blob B ----------------------------------
     blobs = [
         ("CODE_OSD", CODE_OSD, osd_code),
@@ -1252,6 +1587,8 @@ code_pal_loop:
         ("CODE_DEFER", DEFER_CODE, defer_code),
         ("CODE_XLAT", XLAT_CODE, xlat_code),
         ("CODE_PAL", CODE_PAL, pal_code),
+        ("CODE_LUMLOAD", CODE_LUMLOAD, lumload_code),
+        ("CODE_LABEL", CODE_LABEL, label_code),
     ]
     for name, addr, data in blobs:
         check(set(gui[g(addr):g(addr) + len(data)]) == {0xFF},
@@ -1266,6 +1603,22 @@ code_pal_loop:
     check(set(gui[g(VSC_PAL):g(VSC_PAL) + len(pal_bytes)]) == {0xFF},
           "VSC palette table area is not free")
     gui[g(VSC_PAL):g(VSC_PAL) + len(pal_bytes)] = pal_bytes
+    lum_lut_bytes = b"".join(struct.pack("<h", v) for v in LUM_LUT_VALUES)
+    lum_def_bytes = b"".join(struct.pack("<h", v) for v in LUM_DEFAULT_VALUES)
+    check(set(gui[g(AXIS):g(AXIS) + 0x10]) == {0xFF},
+          "luminance state area is not free")
+    m[CODE_LUM - BASE:CODE_LUM - BASE + len(lum_code)] = lum_code
+    m[LUM_LUT - BASE:LUM_LUT - BASE + len(lum_lut_bytes)] = lum_lut_bytes
+    m[LUM_DEFAULT - BASE:LUM_DEFAULT - BASE + len(lum_def_bytes)] = lum_def_bytes
+    print("  native %-12s %#x (%d B)" % ("CODE_LUM", CODE_LUM, len(lum_code)))
+    check(set(gui[g(LABEL_SAT_TAB):g(LABEL_SAT_TAB) + len(LABEL_SAT_BYTES)]) == {0xFF},
+          "saturation label table area is not free")
+    gui[g(LABEL_SAT_TAB):g(LABEL_SAT_TAB) + len(LABEL_SAT_BYTES)] = LABEL_SAT_BYTES
+    check(set(gui[g(LABEL_LUM_TAB):g(LABEL_LUM_TAB) + len(LABEL_LUM_BYTES)]) == {0xFF},
+          "luminance label table area is not free")
+    gui[g(LABEL_LUM_TAB):g(LABEL_LUM_TAB) + len(LABEL_LUM_BYTES)] = LABEL_LUM_BYTES
+    print("  native %-12s %#x (%d B sat, %d B lum)"
+          % ("LABELS", LABEL_SAT_TAB, len(LABEL_SAT_BYTES), len(LABEL_LUM_BYTES)))
 
     # ---- hook stock sites -------------------------------------------------
     for name, site, stock, target in (
@@ -1293,7 +1646,8 @@ code_pal_loop:
     check(set(gui[g(FLAG):g(FLAG) + 0x40]) == {0xFF}, "native state area is not free")
     for a, v in ((FLAG, 0), (SEL, 0), (SKIP_OK, 0), (PAL_ARM, 0), (DRAW_ARM, 0),
                   (ACTION, 0), (CLEAR_PENDING, 0), (BG_VINFO, 0), (S1_GUARD, 0),
-                  (OSD_MGR, 0), (NVINFO, 0), (NDEST, 0), (CLEAR_LAYER, 0)):
+                  (OSD_MGR, 0), (NVINFO, 0), (NDEST, 0), (CLEAR_LAYER, 0),
+                  (AXIS, 0)):
         struct.pack_into("<I", gui, g(a), v)
 
     # repack blob B

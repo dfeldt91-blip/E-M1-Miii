@@ -4,8 +4,8 @@ I am not in a position to pay for AI usage, so this project is back on HOLD.
 If you would like to support the project, I am setting up a way to donate to the AI fund.
 A one month subscription to SubQ AI is $50.
 
-I am porting the PEN-F Color Profiles to the E-M1 MIII. The Color Profile editor opens from a custom button (the repurposed Picture Mode button function) on live view and shows 12 full-width bars with each channel's value below it. The live image stays visible and the stock live-view HUD is hidden while it is open; press the button again to close it. The build is lab-verified in OM-Emu and needs camera testing.
-The next step is hue shifting and luminance control for full HSL control in camera. 
+I am porting the PEN-F Color Profiles to the E-M1 MIII. The Color Profile editor opens from a custom button (the repurposed Picture Mode button function) on live view and shows 12 full-width bars with each channel's value below it. The button cycles Off -> Saturation -> Luminance -> Off; the full **SATURATION** or **LUMINANCE** heading is shown at the top centre in large 5x7 text, and the bars and values sit in the lower part of the screen so the middle of the live view stays clear while editing. The live image stays visible and the stock live-view HUD is hidden while the editor is open. Luminance is applied per colour sector by hooking the camera's Color Profile colour builder. Luminance was camera-tested on the 0x251a build ("works perfectly with zero issues"), and the 0x251b heading labels and lower layout were flashed and confirmed on the camera (`out/E1399999_cp_251b_labels.BIN`).
+The next step is hue shifting for full HSL control in camera. 
 IF you can help financially, this will go much faster because as of right now I do not have access to an AI that is capable of doing this.
 
 # E-M1 Mark III Mod Builder
@@ -60,7 +60,6 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## Working on
 
-- **Color Profile Luminance Control**
 - **Monochrome Profile**
 
 ## Credits

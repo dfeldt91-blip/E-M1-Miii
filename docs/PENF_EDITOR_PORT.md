@@ -3262,3 +3262,242 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
     and the SCP Picture Mode picker strip shows "Color Profile".
 
 Not camera-tested.
+
+
+
+## 0x251a: Color Profile luminance axis and second 12-bar page
+
+Built on the 0x2519 Color Profile editor with `tools/patch_color_profile_native.py`.
+The custom button now cycles **Off -> Saturation -> Luminance -> Off** instead of
+toggling off/on.
+
+### Why it is possible (evidence)
+
+- The Color Profile colour builder `0x603ded29` is called from the single site
+  `0x603def9a` (stock bytes `cd 8f fd f0 60`, `CALL 0x603ded29,[d2,d3,a2,a3],96`)
+  for job key 11. It writes 12 records of 24 bytes at `(context+12)+0x2b0`
+  (output+688):
+  - `+18` s16 hue shift (stock 0)
+  - `+20` s16 saturation change (stock computes it from `request+0x718` and
+    the COLOR table `0x60529b50`)
+  - `+22` s16 lightness shift (stock 0)
+- OM-Emu E139 call of the stock builder (`call:0x603ded29`, frame `0xf0/96`):
+  - saturation `+5` -> record 0 `(hue, sat, light) = (0, 225, 0)`,
+    record 11 `(0, 399, 0)`;
+  - saturation `-5` -> record 0 `(0, -360, 0)`, record 7 `(0, -462, 0)`,
+    record 11 `(0, -240, 0)`.
+  So stock `+22` is always 0 and writing it does not disturb the saturation
+  change at `+20`.
+- `tools/patch_looks.py` had already proved on the camera (builds 1.682-1.685)
+  that writing record `+18` changes hue and record `+22` changes lightness in
+  live view and photos.
+- Luminance storage is the hidden PEN-F Color Profile preset 3, settings
+  `0x3b1..0x3bc` = property `0xf6fa[24..35]` (36 s16, saved setting).
+  - OM-Emu descriptor read at `0xa26a3dc8 + 0x7b78`: key `0xf6fa`,
+    count 36, data `0x62446586`.
+  - The factory defaults are **not zero**: `0x3b1..0x3bc` =
+    `[4,4,4,4,4,3,4,4,4,4,4,4]`, read from the firmware default table
+    (`block0 + 0x488c78`, runtime `0x604a9c98`, ids 945..956; table base
+    `0x604a8e04`). SET2 `0x3a5..0x3b0` defaults to
+    `[1,1,0,0,0,0,1,1,0,0,1,1]`; SET1 and active `0xf6ea` default to 0.
+  - Setter `0x602ca855` (frame `0xc0/16`) accepted `-7..+7` for `0x3b1` in
+    OM-Emu; the stock validator list is `[-5..+5]`.
+
+### Implementation (tools/patch_color_profile_native.py)
+
+New constants / layout:
+
+| item | address | note |
+|---|---|---|
+| `AXIS` | `0x612D48A4` | 0 = saturation, 1 = luminance |
+| `DIGIT_Y` | `0x612D48A8` | digit y base, default `0x12a`, `0x20` for the axis glyph |
+| `CODE_LUM` | `0x600D6200` | main-block builder hook (164 B) |
+| `LUM_LUT` | `0x600D62A8` | 11 x s16 `(-300,-240,-180,-120,-60,0,60,120,180,240,300)` |
+| `LUM_DEFAULT` | `0x600D62C0` | 12 x s16 `(4,4,4,4,4,3,4,4,4,4,4,4)` |
+| `CODE_LUMLOAD` | `0x612D7600` | blob-B luminance page loader (144 B) |
+| builder hook site | `0x603DEF9A` | stock `cd8ffdf060` -> 5-byte JMP to `CODE_LUM` |
+
+- `CODE_LUM` runs the stock builder with the original arguments/frame, then
+  resolves `0xf6fa` call-free from `0xa26a3dc8 + 0x7b78`. It reads the 12
+  luminance values at `data + 48` (`0xf6fa[24..35]`).
+  - If the vector equals `LUM_DEFAULT`, it is neutral and `+22` is left at 0.
+  - Otherwise each value is clamped to `-5..+5`, looked up in `LUM_LUT` and
+    written to record `+22`. Setting index `i` maps to record
+    `r = 6*(i & 1) + (i >> 1)` (the inverse of the builder's
+    `sector = 2*(r % 6) + r // 6`). `+18` and `+20` are never touched.
+  - The stub and both tables are in the uncompressed main block, so the hook
+    does not depend on blob B being loaded during early boot.
+- The button toggle stub (`0x600d6180`, 127 B) uses `FLAG` and `AXIS`:
+  - `FLAG == 0`: existing check PM `0x6f == 7`, call `CODE_INIT` (sets
+    `AXIS = 0`, loads `0x38d..0x398`), set `FLAG = 1`, `PAL_ARM = 1`,
+    `DRAW_ARM = 1`.
+  - `FLAG != 0`, `AXIS == 0`: call `CODE_LUMLOAD`, keep `FLAG = 1`, set
+    `AXIS = 1`, `PAL_ARM = 1`, `DRAW_ARM = 1`.
+  - `FLAG != 0`, `AXIS == 1`: existing close path (`FLAG = 0`,
+    `CLEAR_PENDING = 1`, `DRAW_ARM = 1`).
+- `CODE_LUMLOAD` reads `0x3b1..0x3bc` through getter `0x602cb8f4` into `VALS`.
+  If VALS equal `LUM_DEFAULT`, it writes zeros to all 12 settings through
+  setter `0x602ca855` and clears VALS. This neutralises the nonzero factory
+  defaults on the first luminance-page open.
+- `CODE_INIT` sets `AXIS = 0`; the saturation page still reads/writes
+  `0x38d..0x398` exactly as before.
+- `CODE_POST`'s edit path writes to `0x38d + SEL` on axis 0 and to
+  `0x3b1 + SEL` on axis 1. INFO, OK, MENU, the custom button and S1 half-press
+  still close the editor (unchanged from 0x2519).
+- `CODE_DIGIT`'s y base is read from `DIGIT_Y` (default `0x12a`). `CODE_BARS`
+  draws a 7-segment axis glyph at `(0x1e, 0x20)` before the 12 bars:
+  `S` (mask `0x6D`) for saturation, `L` (mask `0x38`) for luminance. The two
+  masks are appended to `TAB_BYTES` after the ten digit masks.
+
+### Build
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN \
+  out/E1399999_cp_251a_luminance.BIN --version 0x251a
+```
+
+`out/E1399999.BIN` is a copy. Two builds are byte-identical (sha256
+`3eb0df3f302598c3b61d4657982e9e8134c436e19f0430aff7a3278af88ff6e5`).
+`builder/mods.json`'s `color_profile` entry was regenerated from this build
+(70 edits, 3940 changed bytes, stock sha256
+`46bf0172439e35ae53ac6c9492c2adf9164892d2955f70e318c7f48b32431987`);
+`modcore.build` from the pack reproduces the same file byte for byte.
+
+### OM-Emu E139 verification (2026-12-31)
+
+Run with `--patch <lab overlay>#lab --nvram off --osd-errors fail
+--cpu-faults strict` (the overlay is the runtime diff, made with
+`tools/make_lab_patch.py`, because the lab's `--main` rejects recompressed
+blob diffs). The lab overlay is equivalent to the built container's runtime
+image.
+
+- 60-step editor/axis test: passed, no OSD errors, no CPU faults.
+  - Off: `FLAG = 0`, `AXIS = 0`.
+  - Press 1: saturation page, `FLAG = 1`, `AXIS = 0`, `VALS` = `0x38d..`;
+    UP x6 writes `0x38d = 5` and clamps there; `0x3b1` stays default 4.
+  - Press 2: luminance page, `AXIS = 1`; `0x3b1..0x3bc` are normalised from
+    the stock default vector to all 0; `0x38d` remains 5; DOWN x7 clamps
+    `0x3b1` at `-5`; RIGHT x2 + UP writes `0x3b3 = 1` and leaves `0x3b2 = 0`.
+  - Press 3: off (`FLAG = 0`), luminance values kept. Press 4: saturation
+    page again (`AXIS = 0`), `VALS` reloaded from `0x38d` = 5; DOWN writes
+    `0x38d = 4` and leaves `0x3b1 = -5`.
+  - Screenshots: the saturation page differs from the 0x2519 baseline only by
+    the `S` glyph at `x=30..37, y=32..47`; the luminance page shows `L`; bars
+    and digits are otherwise identical for equal values.
+- Builder-hook output test (`call:CODE_LUM` with a scratch context, 12
+  saturation bytes `+5`):
+  - luminance settings `[+5,-5,+3,0,...]` -> record lightness
+    `[300,180,0,0,0,0,-300,0,0,0,0,0]`; records 0, 1, 6 correspond to
+    sectors 0, 2, 1 as expected;
+  - record `+18` = 0 for all 12; record `+20` =
+    `[225,225,224,232,281,243,225,240,199,232,374,399]`, identical to the
+    stock builder with the same saturation input;
+  - with the stock default vector `0x3b1..0x3bc` and no normalisation yet,
+    all 12 lightness values stay 0;
+  - out-of-range settings 7 / -7 / 6 are clamped to `+5 / -5 / +5`.
+- 45-step exit test: OK, MENU, INFO and S1 exits work from both pages; stock
+  keys behave normally after exit; no OSD errors or CPU faults.
+- 43-step stress test: six button presses cycle cleanly, edits on both pages,
+  5 s idle with the luminance page active, exit clean; no OSD errors or CPU
+  faults.
+- OM-Emu's settings are not persisted with `--nvram off`, so cross-power-cycle
+  storage and the real image effect remain camera tests.
+
+### Camera test plan / remaining caveats
+
+1. Open the editor with the custom button: it should show the saturation page
+   with an `S` glyph. Press the button again: the luminance page with an `L`
+   glyph, all values 0 on a factory-fresh camera (the stock SET3 defaults are
+   neutralised on first open).
+2. Press UP on a channel on the luminance page: live view and the photo should
+   become lighter for that colour; DOWN darker; 0 neutral. Check all 12
+   channels.
+3. Power cycle with non-zero luminance values: they should persist and apply
+   without opening the editor (the builder hook reads `0xf6fa` directly).
+4. Confirm saturation edits on the saturation page still behave as in 0x2519
+   and do not change luminance values.
+5. Known pre-existing cross-link: `patch_color_profile_defaults.py` copies
+   the preset selected by `0x386` into active saturation (`0x38d..0x398`).
+   The selector defaults to 0 (SET1), so SET3 is not copied; if `0x386` were
+   ever set to 3, luminance values would be copied into saturation.
+6. Camera-tested (owner, 2026-12-31): the 0x251a luminance build works
+   perfectly with zero issues.
+
+## 0x251b: full SATURATION / LUMINANCE heading and lower bar layout
+
+Follow-up UI polish on the 0x251a luminance build (owner request):
+
+- The small 7-segment `S` / `L` axis glyph at the top-left is **removed**.
+  The `DIGIT_Y` state and the `CODE_DIGIT` y-base indirection are removed too
+  (`CODE_DIGIT` is back to its fixed `0x12a` y base).
+- A full **`SATURATION`** or **`LUMINANCE`** heading is drawn centred at the
+  top of the panel in a custom 5x7 pixel font:
+  - each font pixel is a 4x4 rectangle, so a glyph is 20x28 px (the 7-segment
+    value digits are 16 px tall: about twice the digit height);
+  - word centre is `x = 360`, top `y = 24`; `SATURATION` spans
+    `x = 242..477, y = 24..51`, `LUMINANCE` spans `x = 254..465, y = 24..51`;
+  - the rectangles are precomputed at build time with vertically merged runs:
+    46 rects for `SATURATION` (368 B at `LABEL_SAT_TAB = 0x612D7A00`) and
+    45 rects for `LUMINANCE` (360 B at `LABEL_LUM_TAB = 0x612D7C00`);
+  - `CODE_LABEL` (`0x612D7800`, 104 B) reads `AXIS`, walks the selected table
+    and calls `gpiDrawOsdRectangle` (`0x60cfb2a3`) with white palette entry
+    `0x38` on layer 2 for each rectangle. `CODE_BARS` calls it once per buffer
+    before the 12 bars.
+- The builder hook and its tables moved from the 0x251a addresses to main-block
+  free space `0x600d7ca8..0x600d8000` (after the defaults stub), because
+  `panorama` uses `0x600d6200..0x600d62d8` in all-mods builds:
+  `CODE_LUM = 0x600D7D00`, `LUM_LUT = 0x600D7DB0`, `LUM_DEFAULT = 0x600D7DD0`.
+- The 12 bars and values are moved lower so the middle of the live view stays
+  clear while editing:
+  - bar track: `y = 0xd0..0x198` (208..408, height 200; was 80..280)
+  - fill bottom: `y = 0x198` (408)
+  - selected underline: `y = 0x19c` (412)
+  - minus sign: `y = 0x1b1` (433)
+  - 7-segment digits: y base `0x1aa` (426..442; was 298..314)
+  - heading stays at `y = 24..51`, so the clear middle band is `y = 52..207`.
+  - Note: the custom asm encoder's `imm8` range check accepts `128..255` even
+    though the CPU sign-extends it, so the `0xd0` track top is assembled as
+    `MOV 0x100,d1; ADD -48,d1` to avoid encoding it as `-48`.
+
+### Build and verification
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN \
+  out/E1399999_cp_251b_labels.BIN --version 0x251b
+```
+
+`out/E1399999.BIN` is a copy. SHA-256:
+`6e9636d58cc9549998d8e48111e2ef7479aa759b5ec2a441ebd8e967453f1154`.
+`builder/mods.json`'s `color_profile` entry was regenerated from this build
+(76 edits, 4732 changed bytes, stock sha256
+`505b60dee4a8e7b1f52c1d14f01a98b7725e92deecc8ef2c1d9aa7fc32f2dcb5`);
+`modcore.build` from the pack reproduces the same file byte for byte.
+
+OM-Emu E139 (`--patch <lab overlay>#lab --nvram off --osd-errors fail
+--cpu-faults strict`):
+
+- Screenshots: `SATURATION` draws at `x=242..477, y=24..51` and `LUMINANCE`
+  at `x=254..465, y=24..51`; no white pixels remain in the old top-left glyph
+  area (`x=30..37, y=32..47`); bars are at `y=208..408` and digits at
+  `y=426..442`.
+- 60-step axis/edit test: passed (Off -> Saturation -> Luminance -> Off,
+  independent writes to `0x38d..0x398` and `0x3b1..0x3bc`, clamps, default
+  vector normalisation, reload on reopen); no OSD errors or CPU faults.
+- 45-step exit test (OK/MENU/INFO/S1): passed with strict CPU faults.
+- 15-step builder-hook test: passed; record `+18 = 0`, stock `+20` saturation
+  deltas unchanged, `+22` from the luminance LUT in the correct records.
+- Camera testing: luminance itself was camera-tested on the 0x251a build
+  (owner: "works perfectly! Luminance works with zero issues"), and the
+  0x251b centered headings and lowered layout were flashed on the camera and
+  confirmed good by the owner (2026-12-31).
+- All-mods build (`--mods all --owner-text "TEST CAMERA"`): builds with all 24
+  mods after the CODE_LUM relocation; sha256
+  `fe9425c58187cd4a50ed66c685df2c5d7ec9fed065d8bef8d7e0c12b4d082f7d`.
+  OM-Emu E139 booted to `SS_COMMON/ID_ST_CA_REQ_DISP` and the Color Profile
+  editor opened, cycled to Luminance, edited saturation and luminance values,
+  and closed cleanly with no OSD errors. The owner flashed this all-mods
+  0x251b test firmware on the camera and confirmed it looks good.
