@@ -1,4 +1,4 @@
-# E-M1 Mark III Mod Builder
+# The E-M1 Mark III Mod Builder App
 
 Build a custom, unofficial firmware bundle for the Olympus **OM-D E-M1 Mark III** camera.
 
