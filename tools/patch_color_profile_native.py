@@ -18,8 +18,10 @@ layer 1 removes the stock live-view HUD while keeping live view on IMG1.
 
 Key input: physical keys are caught in the stock raw-key translator (blob A
 0x608d3783) while the editor is active; UP/DOWN edit the selected value,
-LEFT/RIGHT and the dials select the channel, and OK/MENU/INFO exit.  When the
-editor is closed the translator replays the stock path unchanged.
+LEFT/RIGHT and the dials select the channel, and OK/MENU/INFO or the first
+shutter half-press exit.  When the editor is closed the translator replays the
+stock path unchanged.  The deferred hook refreshes the editor on every GUI
+event while active so display/EVF switches reassert the overlay.
 """
 import hashlib
 import os
@@ -91,6 +93,7 @@ DEFER_CODE = 0x612D6400
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
 BG_VINFO = 0x612D4D1C
+S1_GUARD = 0x612D4D08
 
 # Custom button: repurpose Picture Mode function 284 / action 99
 BUTTON_CODE = 284
@@ -139,7 +142,7 @@ PAL_ARGB = DIM_ARGB + SECTOR_ARGB + (WHITE,)
 # 7-segment table copied from patch_profile_host (our own native UI data).
 SEGS = ((1, 0, 6, 2), (6, 2, 2, 5), (6, 9, 2, 5), (1, 14, 6, 2),
         (0, 9, 2, 5), (0, 2, 2, 5), (1, 7, 6, 2))
-MASKS = (0x3F, 0x06, 0x5B, 0x5F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F)
+MASKS = (0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F)
 SEG_BYTES = b"".join(struct.pack("<4H", *r) for r in SEGS)
 TAB_BYTES = SEG_BYTES + bytes(MASKS)
 
@@ -572,7 +575,7 @@ digit_seg:
     MOV d0,(4,SP)
     MOV 0x78,d0
     MOV d0,(8,SP)
-    MOV 2,d0
+    MOV 1,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV d3,d1
@@ -915,6 +918,9 @@ post_done:
 
     # ---- CODE_DEFER: draw after the GUI state word has been updated --------
     defer_code = asm(("""
+    MOV (0x@FLAG@),d0
+    CMP 0,d0
+    BNE defer_go
     MOV (0x@DRAWARM@),d0
     CMP 0,d0
     BNE defer_go
@@ -981,6 +987,15 @@ defer_skip:
 
     # ---- CODE_XLAT: raw key translator hook (blob A entry 0x608d377e) ----
     xlat_code = asm(("""
+    MOV (0x@S1GUARD@),d1
+    CMP 0,d1
+    BEQ xlat_check_active
+    CMP.W 0x02010100,d0
+    BNE xlat_check_active
+    CLR d1
+    MOV d1,(0x@S1GUARD@)
+    JMP xlat_consume
+xlat_check_active:
     MOV (0x@FLAG@),d1
     CMP 0,d1
     BNE xlat_active
@@ -1031,6 +1046,13 @@ xl8:
     MOV 5,d1
     JMP xlat_act
 xl9:
+    CMP.W 0x02000100,d0
+    BNE xl10
+    MOV 1,d1
+    MOV d1,(0x@S1GUARD@)
+    MOV 5,d1
+    JMP xlat_act
+xl10:
     CMP.W 0x02010005,d0
     BEQ xlat_consume
     CMP.W 0x02010006,d0
@@ -1044,6 +1066,8 @@ xl9:
     CMP.W 0x02010089,d0
     BEQ xlat_consume
     CMP.W 0x02011205,d0
+    BEQ xlat_consume
+    CMP.W 0x02010100,d0
     BEQ xlat_consume
     JMP xlat_stock
 xlat_act:
@@ -1063,7 +1087,7 @@ xlat_stock:
 xlat_scan:
     JMP 0x608d378c
     """.replace("@FLAG@", "%x" % FLAG).replace("@ACTION@", "%x" % ACTION)
-       .replace("@DRAWARM@", "%x" % DRAW_ARM)).splitlines(), XLAT_CODE)
+       .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)).splitlines(), XLAT_CODE)
 
     # ---- write all code/data into blob B ----------------------------------
     blobs = [
@@ -1113,8 +1137,8 @@ xlat_scan:
     # state init
     check(set(gui[g(FLAG):g(FLAG) + 0x40]) == {0xFF}, "native state area is not free")
     for a, v in ((FLAG, 0), (SEL, 0), (SKIP_OK, 0), (PAL_ARM, 0), (DRAW_ARM, 0),
-                  (ACTION, 0), (CLEAR_PENDING, 0), (BG_VINFO, 0), (OSD_MGR, 0),
-                  (NVINFO, 0), (NDEST, 0), (CLEAR_LAYER, 0)):
+                  (ACTION, 0), (CLEAR_PENDING, 0), (BG_VINFO, 0), (S1_GUARD, 0),
+                  (OSD_MGR, 0), (NVINFO, 0), (NDEST, 0), (CLEAR_LAYER, 0)):
         struct.pack_into("<I", gui, g(a), v)
 
     # repack blob B

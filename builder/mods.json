@@ -2078,13 +2078,13 @@
   {
    "id": "color_profile",
    "title": "Color Profile 12-bar editor (custom button, PM 7 / i-Enhance)",
-   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99) toggles the editor over live view; all three OSD layers are cleared each stock OSD flush so no live-view HUD icons show, and the live image stays visible on IMG1. Inactive channels use the dim ARGB palette (alpha 0x20), the selected channel is bright, and values/digits are white. UP/DOWN edit the selected channel, LEFT/RIGHT and the dials select a channel, and the same button or OK/MENU/INFO closes it. No SCP cell or INFO hook; no lifted PEN-F host code.",
-   "camera": "OM-Emu verified (0x2511): Picture Mode picker and stock keys match stock; the custom button stub toggles the 12-bar editor over live view, clears the stock HUD, draws the dim/selected channel colours, UP/DOWN edit 0x38d..0x398, LEFT/RIGHT/dials select channels, values clamp at +/-5, the editor survives the inactivity timeout, and exits clear all OSD buffers and restore stock key handling. Not camera-tested.",
+   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view; all three OSD layers are cleared each flush so no live-view HUD icons show, while the live image stays visible on IMG1. Inactive channels use dim ARGB alpha 0x20, the selected channel is bright, and digits/underline are white. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or a first half-press of the shutter closes it. No SCP cell or INFO hook; no lifted PEN-F host code.",
+   "camera": "OM-Emu verified (0x2512): Picture Mode picker and stock keys match stock; the custom button stub toggles the 12-bar editor over live view, clears the stock HUD, draws dim/selected colours, UP/DOWN edit 0x38d..0x398, LEFT/RIGHT/dials select channels, values clamp at +/-5, the editor survives the inactivity timeout and refreshes while active, digit 3 uses mask 0x4F and digits draw on layer 1, and a first shutter half-press exits. Not camera-tested.",
    "requires": [],
    "conflicts": [
     "picture_mode_button"
    ],
-   "stock_sha256": "02b77bbf50f01571568aaf8726e9e2745104947fe19db13c7dbc6bf9edf0a454",
+   "stock_sha256": "117bc04e642f553030fa2934954a913fe89ccc1cd319656f8bc42e5518b64c41",
    "edits": [
     [
      0,
@@ -2298,13 +2298,13 @@
     ],
     [
      0,
-     "0x612d4d0c",
-     "00000000ffffffff000000000000000000000000f8fea42ce0014204fca4144b2d614208fca41c4b2d61420c000425d002fca01c4d2d61dd6065a2fff05cf8fe5cdf0000"
+     "0x612d4d08",
+     "0000000000000000ffffffff000000000000000000000000f8fea42ce0014204fca4144b2d614208fca41c4b2d61420c000425d002fca01c4d2d61dd6065a2fff05cf8fe5cdf0000"
     ],
     [
      0,
      "0x612d4d60",
-     "f8fef04608fcdc38542d61f1e1f174f04042000042045800a000c905cc6b005804a007c905cc62005900f8ed01c905cc48005804e0e0e0fcdc00542d61f1e1f174f860005908e482f86002fac02a0183f86004f1e3f86006420cf8fea458684204807842088002420c888d9d98ddd664a2fff05cf8fe5c5800f8c4014200580428014204cc92fff8fe10dff010"
+     "f8fef04608fcdc38542d61f1e1f174f04042000042045800a000c905cc6b005804a007c905cc62005900f8ed01c905cc48005804e0e0e0fcdc00542d61f1e1f174f860005908e482f86002fac02a0183f86004f1e3f86006420cf8fea458684204807842088001420c888d9d98ddd664a2fff05cf8fe5c5800f8c4014200580428014204cc92fff8fe10dff010"
     ],
     [
      0,
@@ -2324,7 +2324,7 @@
     [
      0,
      "0x612d5400",
-     "01000000060002000600020002000500060009000200050001000e00060002000000090002000500000002000200050001000700060002003f065b5f666d7d077f6f"
+     "01000000060002000600020002000500060009000200050001000e00060002000000090002000500000002000200050001000700060002003f065b4f666d7d077f6f"
     ],
     [
      0,
@@ -2334,12 +2334,12 @@
     [
      0,
      "0x612d6400",
-     "fca4144d2d61a000c905cc9e0000fc81144d2d61f8fee046044a084e0c431047144b184f1cfca400482d61a000c82bfca438482d61a000c921fcdcc04a2d61fcdd40482d6180608519ddef4aa2ff00008001fc8138482d61fca4104b2d61a000c837f8fef82ce0014204fca0104b2d61000425d002dd4e4aa2ff000000dda454a2ffa05cfca8a4c2e861fae80200fc82a4c2e861f8fe0859045a085b0c5c105d145e185f1cf8fe20fca4e0bee861dcd0f5a0"
+     "fca400482d61a000c90ffca4144d2d61a000c905cc9e0000fc81144d2d61f8fee046044a084e0c431047144b184f1cfca400482d61a000c82bfca438482d61a000c921fcdcc04a2d61fcdd40482d6180608519dde54aa2ff00008001fc8138482d61fca4104b2d61a000c837f8fef82ce0014204fca0104b2d61000425d002dd444aa2ff000000dd9a54a2ffa05cfca8a4c2e861fae80200fc82a4c2e861f8fe0859045a085b0c5c105d145e185f1cf8fe20fca4e0bee861dcc6f5a0"
     ],
     [
      0,
      "0x612d6600",
-     "fca500482d61a500c905ccc500fcc805000002c9078503cca600fcc806000002c9078504cc9900fcc807000002c9078501cc8c00fcc808000002c9078502cc7f00fcc802190302c9078502cc7200fcc803190302c9078501cc6500fcc804000002c9078505cc5800fcc889000002c9078505cc4b00fcc805120002c9078505cc3e00fcc805000102c843fcc806000102c83bfcc807000102c833fcc808000102c82bfcc804000102c823fcc889000102c81bfcc805120102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dca1d35fffdcb2d05f"
+     "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cceb00fca500482d61a500c905cce200fcc805000002c9078503ccc300fcc806000002c9078504ccb600fcc807000002c9078501cca900fcc808000002c9078502cc9c00fcc802190302c9078502cc8f00fcc803190302c9078501cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dc68d35fffdc79d05f"
     ],
     [
      0,

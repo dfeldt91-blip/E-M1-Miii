@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510/0x2511: Color Profile editor on a custom button over live view
+## 0x2510-0x2512: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3106,7 +3106,8 @@ Drawing:
   `DIM_ARGB` (alpha `0x20`), the selected channel uses the bright `SECTOR_ARGB`,
   and the underline/7-segment digits use white entry `0x78`. No `GPISetPalette`
   call is made from the button or key context, and the stock update driver
-  `0x60cfae82` is not called from the entry/key context.
+  `0x60cfae82` is not called from the entry/key context. The palette upload
+  runs in the deferred GUI hook before the stock flush.
 
 Input while the editor is active:
 
@@ -3129,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2511
+  --version 0x2512
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2511_editor_fix.BIN`), version `0x2511`, sha256
-`bac91123be9da0b6a1ce5995c7cd0825c9e86b9cbb7319b4835f82fe464d36bb` (two builds
+`out/E1399999_cp_2512_editor_fix.BIN`), version `0x2512`, sha256
+`f1e1265c5b243d70d44e2b97c1218cb807e6ce9061e52673eed620d781f08c2c` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(52 edits, 3213 changed bytes).
+(52 edits, 3284 changed bytes).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3159,5 +3160,16 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
   and shutter speed showing, flicker on edit, remnants on exit) and addresses
   each of those: palette upload, clearing all OSD layers/buffers, drawing both
   layer-1 buffers, and full clear on exit.
+- 0x2512 fixes the follow-up camera report:
+  - the digit flicker: `CODE_DIGIT` drew its segments with layer argument `2`
+    while using a layer-1 vinfo; it now passes layer `1`;
+  - the digit `3` mask: `MASKS[3]` was `0x5F` (adding segment E, making it look
+    like a backwards 6); it is now the standard `0x4F`;
+  - EVF -> TFT switch losing the bars: `DEFER_CODE` now refreshes the editor on
+    every GUI event while `FLAG` is active, not only on edit/open events, so a
+    display switch reasserts the overlay;
+  - first shutter half-press exit: the raw translator hook maps raw S1 press
+    `0x02000100` to exit and swallows the matching release
+    `0x02010100` with `S1_GUARD` (`0x612d4d08`).
 
 Not camera-tested.
