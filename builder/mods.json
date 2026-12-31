@@ -2078,14 +2078,19 @@
   {
    "id": "color_profile",
    "title": "Color Profile 12-bar editor (custom button, PM 7 / i-Enhance)",
-   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view; the editor is drawn on GUI layer 2 / OSD1 while OSD2 and OSD3 (the live-view HUD) are masked in VSC DMA7, so the stock HUD is hidden without destroying it and returns immediately on close. Inactive channels use dim ARGB alpha 0x20, selected channel bright, digits/underline white. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it. No SCP cell or INFO hook; no lifted PEN-F host code.",
-   "camera": "OM-Emu verified (0x2513): Picture Mode picker and stock keys match stock; custom button stub toggles editor, VSC DMA7 masks OSD2/OSD3 to 0x4 while active and restores 0x7 on close, layer 2 draws dim/selected bars and correct digit 3, layer 1 HUD buffers are preserved, UP/DOWN edit 0x38d..0x398, display-switch raw events request redraw, and S1 half-press exits. Not camera-tested.",
+   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel saturation editor from settings 0x38d..0x398. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) toggles the editor over live view. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; OSD2/OSD3 are hidden by masking the firmware VSC DMA7 writer while active, so the stock HUD is preserved and returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks from the deferred GUI hook, so inactive channels are dim (alpha 0x20), the selected channel is bright, and digits/underline are white with no palette-bank flicker. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it.",
+   "camera": "OM-Emu verified (0x2514): Picture Mode picker and stock keys match stock; custom button toggles editor, VSC DMA7 writer hook keeps OSD2/OSD3 masked to 0x4 while active and restores 0x7 on close, both VSC palette banks hold the channel palette, layer 2 draws dim/selected bars and correct digits (3 mask 0x4F, layer 1->2 fixed), layer 1 HUD buffers are preserved and restored on close, display-switch raw events request redraw, and S1 half-press exits. Not camera-tested.",
    "requires": [],
    "conflicts": [
     "picture_mode_button"
    ],
-   "stock_sha256": "02b77bbf50f01571568aaf8726e9e2745104947fe19db13c7dbc6bf9edf0a454",
+   "stock_sha256": "1c0bc4585901c97a463c5dc3440fb41f34e34ff0bc0a2b0f239bf7c81d8ef77d",
    "edits": [
+    [
+     0,
+     "0x6004399d",
+     "dc63342901cbcbcb"
+    ],
     [
      0,
      "0x6005fc0a",
@@ -2334,7 +2339,7 @@
     [
      0,
      "0x612d6400",
-     "fca4144d2d61a000c905cccf0000fc81144d2d61f8fee046044a084e0c431047144b184f1cfca400482d61a000c82bfca438482d61a000c921fcdcc04a2d61fcdd40482d6180208519ddef4aa2ff00008001fc8138482d61fca4104b2d61a000c868f8fef82ce0014204fca0104b2d61000425d002dd4e4aa2ff000000dda454a2ffa05cfca8a4c2e861fae80200fc82a4c2e861fca400482d61a000c915fca43000009c8503f214fc813000009ccc1700fca43000009cfccdfcfffffff204fc813000009cf8fe0859045a085b0c5c105d145e185f1cf8fe20fca4e0bee861dc9ff5a0"
+     "fca4144d2d61a000c905ccc80000fc81144d2d61f8fee046044a084e0c431047144b184f1cfca4104b2d61a000c905cc9200f8fef82ce0014204fca0104b2d61000425d002dd7e4aa2ff0000fca400482d61a000c842fcdc00702d61fcdd8008009cfcde800a009c8a197061622004210422042affc9f500dda954a2ffa05cfca43000009cfccdfcfffffff204fc813000009ccc1b0000dd8a54a2ffa05cfca43000009c8503f214fc813000009cfca8a4c2e861fae80200fc82a4c2e861f8fe0859045a085b0c5c105d145e185f1cf8fe20fca4e0bee861dca6f5a0"
     ],
     [
      0,
@@ -2345,6 +2350,16 @@
      0,
      "0x612d6a00",
      "f8fed8fca504482d61460400420cfca2184b2d61580ca00cc905cc1001580ce0e0fcdd08482d61f1d5e4f1e0704210580c8538f244281e421482580c282059045b0ca7c904280c4218f1e3f8fea48064e042044f088002420c8828158550950298dd4248a2fff05cf8fe5c58102805a000c20300a00ac704800a8514f244f1e3a000c905cc27002f1801f1dcf103f8fea44f04587442088002420c58708d952c98dd0248a2fff05cf8fe5c5804590ca1c9245a14f8fea480034204803842088002420c882d1c01952c98ddd947a2fff05cf8fe5c58105914a000c22c862a164a18290e86f8fea480024204803842088002420c882d3101950698dda947a2fff05cf8fe5cca06291246185810a000c20604f10184a009c70480095918cd44e2f010580c2801420cccedfef8fe28df0000"
+    ],
+    [
+     0,
+     "0x612d6e00",
+     "fca600482d61aa00c81182aa00c90c86fccffcfffffff20e898357fcdcc8686da2dc84cbd6fe"
+    ],
+    [
+     0,
+     "0x612d7000",
+     "e1009404972ac904713fe4044c54ff0469d4ea0443e9ab041dff6b0468d53504b2ab0004a46b0a04952b1504bb155504e100941f972ac91f713fe41f4c54ff1f69d4ea1f43e9ab1f1dff6b1f68d5351fb2ab001fa46b0a1f952b151fbb15551fff80801f"
     ]
    ]
   }

@@ -90,6 +90,10 @@ KEY_TMP = 0x612D4D10
 CLEAR_PENDING = 0x612D4D18
 DRAW_ARM = 0x612D4D14
 DEFER_CODE = 0x612D6400
+DMA_WRITE_HOOK = 0x6004399D
+DMA_WRITE_STOCK = bytes.fromhex("8357fcdcc8686da2")
+DMA_STUB = 0x612D6E00
+VSC_PAL = 0x612D7000
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
 BG_VINFO = 0x612D4D1C
@@ -138,6 +142,22 @@ WHITE = 0xFFFFFFFF
 PAL_FIRST = 0x20
 PAL_COUNT = 25
 PAL_ARGB = DIM_ARGB + SECTOR_ARGB + (WHITE,)
+
+
+def _vsc_colour(r, g, b, a):
+    """AARRGGBB -> VSC palette word (tra << 24 | Cr << 16 | Cb << 8 | Y)."""
+    y = (19595 * r + 38470 * g + 7471 * b) >> 16
+    cb = ((-11056 * r - 21712 * g + 32768 * b) >> 16) + 128
+    cr = ((32768 * r - 27440 * g - 5328 * b) >> 16) + 128
+    return ((a >> 3) << 24) | ((cr & 0xFF) << 16) | ((cb & 0xFF) << 8) | (y & 0xFF)
+
+
+VSC_PAL_WORDS = tuple(
+    _vsc_colour(r, g, b, a)
+    for a, (r, g, b) in ([(0x20, c) for c in SECTOR_RGB]
+                          + [(0xFF, c) for c in SECTOR_RGB]
+                          + [(0xFF, (255, 255, 255))])
+)
 
 # 7-segment table copied from patch_profile_host (our own native UI data).
 SEGS = ((1, 0, 6, 2), (6, 2, 2, 5), (6, 9, 2, 5), (1, 14, 6, 2),
@@ -230,6 +250,14 @@ button_done:
     m[BUTTON_STR - BASE:BUTTON_STR - BASE + len(BUTTON_LABEL)] = BUTTON_LABEL
     print("  button toggle stub %#x (%d B), code 284 / action 99, label %r"
           % (BUTTON_STUB, len(toggle_code), BUTTON_LABEL[:-1].decode()))
+
+    # ---- VSC DMA7 writer hook: keep OSD2/OSD3 hidden while editor is active ----
+    check(bytes(m[DMA_WRITE_HOOK - BASE:DMA_WRITE_HOOK - BASE + len(DMA_WRITE_STOCK)]) == DMA_WRITE_STOCK,
+          "VSC DMA writer hook site differs from stock")
+    dma_jmp = asm(["JMP 0x%x" % DMA_STUB], DMA_WRITE_HOOK)
+    check(len(dma_jmp) == 5, "DMA writer hook jump is not 5 bytes")
+    m[DMA_WRITE_HOOK - BASE:DMA_WRITE_HOOK - BASE + 5] = dma_jmp
+    m[DMA_WRITE_HOOK - BASE + 5:DMA_WRITE_HOOK - BASE + len(DMA_WRITE_STOCK)] = b"\xcb" * (len(DMA_WRITE_STOCK) - 5)
 
     # ---- raw key translator hook in blob A (0x608d377e) -------------------
     acsz = struct.unpack_from("<I", m, BLOB_A_OFF + 16)[0]
@@ -941,23 +969,11 @@ defer_go:
     MOV a1,(20,SP)
     MOV a2,(24,SP)
     MOV a3,(28,SP)
-    MOV (0x@FLAG@),d0
-    CMP 0,d0
-    BEQ defer_no_pal
-    MOV (0x@PALDONE@),d0
-    CMP 0,d0
-    BNE defer_no_pal
-    MOV 0x@PALOBJ@,a0
-    MOV 0x@ARGB@,a1
-    MOV 0x@PALFIRST@,d0
-    MOV @PALCOUNT@,d1
-    CALL 0x60cfaf38,[],0
-    MOV 1,d0
-    MOV d0,(0x@PALDONE@)
-defer_no_pal:
     MOV (0x@OSDMGR@),d0
     CMP 0,d0
-    BEQ defer_restore
+    BNE defer_do_osd
+    JMP defer_restore
+defer_do_osd:
     ADD -8,SP
     MOV 0x1e0,d0
     MOV d0,(4,SP)
@@ -966,25 +982,40 @@ defer_no_pal:
     CLR d1
     MOV 0x2d0,a1
     CALL 0x60cfaec3,[],0
-    CLR d0
-    CALL 0x60cfb921,[d2,a2],92
-    MOVBU (0x61e8c2a4),d0
-    XOR 2,d0
-    MOVBU d0,(0x61e8c2a4)
     MOV (0x@FLAG@),d0
     CMP 0,d0
-    BNE defer_mask_osd
-    MOV (0x9C000030),d0
-    MOV 3,d1
-    OR d1,d0
-    MOV d0,(0x9C000030)
-    JMP defer_vsc_done
-defer_mask_osd:
+    BEQ defer_closed_draw
+    MOV 0x@PALTAB@,a0
+    MOV 0x9C000880,a1
+    MOV 0x9C000A80,a2
+    MOV 25,d2
+defer_pal_loop:
+    MOV (a0),d0
+    MOV d0,(a1)
+    MOV d0,(a2)
+    ADD 4,a0
+    ADD 4,a1
+    ADD 4,a2
+    ADD -1,d2
+    BNE defer_pal_loop
+    CLR d0
+    CALL 0x60cfb921,[d2,a2],92
     MOV (0x9C000030),d0
     MOV 0xfffffffc,d1
     AND d1,d0
     MOV d0,(0x9C000030)
-defer_vsc_done:
+    JMP defer_toggle_index
+defer_closed_draw:
+    CLR d0
+    CALL 0x60cfb921,[d2,a2],92
+    MOV (0x9C000030),d0
+    MOV 3,d1
+    OR d1,d0
+    MOV d0,(0x9C000030)
+defer_toggle_index:
+    MOVBU (0x61e8c2a4),d0
+    XOR 2,d0
+    MOVBU d0,(0x61e8c2a4)
     ADD 8,SP
 defer_restore:
     MOV (4,SP),d1
@@ -1001,8 +1032,7 @@ defer_skip:
     """.replace("@DRAWARM@", "%x" % DRAW_ARM)
        .replace("@FLAG@", "%x" % FLAG).replace("@PALDONE@", "%x" % SKIP_OK)
        .replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
-       .replace("@PALOBJ@", "%x" % PALOBJ).replace("@ARGB@", "%x" % ARGB)
-       .replace("@PALFIRST@", "%x" % PAL_FIRST).replace("@PALCOUNT@", "%d" % PAL_COUNT)
+       .replace("@PALTAB@", "%x" % VSC_PAL)
        .replace("@OSDMGR@", "%x" % OSD_MGR)).splitlines(), DEFER_CODE)
 
     # ---- CODE_XLAT: raw key translator hook (blob A entry 0x608d377e) ----
@@ -1125,6 +1155,25 @@ xlat_scan:
     """.replace("@FLAG@", "%x" % FLAG).replace("@ACTION@", "%x" % ACTION)
        .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)).splitlines(), XLAT_CODE)
 
+    # ---- CODE_DMA: wrapper around the VSC DMA enable writer ------------------
+    dma_code = asm(("""
+    MOV (0x@FLAG@),d2
+    CMP 0,d2
+    BEQ dma_stock
+    MOV d0,d2
+    CMP 0,d2
+    BNE dma_stock
+    MOV d1,d2
+    MOV 0xfffffffc,d3
+    AND d3,d2
+    MOV d2,d1
+dma_stock:
+    MOV d0,d3
+    ASL2 d3
+    MOV 0xA26D68C8,a0
+    JMP 0x600439A5
+    """.replace("@FLAG@", "%x" % FLAG)).splitlines(), DMA_STUB)
+
     # ---- write all code/data into blob B ----------------------------------
     blobs = [
         ("CODE_OSD", CODE_OSD, osd_code),
@@ -1137,6 +1186,7 @@ xlat_scan:
         ("CODE_POST", CODE_POST, post_code),
         ("CODE_DEFER", DEFER_CODE, defer_code),
         ("CODE_XLAT", XLAT_CODE, xlat_code),
+        ("CODE_DMA", DMA_STUB, dma_code),
     ]
     for name, addr, data in blobs:
         check(set(gui[g(addr):g(addr) + len(data)]) == {0xFF},
@@ -1147,6 +1197,10 @@ xlat_scan:
     check(set(gui[g(DIGIT_TABLE):g(DIGIT_TABLE) + len(TAB_BYTES)]) == {0xFF},
           "digit table area is not free")
     gui[g(DIGIT_TABLE):g(DIGIT_TABLE) + len(TAB_BYTES)] = TAB_BYTES
+    pal_bytes = b"".join(struct.pack("<I", w) for w in VSC_PAL_WORDS)
+    check(set(gui[g(VSC_PAL):g(VSC_PAL) + len(pal_bytes)]) == {0xFF},
+          "VSC palette table area is not free")
+    gui[g(VSC_PAL):g(VSC_PAL) + len(pal_bytes)] = pal_bytes
 
     # ---- hook stock sites -------------------------------------------------
     for name, site, stock, target in (

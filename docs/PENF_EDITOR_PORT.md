@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2513: Color Profile editor on a custom button over live view
+## 0x2510-0x2514: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3130,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2513
+  --version 0x2514
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2513_editor_fix.BIN`), version `0x2513`, sha256
-`5fcdcf56e0163fcbd859b88763cbeb718b72fc2df78cbeeba3f4a2a95ce555ba` (two builds
+`out/E1399999_cp_2514_editor_fix.BIN`), version `0x2514`, sha256
+`9483bcd7cdd83df057116bfb71792fbedb693e5f9c82aed1a1054d541dc943e6` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(52 edits, 3213 changed bytes).
+(55 edits, 3352 changed bytes).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3190,5 +3190,22 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
     overlay.
   - Digits and underline use white entry `0x38`; the bad `3` mask and digit
     layer fix from 0x2512 are kept.
+- 0x2514 fixes the camera report after 0x2513 (all HUD icons showing in the
+  editor, more flicker, and wrong colours on the first frame until a key):
+  - **HUD hiding.** `DMA7` was being rewritten by the stock display code
+    after our write, so the mask did not persist on the camera.  The stock DMA
+    enable writer at `0x6004399d` is now wrapped: while the editor is active it
+    clears bits 0/1 (OSD2/OSD3) of the value before replaying the stock write,
+    so every firmware write keeps the HUD planes hidden.  On close the bits are
+    restored and the untouched HUD buffers display again.
+  - **Palette bank flicker / wrong initial colours.** `GPISetPalette` only
+    filled one of the two VSC palette banks; each `gpiUpdateDisplay` flipped to
+    the other bank (still stock colours), which caused the wrong first frame
+    and the frequent flicker.  The 25 channel colours are now converted to VSC
+    words (`tra<<24|Cr<<16|Cb<<8|Y`) at build time and written directly to
+    **both** banks (`0x9c000880` and `0x9c000a80`, i.e. OSD1 entries
+    `0x20..0x38`) on every editor draw.  `GPISetPalette` is no longer called.
+  - This also removes the palette-bank race that made the editor flicker after
+    the EVF/TFT switch.
 
 Not camera-tested.
