@@ -32,6 +32,7 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## This app includes:
 
+- **Color Profile:** The Color Profile mod repurposes I-Enhanced as Color Profile and adds a custom button to enter the 12 channel saturation editor.
 - **Highlight/Shadow/Midtones:** can be saved per Picture Profile and ART Filter (if it reboots for Diorama, disable Diorama I/II in the Picture Mode Settings on Page D1)
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
@@ -53,11 +54,14 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## BUGS​
 
-The Diorama I/II bug should be fixed now. If the camera reboots when you pass Diorama I/II in the picture profile menu on the SCP then disable it on Page D1 in the settings by unchecking Diorama I/II.
+1. The Diorama I/II bug should be fixed now. If the camera reboots when you pass Diorama I/II in the picture profile menu on the SCP then disable it on Page D1 in the settings by unchecking Diorama I/II.
+
+2. The Color Profile editor has a slight flicker. Plugging a USB in to the computer while the editor is open causes the editor to remain on screen until unplugged. The main menu labels still say I-Enhanced. The SCP label says Faded Matte. The I-Enhanced Effect cell will be repurposed as a Color Profile 1/2/3 switch, so only one Color Profile is active currently.
 
 ## Working on
 
-- **HSL Color Profile** - The Color Profile editor draws 12 full-width channel-coloured bars with the signed value under each bar; inactive channels are dim/transparent and the selected channel is bright with a white underline. A custom button (the repurposed Picture Mode button function) toggles it over live view, hiding the live-view HUD while keeping the live image; UP/DOWN edit the selected channel, LEFT/RIGHT and the dials select a channel, and the same button or OK/MENU/INFO closes it. Build `out/E1399999_cp_2518_editor_fix.BIN` (also `out/E1399999.BIN`, version `0x2518`). Raw arrow/dial input is caught in the stock key translator, drawing is deferred to the end of the GUI event through the stock OSD flush, and the channel palette is written directly into both VSC palette banks and refreshed on every active OSD flush and GUI event while active. The same button or a first shutter half-press closes it. Camera testing is pending. Hue shifting and luminance control are the next HSL step.
+- **Color Profile Luminance Control**
+- **Monochrome Profile**
 
 ## Credits
 
