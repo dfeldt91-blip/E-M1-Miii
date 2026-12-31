@@ -135,7 +135,7 @@ SECTOR_ARGB = tuple((0xFF << 24) | (r << 16) | (g << 8) | b
 DIM_ARGB = tuple((0x20 << 24) | (r << 16) | (g << 8) | b
                   for r, g, b in SECTOR_RGB)
 WHITE = 0xFFFFFFFF
-PAL_FIRST = 0x60
+PAL_FIRST = 0x20
 PAL_COUNT = 25
 PAL_ARGB = DIM_ARGB + SECTOR_ARGB + (WHITE,)
 
@@ -282,7 +282,7 @@ button_done:
     check(set(gui[g(ARGB):g(ARGB) + 4 * PAL_COUNT]) == {0xFF}, "palette ARGB area not free")
     gui[g(ARGB):g(ARGB) + 4 * PAL_COUNT] = b"".join(struct.pack("<I", c) for c in PAL_ARGB)
     check(set(gui[g(PALOBJ):g(PALOBJ) + 0x50]) == {0xFF}, "palette object area not free")
-    pal_block = b"\x00" * 0x48 + struct.pack("<IH", PALOBJ + 0x4C, 1)
+    pal_block = b"\x00" * 0x48 + struct.pack("<IH", PALOBJ + 0x4C, 2)
     gui[g(PALOBJ):g(PALOBJ) + len(pal_block)] = pal_block
 
     # ---- digit table ------------------------------------------------------
@@ -291,7 +291,7 @@ button_done:
 
     # ---- CODE_OSD ----------------------------------------------------------
     clear_lines = []
-    for base, layer in ((0x621F009C, 2), (0x621F00DC, 0), (0x621F011C, 1)):
+    for base, layer in ((0x621F009C, 2),):
         for k in range(4):
             vinfo = base + 16 * k
             clear_lines += [
@@ -328,14 +328,22 @@ osd_start_clear:
     MOV (0x@FLAG@),d0
     CMP 0,d0
     BNE osd_draw
+    MOV (0x9C000030),d0
+    MOV 3,d1
+    OR d1,d0
+    MOV d0,(0x9C000030)
     JMP osd_restore
 osd_draw:
-    MOV 0x621F011C,d0
+    MOV 0x621F009C,d0
     MOV d0,(0x@NDEST@)
     CALL 0x@CODEBARS@,[],0
-    MOV 0x621F013C,d0
+    MOV 0x621F00BC,d0
     MOV d0,(0x@NDEST@)
     CALL 0x@CODEBARS@,[],0
+    MOV (0x9C000030),d0
+    MOV 0xfffffffc,d1
+    AND d1,d0
+    MOV d0,(0x9C000030)
 osd_restore:
     MOV (4,SP),d2
     MOV (8,SP),d3
@@ -397,7 +405,7 @@ bars_not_done:
     MOV d0,(20,SP)
     MOV d0,d2
     MOV (12,SP),d0
-    ADD 0x60,d0
+    ADD 0x20,d0
     MOV (4,SP),d1
     MOV (12,SP),d3
     CMP d1,d3
@@ -411,7 +419,7 @@ bars_col_ok:
     ADD d0,d0
     MOV d0,(4,SP)
     MOV a3,(8,SP)
-    MOV 1,d0
+    MOV 2,d0
     MOV d0,(12,SP)
     MOV d2,d0
     ADD 21,d0
@@ -444,7 +452,7 @@ bars_fill:
     MOV a3,(4,SP)
     MOV (116,SP),d0
     MOV d0,(8,SP)
-    MOV 1,d0
+    MOV 2,d0
     MOV d0,(12,SP)
     MOV (112,SP),d0
     MOV d3,d1
@@ -461,9 +469,9 @@ bars_after_fill:
     ADD -92,SP
     MOV 3,d0
     MOV d0,(4,SP)
-    MOV 0x78,d0
+    MOV 0x38,d0
     MOV d0,(8,SP)
-    MOV 1,d0
+    MOV 2,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV 0x11c,d1
@@ -484,9 +492,9 @@ bars_digit:
     ADD -92,SP
     MOV 2,d0
     MOV d0,(4,SP)
-    MOV 0x78,d0
+    MOV 0x38,d0
     MOV d0,(8,SP)
-    MOV 1,d0
+    MOV 2,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV 0x131,d1
@@ -573,9 +581,9 @@ digit_seg:
     ADD -92,SP
     MOV (104,SP),d0
     MOV d0,(4,SP)
-    MOV 0x78,d0
+    MOV 0x38,d0
     MOV d0,(8,SP)
-    MOV 1,d0
+    MOV 2,d0
     MOV d0,(12,SP)
     MOV d2,d0
     MOV d3,d1
@@ -918,9 +926,6 @@ post_done:
 
     # ---- CODE_DEFER: draw after the GUI state word has been updated --------
     defer_code = asm(("""
-    MOV (0x@FLAG@),d0
-    CMP 0,d0
-    BNE defer_go
     MOV (0x@DRAWARM@),d0
     CMP 0,d0
     BNE defer_go
@@ -966,6 +971,20 @@ defer_no_pal:
     MOVBU (0x61e8c2a4),d0
     XOR 2,d0
     MOVBU d0,(0x61e8c2a4)
+    MOV (0x@FLAG@),d0
+    CMP 0,d0
+    BNE defer_mask_osd
+    MOV (0x9C000030),d0
+    MOV 3,d1
+    OR d1,d0
+    MOV d0,(0x9C000030)
+    JMP defer_vsc_done
+defer_mask_osd:
+    MOV (0x9C000030),d0
+    MOV 0xfffffffc,d1
+    AND d1,d0
+    MOV d0,(0x9C000030)
+defer_vsc_done:
     ADD 8,SP
 defer_restore:
     MOV (4,SP),d1
@@ -981,6 +1000,7 @@ defer_skip:
     JMP 0x60ce5a7e
     """.replace("@DRAWARM@", "%x" % DRAW_ARM)
        .replace("@FLAG@", "%x" % FLAG).replace("@PALDONE@", "%x" % SKIP_OK)
+       .replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
        .replace("@PALOBJ@", "%x" % PALOBJ).replace("@ARGB@", "%x" % ARGB)
        .replace("@PALFIRST@", "%x" % PAL_FIRST).replace("@PALCOUNT@", "%d" % PAL_COUNT)
        .replace("@OSDMGR@", "%x" % OSD_MGR)).splitlines(), DEFER_CODE)
@@ -1001,6 +1021,22 @@ xlat_check_active:
     BNE xlat_active
     JMP xlat_stock
 xlat_active:
+    CMP.W 0x02001707,d0
+    BEQ xlat_redraw
+    CMP.W 0x0200170b,d0
+    BEQ xlat_redraw
+    CMP.W 0x0200170f,d0
+    BEQ xlat_redraw
+    CMP.W 0x02022301,d0
+    BEQ xlat_redraw
+    CMP.W 0x02021710,d0
+    BEQ xlat_redraw
+    JMP xlat_keys
+xlat_redraw:
+    MOV 1,d1
+    MOV d1,(0x@DRAWARM@)
+    JMP xlat_stock
+xlat_keys:
     CMP.W 0x02000005,d0
     BNE xl1
     MOV 3,d1

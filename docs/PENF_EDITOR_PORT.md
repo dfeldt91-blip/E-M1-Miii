@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2512: Color Profile editor on a custom button over live view
+## 0x2510-0x2513: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3130,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2512
+  --version 0x2513
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2512_editor_fix.BIN`), version `0x2512`, sha256
-`f1e1265c5b243d70d44e2b97c1218cb807e6ce9061e52673eed620d781f08c2c` (two builds
+`out/E1399999_cp_2513_editor_fix.BIN`), version `0x2513`, sha256
+`5fcdcf56e0163fcbd859b88763cbeb718b72fc2df78cbeeba3f4a2a95ce555ba` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(52 edits, 3284 changed bytes).
+(52 edits, 3213 changed bytes).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3171,5 +3171,24 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
   - first shutter half-press exit: the raw translator hook maps raw S1 press
     `0x02000100` to exit and swallows the matching release
     `0x02010100` with `S1_GUARD` (`0x612d4d08`).
+- 0x2513 fixes the camera report after 0x2512 (whole editor flicker, and the
+  left/right live-view HUD regions missing on exit):
+  - The bars now draw on **GUI layer 2 / OSD1**, using layer-2 buffers
+    `0x621f009c` and `0x621f00bc`, the 25-entry palette at `0x20..0x38`
+    (inactive `DIM_ARGB` alpha `0x20`, selected bright, white `0x38`) and layer
+    argument `2` on every bar/underline/digit rectangle.
+  - The live-view HUD is hidden by masking VSC `DMA7` (`0x9c000030`): stock
+    `0x7` has OSD1+OSD2+OSD3; while active the low two bits (OSD2/OSD3, the
+    stock HUD layers) are cleared (`0x4` = OSD1 only). OSD2/OSD3 buffers are
+    never cleared or overwritten, so the HUD returns as soon as the bits are
+    restored (`OR 3`) on close. This fixes the missing left/right HUD regions
+    that previously stayed gone until a full menu redraw.
+  - `DEFER_CODE` draws only when `DRAW_ARM` is set, rather than on every GUI
+    event (0x2512's continuous refresh caused the editor flicker). Display
+    switch raw events (`0x02001707`, `0x0200170b`, `0x0200170f`, `0x02022301`,
+    `0x02021710`) set `DRAW_ARM` so an EVF/TFT switch still reasserts the
+    overlay.
+  - Digits and underline use white entry `0x38`; the bad `3` mask and digit
+    layer fix from 0x2512 are kept.
 
 Not camera-tested.
