@@ -1036,6 +1036,8 @@ post_left:
     MOV (0x@SEL@),d0
     CMP 0,d0
     BNE post_left_dec
+    MOV 11,d0
+    MOV d0,(0x@SEL@)
     JMP post_repaint
 post_left_dec:
     ADD -1,d0
@@ -1045,6 +1047,8 @@ post_right:
     MOV (0x@SEL@),d0
     CMP 11,d0
     BNE post_right_inc
+    CLR d0
+    MOV d0,(0x@SEL@)
     JMP post_repaint
 post_right_inc:
     ADD 1,d0

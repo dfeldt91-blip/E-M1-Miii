@@ -1937,7 +1937,7 @@
    "camera": "OM-Emu verified (0x251b): Picture Mode picker and stock keys match stock; custom button cycles Off -> Saturation -> Luminance -> Off, saturation reads/writes 0x38d..0x398 and luminance reads 0x3b1..0x3bc independently, first luminance open normalises the stock 4/3 default vector to zeros, the centered SATURATION/LUMINANCE headings and lowered bar/value layout draw with no OSD errors, the builder hook leaves hue +18 = 0 and the stock saturation delta at +20 unchanged while writing +22 from the luminance LUT in the correct record for every sector, the stock default vector stays neutral and out-of-range values clamp, and OK/MENU/INFO/S1 exits plus stock keys pass. Camera-tested (owner, 2026-12-31, 0x251a luminance build): luminance works with zero issues. Camera-tested (owner, 2026-12-31, 0x251b all-mods build): flashed and looks good on camera. Deterministic build.",
    "requires": [],
    "conflicts": [],
-   "stock_sha256": "505b60dee4a8e7b1f52c1d14f01a98b7725e92deecc8ef2c1d9aa7fc32f2dcb5",
+   "stock_sha256": "4a9a97a61ac8f64a4ca1c7cb6c998688e7b3546cdd1c206f5bc61320fa323138",
    "edits": [
     [
      0,
@@ -2262,7 +2262,7 @@
     [
      0,
      "0x612d6000",
-     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cc9501fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cc7301fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd100a002c905cce200a003c905ccf300a004c905ccf000cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc1901fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5500fcc90a900000c905cc6200fcc904900000c905cc6f00fcc906900000c905cc6800fcc932900000c905cc5900fcc931900000c905cc5200cca50000fc8100482d618001fc81184d2d61fc81144d2d61cc8d00fca404482d61a000c905cc780028fffc8104482d61cc6d00fca404482d61a00bc905cc60002801fc8104482d61cc55008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb60fca704482d61fca5a4482d61a500c808fac3b103ca06fac38d038e8188f8fefcddb746fffec010f8fe048001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc74f8a0"
+     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cca401fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cc8201fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd100a002c905ccea00a003c905cc0201a004c905ccff00cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc2801fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5500fcc90a900000c905cc6a00fcc904900000c905cc7e00fcc906900000c905cc7700fcc932900000c905cc6800fcc931900000c905cc6100ccb40000fc8100482d618001fc81184d2d61fc81144d2d61cc9c00fca404482d61a000c90d800bfc8104482d61cc7f0028fffc8104482d61cc7400fca404482d61a00bc90c00fc8104482d61cc60002801fc8104482d61cc55008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb60fca704482d61fca5a4482d61a500c808fac3b103ca06fac38d038e8188f8fefcdda846fffec010f8fe048001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc65f8a0"
     ],
     [
      0,

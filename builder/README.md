@@ -99,7 +99,7 @@ The download and your settings are kept in `~/.em1iii-mod-builder/`.
 | `underwater_mono` | Underwater picture mode in black and white; tint setting | worked (1.6, 1.674) |
 | `menu_colour` | Menu Highlight Color (yellow stock, or green/blue/red/purple/cyan/pink) | experimental: not camera-tested |
 | `lv_overlay_alpha` | Live View Overlay Transparency (25/50/75 % opacity) | experimental: not camera-tested |
-| `color_profile` | Color Profile 12-bar editor (PM 7/i-Enhance repurposed): custom button cycles Off/Saturation/Luminance/Off over live view with the live-view HUD hidden; full SATURATION/LUMINANCE heading at the top and bars/values in the lower part of the screen; luminance uses settings 0x3b1..0x3bc and a hook after the Color Profile colour builder; native Color Profile defaults | OM-Emu verified (`0x251b`); camera-tested (owner, 2026-12-31: `0x251a` luminance and `0x251b` headings/layout) |
+| `color_profile` | Color Profile 12-bar editor (PM 7/i-Enhance repurposed): custom button cycles Off/Saturation/Luminance/Off over live view with the live-view HUD hidden; full SATURATION/LUMINANCE heading at the top and bars/values in the lower part of the screen; luminance uses settings 0x3b1..0x3bc and a hook after the Color Profile colour builder; native Color Profile defaults | OM-Emu verified (`0x251c`); camera-tested (owner, 2026-12-31: `0x251a` luminance and `0x251b` headings/layout) |
 
 All mods were developed and tested on a 1.5-based file. For 1.6 each one was checked byte by byte:
 every changed byte, the code and data around it, and every firmware address the new code uses are

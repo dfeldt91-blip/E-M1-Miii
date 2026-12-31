@@ -3501,3 +3501,35 @@ OM-Emu E139 (`--patch <lab overlay>#lab --nvram off --osd-errors fail
   editor opened, cycled to Luminance, edited saturation and luminance values,
   and closed cleanly with no OSD errors. The owner flashed this all-mods
   0x251b test firmware on the camera and confirmed it looks good.
+
+
+## 0x251c: wrap channel selection 12 <-> 1
+
+Owner request: going from channel 12 back to channel 1 (or 1 left to 12) should not require pressing LEFT 11 times.
+
+- `CODE_POST` in `tools/patch_color_profile_native.py`:
+  - `post_left`: when `SEL == 0`, set `SEL = 11` instead of clamping at 0.
+  - `post_right`: when `SEL == 11`, set `SEL = 0` instead of clamping at 11.
+- This applies to both the Saturation page and the Luminance page, since both use the shared `SEL` index.
+- Base remains the single-profile, no-selector 0x251b build (stock SCP Effect cell, luminance in `0x3b1..0x3bc`).
+
+Build:
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN \
+  out/E1399999_cp_251c_wrap.BIN --version 0x251c
+```
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_251c_wrap.BIN`),
+version `0x251c`, sha256
+`7adf4fd20785c7b31bcdbe6f73451621b89fd45b5c245e301b9b634fa6ba5f57`.
+`builder/mods.json` matches this build (76 edits, 4747 changed bytes, blocks 0
+and 1).
+
+OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
+- Saturation page starts with `SEL = 0`; LEFT -> `SEL = 11` (bar 12), LEFT ->
+  `SEL = 10`, RIGHT -> `SEL = 11`, RIGHT -> `SEL = 0` (bar 1).
+- Screenshots change for each selection and there are no CPU faults or OSD
+  errors.
