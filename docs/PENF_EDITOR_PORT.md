@@ -3064,7 +3064,7 @@ OM-Emu E139 (`--osd-errors fail`): selecting Color Profile (PM 7) in the Picture
 
 
 
-## 0x2510-0x2515: Color Profile editor on a custom button over live view
+## 0x2510-0x2516: Color Profile editor on a custom button over live view
 
 Built from stock 1.6 plus the 0x2500 base (`patch_color_profile_defaults.py`
 and `patch_profile_modes.patch_pm7()`) with `tools/patch_color_profile_native.py`.
@@ -3130,14 +3130,14 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN out/E1399999_cp_2510_editor_fix.BIN \
-  --version 0x2515
+  --version 0x2516
 ```
 
 Final file: `out/E1399999.BIN` (copy of
-`out/E1399999_cp_2515_editor_fix.BIN`), version `0x2515`, sha256
-`c844396ac56f30d7ce73ccc75bd4ae31a04ea7de7ed475325e37993f1fa81ead` (two builds
+`out/E1399999_cp_2516_editor_fix.BIN`), version `0x2516`, sha256
+`2756b55b3ea47fd9f7ded1d28621b5eb53a187333e0d938ec42427c2a4c1aae3` (two builds
 byte-identical). `builder/mods.json`'s `color_profile` entry matches this build
-(55 edits, 3383 changed bytes).
+(53 edits, 3284 changed bytes).
 
 OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 
@@ -3212,11 +3212,23 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
     block / blob A) and could run during power-on before blob B was loaded.
     Reading the active flag from blob B at `0x612d4800` in that early window
     could read unmapped/uninitialised RAM and mask the display or fault.
-  - The active gate is now a main-block word `BOOT_ACTIVE` at `0x600d6380`
-    (warm/loaded with the main block at boot, written 0 in the build). The DMA7
-    writer hook reads only that word; the raw-key translator hook checks it
-    before touching any blob-B state. It is set to 1 when the button opens the
-    editor and cleared on close/exit. Early boot leaves both hooks in their
-    stock paths.
+  - 0x2515 tried a main-block `BOOT_ACTIVE` gate at `0x600d6380`, but the
+    camera was still black at power-on (USB did not respond either). The
+    main-block DMA7 writer hook itself was still executed during very early
+    boot, before the code/state it used was ready.
+- 0x2516 removes the main-block DMA7 writer hook and `BOOT_ACTIVE` entirely.
+  No boot-time code is hooked now; the only main-block code is the button
+  handler at `0x600d6180`, which only runs after the user presses the button,
+  and every other hook/code is back in blob B (the state that booted as 0x2513).
+  - HUD hiding now uses the VSC **OSD plane levels** instead: OSD7/OSD8/OSD9
+    at `0x9c0002e0/0x9c0002e4/0x9c0002e8` are stock `0x100`; while the editor
+    is active, OSD8 (OSD2 / GUI layer 0) and OSD9 (OSD3 / GUI layer 1) are set
+    to `0`, and OSD7 (OSD1 / GUI layer 2, our bars) stays `0x100`. On close
+    all three are restored to `0x100`. A 3 s stock trace showed no firmware
+    writes to these level registers during live-view updates, so the hide
+    persists; the stock HUD buffers are never touched.
+  - The direct 25-entry palette write to both VSC banks (`0x9c000880` and
+    `0x9c000a80`) is kept, which fixes the wrong first-frame colours and the
+    palette-bank flicker without calling `GPISetPalette`.
 
 Not camera-tested.
