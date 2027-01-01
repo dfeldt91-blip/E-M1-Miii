@@ -106,8 +106,21 @@ CODE_PAL = 0x612D6800
 # all-mods builds), and the editor loader after VSC_PAL (0x612D7000..0x612D7064).
 AXIS = 0x612D48A4
 CODE_LUM = 0x600D7D00
-LUM_LUT = 0x600D7DB0
-LUM_DEFAULT = 0x600D7DD0
+LUM_LUT = 0x600D7F00
+LUM_DEFAULT = 0x600D7F20
+PROF_RECPTR = 0x600D6400
+CODE_TYPEMAP = 0x612D7E00
+CODE_SELTYPE = 0x612D7E80
+SELTYPE_SITE = 0x603DEF82
+SELTYPE_STOCK = bytes.fromhex("a50bc936f8060c")
+TYPEMAP_SITE = 0x602C322A
+TYPEMAP_STOCK = bytes.fromhex("26e765f16e")
+PROF_ENSURE = 0x600D6600
+CODE_LVPREVIEW = 0x600D6800
+LVP_SITE = 0x60302F74
+LVP_STOCK = bytes.fromhex("4718fccc0f")
+LVP_BACK = 0x60302F7C
+PROF_MAGIC = 0x43504632
 CODE_LUMLOAD = 0x612D7600
 CODE_LABEL = 0x612D7800
 LABEL_SAT_TAB = 0x612D7A00
@@ -277,6 +290,21 @@ def build_native(main):
     main = modes.patch_pm7(main, name_sid=CP_NAME_SID)
     m = bytearray(main)
 
+    # ---- map Vivid/Natural/Muted/Portrait snapshot types to Color Profile ----
+    check(bytes(m[TYPEMAP_SITE - BASE:TYPEMAP_SITE - BASE + len(TYPEMAP_STOCK)]) == TYPEMAP_STOCK,
+          "snapshot type store site differs from stock")
+    tm_jmp = asm(["JMP 0x%x" % CODE_TYPEMAP], TYPEMAP_SITE)
+    check(len(tm_jmp) == 5, "type-map jump is not 5 bytes")
+    m[TYPEMAP_SITE - BASE:TYPEMAP_SITE - BASE + 5] = tm_jmp
+    print("  native hook TYPEMAP  %#x -> %#x" % (TYPEMAP_SITE, CODE_TYPEMAP))
+    check(bytes(m[SELTYPE_SITE - BASE:SELTYPE_SITE - BASE + len(SELTYPE_STOCK)]) == SELTYPE_STOCK,
+          "colour selector type check differs from stock")
+    st_jmp = asm(["JMP 0x%x" % CODE_SELTYPE], SELTYPE_SITE)
+    check(len(st_jmp) == 5, "selector type jump is not 5 bytes")
+    m[SELTYPE_SITE - BASE:SELTYPE_SITE - BASE + 5] = st_jmp
+    m[SELTYPE_SITE - BASE + 5:SELTYPE_SITE - BASE + len(SELTYPE_STOCK)] = b"\xcb" * (len(SELTYPE_STOCK) - 5)
+    print("  native hook SELTYPE  %#x -> %#x" % (SELTYPE_SITE, CODE_SELTYPE))
+
     # ---- Color Profile luminance hook: after the stock colour builder ----
     check(bytes(m[BUILDER_SITE - BASE:BUILDER_SITE - BASE + len(BUILDER_STOCK)]) == BUILDER_STOCK,
           "colour builder call site %#x differs from stock" % BUILDER_SITE)
@@ -328,8 +356,17 @@ def build_native(main):
     MOV (20,SP),d0
     MOV (24,SP),a1
     ADD 28,SP
+    CMP 0,d1
+    BEQ button_open
+    CMP 1,d1
+    BEQ button_open
+    CMP 2,d1
+    BEQ button_open
+    CMP 5,d1
+    BEQ button_open
     CMP 7,d1
     BNE button_done
+button_open:
     CALL 0x@INIT@,[],0
     CLR d0
     MOV d0,(0x@CLEARPEND@)
@@ -794,25 +831,68 @@ digit_done:
     MOV a3,(28,SP)
     CLR d0
     MOV d0,(0x@AXIS@)
-    CLR d2
-init_loop:
-    MOV 0x38d,d0
-    ADD d2,d0
-    CALL 0x@GET@,[d2,d3,a2,a3],20
-    MOV d2,d1
-    ADD d1,d1
-    ADD d1,d1
-    MOV d1,a1
-    MOV 0x@VALS@,a0
-    ADD a1,a0
-    MOV d0,(a0)
-    INC d2
-    CMP 12,d2
-    BLT init_loop
     MOV 1,d0
     MOV d0,(0x@FLAG@)
     CLR d0
     MOV d0,(0x@SEL@)
+    MOV 0x6f,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    CALL 0x@RECPTR@,[],0
+    MOV a0,a3
+    MOV 0x@PROPDESC@,a0
+    ADD 0x7b70,a0
+    MOVHU (a0),d0
+    CMP.W 0xf6ea,d0
+    BNE init_no_active
+    MOV (4,a0),a0
+    CMP 0,a0
+    BEQ init_no_active
+    MOV a0,a2
+    BRA init_loop_start
+init_no_active:
+    MOV 0,a2
+init_loop_start:
+    CLR d2
+init_loop:
+    CMP 0,a3
+    BNE init_has_rec
+    CLR d1
+    BRA init_store
+init_has_rec:
+    MOV d2,d0
+    LSR 1,d0
+    MOV a3,a0
+    MOV d0,a1
+    ADD a1,a0
+    MOVBU (a0),d1
+    MOV d2,d0
+    AND 1,d0
+    CMP 0,d0
+    BEQ init_low
+    LSR 4,d1
+init_low:
+    AND 0xf,d1
+    ADD -5,d1
+init_store:
+    MOV d2,d0
+    ADD d0,d0
+    ADD d0,d0
+    MOV d0,a0
+    MOV 0x@VALS@,a1
+    ADD a0,a1
+    MOV d1,(a1)
+    CMP 0,a2
+    BEQ init_next
+    MOV d2,d0
+    ADD d0,d0
+    MOV a2,a1
+    MOV d0,a0
+    ADD a0,a1
+    MOVHU d1,(a1)
+init_next:
+    INC d2
+    CMP 12,d2
+    BLT init_loop
     MOV (4,SP),d1
     MOV (8,SP),d2
     MOV (12,SP),d3
@@ -822,9 +902,8 @@ init_loop:
     MOV (28,SP),a3
     ADD 32,SP
     RET [],0
-    """.replace("@PALOBJ@", "%x" % PALOBJ).replace("@ARGB@", "%x" % ARGB)
-       .replace("@FIRST@", "%x" % PAL_FIRST).replace("@SETPAL@", "%x" % OSD_SETPAL)
-       .replace("@GET@", "%x" % GETTER).replace("@VALS@", "%x" % VALS)
+    """.replace("@GET@", "%x" % GETTER).replace("@PROPDESC@", "%x" % PROP_DESC)
+       .replace("@RECPTR@", "%x" % PROF_RECPTR).replace("@VALS@", "%x" % VALS)
        .replace("@FLAG@", "%x" % FLAG).replace("@SEL@", "%x" % SEL)
        .replace("@AXIS@", "%x" % AXIS)).splitlines(), CODE_INIT)
 
@@ -1078,21 +1157,59 @@ post_hi:
     MOV -5,d0
 post_lo:
     MOV d0,(a0)
-    MOV (0x@SEL@),d3
+    MOV d0,d3
     MOV (0x@AXIS@),d1
     CMP 0,d1
-    BEQ post_sat_base
-    ADD 0x@LUMBASE@,d3
-    BRA post_set_base
-post_sat_base:
-    ADD 0x38d,d3
-post_set_base:
-    MOV d3,d2
-    MOV d0,d1
+    BNE post_lum_adjust
+    MOV (0x@SEL@),d1
+    ADD 0x38d,d1
+    MOV d1,d2
+    MOV d3,d1
     MOV d2,d0
     ADD -4,SP
     CALL 0x602ca855,[d2,d3],16
     ADD 4,SP
+    BRA post_pack
+post_lum_adjust:
+    NOP
+post_pack:
+    MOV 0x6f,d0
+    CALL 0x602cb8f4,[d2,d3,a2,a3],20
+    CALL 0x@ENSURE@,[],0
+    CMP 0,a0
+    BEQ post_repaint
+    MOV (0x@AXIS@),d1
+    CMP 0,d1
+    BNE post_pack_base6
+    CLR d2
+    BRA post_pack_go
+post_pack_base6:
+    MOV 6,d2
+post_pack_go:
+    MOV d2,a1
+    ADD a1,a0
+    MOV (0x@SEL@),d0
+    LSR 1,d0
+    MOV d0,a1
+    ADD a1,a0
+    MOV d3,d1
+    ADD 5,d1
+    AND 0xf,d1
+    MOV (0x@SEL@),d0
+    AND 1,d0
+    CMP 0,d0
+    BEQ post_pack_low
+    ASL 4,d1
+    MOVBU (a0),d0
+    AND 0xf,d0
+    OR d1,d0
+    MOVBU d0,(a0)
+    BRA post_repaint
+post_pack_low:
+    MOVBU (a0),d0
+    AND 0xf0,d0
+    OR d1,d0
+    MOVBU d0,(a0)
 post_repaint:
     MOV 1,d0
     MOV d0,(0x@DRAWARM@)
@@ -1114,6 +1231,7 @@ post_done:
        .replace("@ACTION@", "%x" % ACTION).replace("@AXIS@", "%x" % AXIS)
        .replace("@LUMBASE@", "%x" % LUM_BASE)
        .replace("@SEL@", "%x" % SEL).replace("@VALS@", "%x" % VALS)
+       .replace("@ENSURE@", "%x" % PROF_ENSURE)
        .replace("@OSDMGR@", "%x" % OSD_MGR).replace("@PALOBJ@", "%x" % PALOBJ)).splitlines(), CODE_POST)
 
     # ---- CODE_DEFER: draw after the GUI state word has been updated --------
@@ -1361,51 +1479,122 @@ code_pal_loop:
 
     # ---- CODE_LUM: builder hook - stock builder + per-sector lightness (+22) ----
     lum_code = asm(("""
-    CALL 0x603ded29,[d2,d3,a2,a3],96
-    ADD -24,SP
-    MOV d2,(4,SP)
-    MOV d3,(8,SP)
-    MOV a2,(12,SP)
-    MOV a3,(16,SP)
-    # Resolve property 0xf6fa in the descriptor table 0xa26a3dc8.
+    ADD -48,SP
+    MOV d0,(32,SP)
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
+    CLR d0
+    MOV d0,(36,SP)
+    MOV 0x6f,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    MOV d0,(40,SP)
     MOV 0x@PROPDESC@,a0
     ADD 0x@DESCOFF@,a0
     MOVHU (a0),d0
     CMP.W 0xf6fa,d0
-    BNE lum_done
+    BNE lum_no_rec
     MOV (4,a0),a2
     CMP 0,a2
-    BEQ lum_done
-    # a2 = &0xf6fa[24] = the 12 luminance settings (SET3, 0x3b1..0x3bc).
-    ADD 48,a2
-    # The stock factory default vector is neutral: leave +22 at 0.
-    MOV 0x@DEFAULT@,a1
-    MOV a2,a0
+    BEQ lum_no_rec
+    MOVHU (60,a2),d1
+    CMP.W 0x4632,d1
+    BNE lum_no_rec
+    MOVHU (62,a2),d1
+    CMP.W 0x4350,d1
+    BNE lum_no_rec
+    MOV (40,SP),d0
+    MOV 0,d3
+    CMP 7,d0
+    BEQ lum_map_done
+    MOV 12,d3
+    CMP 0,d0
+    BEQ lum_map_done
+    MOV 24,d3
+    CMP 1,d0
+    BEQ lum_map_done
+    MOV 36,d3
+    CMP 2,d0
+    BEQ lum_map_done
+    MOV 48,d3
+lum_map_done:
+    MOV d3,a0
+    ADD a0,a2
+    MOV a2,(36,SP)
+    MOV (28,SP),a2
+    CLR d0
+lum_sat_loop:
+    MOV d0,d1
+    LSR 1,d1
+    MOV (36,SP),a0
+    MOV d1,a1
+    ADD a1,a0
+    MOVBU (a0),d2
+    MOV d0,d1
+    AND 1,d1
+    CMP 0,d1
+    BEQ lum_sat_low
+    LSR 4,d2
+lum_sat_low:
+    AND 0xf,d2
+    ADD -5,d2
+    MOV a2,a1
+    MOV d0,a0
+    ADD a0,a1
+    MOVBU d2,(a1)
+    INC d0
+    CMP 12,d0
+    BLT lum_sat_loop
+    JMP lum_call_builder
+lum_no_rec:
+    MOV (28,SP),a1
     CLR d2
-lum_def_loop:
-    MOVHU (a0),d1
-    EXTH d1
-    MOVHU (a1),d3
-    EXTH d3
-    CMP d3,d1
-    BNE lum_apply
-    ADD 2,a0
-    ADD 2,a1
-    INC d2
-    CMP 12,d2
-    BLT lum_def_loop
-    JMP lum_done
-lum_apply:
-    MOV (12,SP),a0
+    CLR d0
+lum_zero_loop:
+    MOVBU d2,(a1)
+    INC a1
+    INC d0
+    CMP 12,d0
+    BLT lum_zero_loop
+lum_call_builder:
+    MOV (32,SP),d0
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    CALL 0x603ded29,[d2,d3,a2,a3],96
+    MOV (36,SP),a2
+    CMP 0,a2
+    BEQ lum_done
+    ADD 6,a2
+    MOV (24,SP),a0
     MOV (12,a0),a1
     ADD 0x2b0,a1
+    MOV a1,(44,SP)
     MOV 0x@LUT@,a3
     CLR d2
 lum_loop:
-    # Read the setting (a2 points at 0x3b1..0x3bc), clamp to -5..+5 and
-    # look up the lightness shift in LIGHT_LUT (a3).
-    MOVHU (a2),d1
-    EXTH d1
+    MOV d2,d0
+    LSR 1,d0
+    MOV a2,a0
+    MOV d0,a1
+    ADD a1,a0
+    MOVBU (a0),d1
+    MOV d2,d0
+    AND 1,d0
+    CMP 0,d0
+    BEQ lum_low
+    LSR 4,d1
+lum_low:
+    AND 0xf,d1
+    ADD -5,d1
     CMP 5,d1
     BLE lum_hi
     MOV 5,d1
@@ -1419,8 +1608,6 @@ lum_lo:
     MOV d1,a0
     ADD a3,a0
     MOVHU (a0),d0
-    # Record r for setting index i is r = 6*(i & 1) + (i >> 1); record
-    # stride is 24 bytes and the lightness shift is the s16 at +22.
     MOV d2,d1
     LSR 1,d1
     MOV d2,d3
@@ -1432,22 +1619,26 @@ lum_no6:
     MOV 24,d3
     MUL d3,d1
     MOV d1,a0
-    ADD a1,a0
-    MOVHU d0,(22,a0)
-    ADD 2,a2
+    MOV (44,SP),a1
+    ADD a0,a1
+    MOVHU d0,(22,a1)
     INC d2
     CMP 12,d2
     BLT lum_loop
 lum_done:
-    MOV (4,SP),d2
-    MOV (8,SP),d3
-    MOV (12,SP),a2
-    MOV (16,SP),a3
-    ADD 24,SP
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    ADD 48,SP
     JMP 0x@RESUME@
     """.replace("@PROPDESC@", "%x" % PROP_DESC)
        .replace("@DESCOFF@", "%x" % F6FA_DESC_OFF)
-       .replace("@DEFAULT@", "%x" % LUM_DEFAULT)
+       .replace("@MAGIC@", "%x" % PROF_MAGIC)
+       .replace("@GET@", "%x" % GETTER)
        .replace("@LUT@", "%x" % LUM_LUT)
        .replace("@RESUME@", "%x" % BUILDER_RESUME)).splitlines(), CODE_LUM)
 
@@ -1463,56 +1654,42 @@ lum_done:
     MOV a3,(28,SP)
     MOV 1,d0
     MOV d0,(0x@AXIS@)
-    CLR d2
-lumload_loop:
-    MOV 0x@LUMBASE@,d0
-    ADD d2,d0
+    MOV 0x6f,d0
     CALL 0x@GET@,[d2,d3,a2,a3],20
-    MOV d2,d1
-    ADD d1,d1
-    ADD d1,d1
-    MOV d1,a1
-    MOV 0x@VALS@,a0
-    ADD a1,a0
-    MOV d0,(a0)
-    INC d2
-    CMP 12,d2
-    BLT lumload_loop
-    # If all 12 values are the stock factory default vector, neutralise them.
-    MOV 0x@VALS@,a0
-    MOV 0x@DEF@,a1
-    CLR d2
-lumload_chk:
-    MOV (a0),d0
-    MOVHU (a1),d3
-    EXTH d3
-    CMP d3,d0
-    BNE lumload_done
-    ADD 4,a0
-    ADD 2,a1
-    INC d2
-    CMP 12,d2
-    BLT lumload_chk
-    CLR d2
-lumload_zero:
-    MOV 0x@LUMBASE@,d0
-    ADD d2,d0
-    CLR d1
-    ADD -4,SP
-    CALL 0x@SET@,[d2,d3],16
-    ADD 4,SP
-    MOV d2,d1
-    ADD d1,d1
-    ADD d1,d1
-    MOV d1,a1
-    MOV 0x@VALS@,a0
-    ADD a1,a0
+    CALL 0x@RECPTR@,[],0
+    MOV a0,a3
+    CMP 0,a3
+    BEQ lumload_start
+    ADD 6,a3
+lumload_start:
+    MOV 0x@VALS@,a2
     CLR d0
-    MOV d0,(a0)
-    INC d2
-    CMP 12,d2
-    BLT lumload_zero
-lumload_done:
+lumload_loop:
+    CMP 0,a3
+    BNE lumload_hasrec
+    CLR d1
+    BRA lumload_store
+lumload_hasrec:
+    MOV d0,d1
+    LSR 1,d1
+    MOV a3,a0
+    MOV d1,a1
+    ADD a1,a0
+    MOVBU (a0),d1
+    MOV d0,d2
+    AND 1,d2
+    CMP 0,d2
+    BEQ lumload_low
+    LSR 4,d1
+lumload_low:
+    AND 0xf,d1
+    ADD -5,d1
+lumload_store:
+    MOV d1,(a2)
+    ADD 4,a2
+    INC d0
+    CMP 12,d0
+    BLT lumload_loop
     MOV (4,SP),d1
     MOV (8,SP),d2
     MOV (12,SP),d3
@@ -1523,9 +1700,7 @@ lumload_done:
     ADD 32,SP
     RET [],0
     """.replace("@AXIS@", "%x" % AXIS).replace("@GET@", "%x" % GETTER)
-       .replace("@SET@", "%x" % SETTER).replace("@VALS@", "%x" % VALS)
-       .replace("@LUMBASE@", "%x" % LUM_BASE)
-       .replace("@DEF@", "%x" % LUM_DEFAULT)).splitlines(), CODE_LUMLOAD)
+       .replace("@VALS@", "%x" % VALS).replace("@RECPTR@", "%x" % PROF_RECPTR)).splitlines(), CODE_LUMLOAD)
 
     # ---- CODE_LABEL: full "SATURATION" / "LUMINANCE" heading --------------
     label_code = asm(("""
@@ -1578,6 +1753,214 @@ label_done:
        .replace("@NSAT@", "%d" % len(LABEL_SAT_RECTS))
        .replace("@NLUM@", "%d" % len(LABEL_LUM_RECTS))).splitlines(), CODE_LABEL)
 
+    # ---- shared Color Profile packed-record helpers (main block) ------------
+    prof_recptr_code = asm(("""
+    MOV 0,d2
+    CMP 7,d0
+    BEQ pr_map_ok
+    MOV 12,d2
+    CMP 0,d0
+    BEQ pr_map_ok
+    MOV 24,d2
+    CMP 1,d0
+    BEQ pr_map_ok
+    MOV 36,d2
+    CMP 2,d0
+    BEQ pr_map_ok
+    MOV 48,d2
+pr_map_ok:
+    MOV 0x@PROPDESC@,a0
+    ADD 0x7b78,a0
+    MOVHU (a0),d1
+    CMP.W 0xf6fa,d1
+    BNE pr_bad
+    MOV (4,a0),a0
+    CMP 0,a0
+    BEQ pr_bad
+    MOVHU (60,a0),d1
+    CMP.W 0x4632,d1
+    BNE pr_bad
+    MOVHU (62,a0),d1
+    CMP.W 0x4350,d1
+    BNE pr_bad
+    MOV d2,a1
+    ADD a1,a0
+    RET [],0
+pr_bad:
+    MOV 0,a0
+    RET [],0
+    """.replace("@PROPDESC@", "%x" % PROP_DESC).replace("@MAGIC@", "%x" % PROF_MAGIC)).splitlines(), PROF_RECPTR)
+
+    prof_ensure_code = asm(("""
+    MOV 0,d2
+    CMP 7,d0
+    BEQ pe_map_ok
+    MOV 12,d2
+    CMP 0,d0
+    BEQ pe_map_ok
+    MOV 24,d2
+    CMP 1,d0
+    BEQ pe_map_ok
+    MOV 36,d2
+    CMP 2,d0
+    BEQ pe_map_ok
+    MOV 48,d2
+pe_map_ok:
+    MOV 0x@PROPDESC@,a0
+    ADD 0x7b78,a0
+    MOVHU (a0),d1
+    CMP.W 0xf6fa,d1
+    BNE pe_bad
+    MOV (4,a0),a0
+    CMP 0,a0
+    BEQ pe_bad
+    MOVHU (60,a0),d1
+    CMP.W 0x4632,d1
+    BNE pe_need_fill
+    MOVHU (62,a0),d1
+    CMP.W 0x4350,d1
+    BEQ pe_ok
+pe_need_fill:
+    MOV a0,a1
+    MOV 0x5555,d0
+    MOV 30,d1
+pe_fill:
+    MOVHU d0,(a1)
+    ADD 2,a1
+    ADD -1,d1
+    BNE pe_fill
+    MOV 0x4632,d0
+    MOVHU d0,(a1)
+    ADD 2,a1
+    MOV 0x4350,d0
+    MOVHU d0,(a1)
+pe_ok:
+    MOV d2,a1
+    ADD a1,a0
+    RET [],0
+pe_bad:
+    MOV 0,a0
+    RET [],0
+    """.replace("@PROPDESC@", "%x" % PROP_DESC).replace("@MAGIC@", "%x" % PROF_MAGIC)).splitlines(), PROF_ENSURE)
+
+    lvpreview_code = asm(("""
+    ADD -32,SP
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
+    MOV 0x6f,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    CALL 0x@RECPTR@,[],0
+    MOV a0,a3
+    MOV (20,SP),a2
+    CMP 0,a3
+    BNE lv_have
+    CLR d1
+    CLR d2
+lv_zero:
+    MOV a2,a1
+    MOV d2,a0
+    ADD a0,a1
+    MOVBU d1,(a1)
+    INC d2
+    CMP 12,d2
+    BLT lv_zero
+    JMP lv_replay
+lv_have:
+    CLR d2
+lv_loop:
+    MOV d2,d0
+    LSR 1,d0
+    MOV a3,a0
+    MOV d0,a1
+    ADD a1,a0
+    MOVBU (a0),d1
+    MOV d2,d0
+    AND 1,d0
+    CMP 0,d0
+    BEQ lv_low
+    LSR 4,d1
+lv_low:
+    AND 0xf,d1
+    ADD -5,d1
+    MOV a2,a1
+    MOV d2,a0
+    ADD a0,a1
+    MOVBU d1,(a1)
+    INC d2
+    CMP 12,d2
+    BLT lv_loop
+lv_replay:
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    ADD 32,SP
+    MOV a1,(24,SP)
+    MOV 0x3000f,d0
+    JMP 0x@BACK@
+    """.replace("@GET@", "%x" % GETTER).replace("@RECPTR@", "%x" % PROF_RECPTR)
+       .replace("@BACK@", "%x" % LVP_BACK)).splitlines(), CODE_LVPREVIEW)
+
+    typemap_code = asm(("""
+    CMP 1,d0
+    BNE tm1
+    MOV 11,d0
+    BRA tm_done
+tm1:
+    CMP 2,d0
+    BNE tm2
+    MOV 11,d0
+    BRA tm_done
+tm2:
+    CMP 3,d0
+    BNE tm3
+    MOV 11,d0
+    BRA tm_done
+tm3:
+    CMP 4,d0
+    BNE tm_done
+    MOV 11,d0
+tm_done:
+    MOV d3,a2
+    ADD 26087,a2
+    MOVBU d0,(a2)
+    JMP 0x602c3231
+    """).splitlines(), CODE_TYPEMAP)
+
+    seltype_code = asm(("""
+    CMP 1,d1
+    BNE st1
+    JMP st_ok
+st1:
+    CMP 2,d1
+    BNE st2
+    JMP st_ok
+st2:
+    CMP 3,d1
+    BNE st3
+    JMP st_ok
+st3:
+    CMP 4,d1
+    BNE st4
+    JMP st_ok
+st4:
+    CMP 11,d1
+    BNE st_bad
+st_ok:
+    MOV (12,a2),d1
+    JMP 0x603def89
+st_bad:
+    JMP 0x603defba
+    """).splitlines(), CODE_SELTYPE)
+
     # ---- write all code/data into blob B ----------------------------------
     blobs = [
         ("CODE_OSD", CODE_OSD, osd_code),
@@ -1593,6 +1976,8 @@ label_done:
         ("CODE_PAL", CODE_PAL, pal_code),
         ("CODE_LUMLOAD", CODE_LUMLOAD, lumload_code),
         ("CODE_LABEL", CODE_LABEL, label_code),
+        ("CODE_TYPEMAP", CODE_TYPEMAP, typemap_code),
+        ("CODE_SELTYPE", CODE_SELTYPE, seltype_code),
     ]
     for name, addr, data in blobs:
         check(set(gui[g(addr):g(addr) + len(data)]) == {0xFF},
@@ -1611,6 +1996,20 @@ label_done:
     lum_def_bytes = b"".join(struct.pack("<h", v) for v in LUM_DEFAULT_VALUES)
     check(set(gui[g(AXIS):g(AXIS) + 0x10]) == {0xFF},
           "luminance state area is not free")
+    for name, addr, data in (("PROF_RECPTR", PROF_RECPTR, prof_recptr_code),
+                              ("PROF_ENSURE", PROF_ENSURE, prof_ensure_code),
+                              ("CODE_LVPREVIEW", CODE_LVPREVIEW, lvpreview_code)):
+        check(set(m[addr - BASE:addr - BASE + len(data)]) == {0xFF},
+              "%s area %#x is not free" % (name, addr))
+        m[addr - BASE:addr - BASE + len(data)] = data
+        print("  native %-12s %#x (%d B)" % (name, addr, len(data)))
+    check(bytes(m[LVP_SITE - BASE:LVP_SITE - BASE + len(LVP_STOCK)]) == LVP_STOCK,
+          "live-view payload builder site differs from stock")
+    lvp_jmp = asm(["JMP 0x%x" % CODE_LVPREVIEW], LVP_SITE)
+    check(len(lvp_jmp) == 5, "live-view hook jump is not 5 bytes")
+    m[LVP_SITE - BASE:LVP_SITE - BASE + 5] = lvp_jmp
+    m[LVP_SITE - BASE + 5:LVP_SITE - BASE + len(LVP_STOCK)] = b"\xcb" * (len(LVP_STOCK) - 5)
+    print("  native hook LVPREVIEW %#x -> %#x" % (LVP_SITE, CODE_LVPREVIEW))
     m[CODE_LUM - BASE:CODE_LUM - BASE + len(lum_code)] = lum_code
     m[LUM_LUT - BASE:LUM_LUT - BASE + len(lum_lut_bytes)] = lum_lut_bytes
     m[LUM_DEFAULT - BASE:LUM_DEFAULT - BASE + len(lum_def_bytes)] = lum_def_bytes

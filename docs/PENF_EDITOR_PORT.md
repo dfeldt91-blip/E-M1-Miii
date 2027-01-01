@@ -3533,3 +3533,98 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
   `SEL = 10`, RIGHT -> `SEL = 11`, RIGHT -> `SEL = 0` (bar 1).
 - Screenshots change for each selection and there are no CPU faults or OSD
   errors.
+
+
+## 0x252a: five Color Profile Picture Modes with per-mode packed S/L storage
+
+Goal: Vivid, Natural, Muted and Portrait (plus the existing I-Enhanced / Color Profile mode) all behave as Color Profile engine modes, each with its own persistent 12-channel saturation and 12-channel luminance values.
+
+### Storage
+
+Reuses the stock Color Profile preset property `0xF6FA` (36 s16 = 72 bytes, data pointer `0x62446586`) as a packed table:
+
+| Picture Mode | `0x6F` GUI value | Record offset |
+|---|---:|---:|
+| I-Enhanced / Color Profile | `7` | `0` |
+| Vivid | `0` | `12` |
+| Natural | `1` | `24` |
+| Muted | `2` | `36` |
+| Portrait | `5` | `48` |
+
+- Each record is 12 bytes:
+  - bytes 0..5: saturation for channels 0..11, two 4-bit nibbles per byte
+  - bytes 6..11: luminance for channels 0..11, two 4-bit nibbles per byte
+  - nibble = `value + 5` (`0..10`)
+- Bytes 60..62 hold the magic as two 16-bit words `0x4632`, `0x4350` (32-bit `0x43504632`). Without the magic all records read as neutral zeros.
+- All writes are to this settings property data in RAM; no main firmware code region is written at runtime, no Mono Profile settings are used, setting `0x132` is never written, and the stock `0x386` validator list is unchanged.
+- Because the packed values live in the saved settings property, the table is persistent across power-off.
+
+### Hooks and code
+
+- `PROF_RECPTR` (`0x600D6400`, main): maps the current Picture Mode GUI value to its packed record, checks the magic, returns the record pointer or 0.
+- `PROF_ENSURE` (`0x600D6600`, main): same but initialises all five records to neutral `0x55` and writes the magic when absent.
+- `CODE_INIT` (`0x612D5000`, blob B): on opening the saturation page, unpacks the current mode's record into `VALS`, writes the active mirror `0x38E..0x398` / property `0xf6EA`, and sets `FLAG=1`, `SEL=0`.
+- `CODE_LUMLOAD` (`0x612D7600`, blob B): on switching to the luminance page, unpacks the current mode's luminance nibbles into `VALS`.
+- `CODE_LUM` (`0x600D7D00`, main, self-contained): resolves the current GUI mode through `0x602CB8F4(0x6F)`, reads that mode's packed record directly from `0xF6FA`, writes the 12 saturation bytes into the stock color builder input, runs the stock builder, then applies the per-mode luminance LUT.
+- `CODE_POST` (`0x612D6000`, blob B): edits write active `0x38D+SEL` for saturation and repack the current mode's saturation nibble into its record; luminance edits repack the luminance nibble into that mode's record.
+- `CODE_TYPEMAP` (`0x612D7E00`, blob B): hooks the still snapshot type store at `0x602C322A`; maps stock pipeline values `1/2/3/4` to `11` for image processing while leaving property `0x9481` and all Picture Mode labels/identities stock, so Vivid/Natural/Muted/Portrait still display and save normally.
+- `CODE_LVPREVIEW` (`0x600D6800`, main): hooks the kind-5 live-view payload builder at `0x60302F74` and writes the current mode's unpacked saturation bytes into its source buffer.
+- Custom button cycle remains Off -> Saturation -> Luminance -> Off; the stock SCP Effect cell and SCP OK path are untouched.
+
+### Build
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN \
+  out/E1399999_cp_252a_5profiles.BIN --version 0x252a
+```
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_252a_5profiles.BIN`), version `0x252a`, sha256 `1d530d3810b32b1e617a708a21a5010105df3dad6bda38c3deb694eb2fef3ef0`.
+`builder/mods.json` matches this build (82 edits, 5452 changed bytes, blocks 0 and 1).
+
+### OM-Emu verification
+
+- Fresh Natural mode: `setting:0x6F` = `1` (stock identity preserved); SCP shows Natural.
+- Custom button opens SATURATION (no selector).
+- Natural saturation channel 1 edited to `2`: packed record at offset 24 becomes byte `0x75`; magic `32 46 50 43` is present at offsets 60..63.
+- Custom button again opens LUMINANCE; UP edits luminance, writes nibble into the same mode record.
+- Switch to Vivid through the SCP: `setting:0x6F = 0`; custom button opens a separate neutral record, editing saturation channel 0 to `3` writes `0x58` at record offset 12; Natural's record at offset 24 is unchanged.
+- Direct `CODE_LUM` logic path shares `PROF_RECPTR`; live-view hook installed at `0x60302F74`.
+- No CPU faults or OSD errors.
+
+Not camera-tested.
+
+
+## 0x252b: make the per-mode Color Profile values show in live view too
+
+Camera report on 0x252a: values saved per mode and reflected in taken images, but not in live view.
+
+- Root cause: the still snapshot type hook (`CODE_TYPEMAP` at `0x602c322a`) made the still image path see pipeline type `11`, but the live-view colour selector still saw the stock Picture Mode pipeline values (`1/2/3/4` for Vivid/Natural/Muted/Portrait) at `0x603def82` and skipped the Color Profile builder branch.
+- Fix: added `CODE_SELTYPE` at `0x612D7E80` and hooked the compare at `0x603DEF82` (stock `a5 0b c9 36 f8 06 0c` = `CMP 11,d1; BNE stock; MOV (12,a2),d1`).
+  - `d1` values `1`, `2`, `3`, `4` are now treated like `11`: the stub replays `MOV (12,a2),d1` and continues at `0x603def89` into the stock Color Profile builder call chain.
+  - Other values jump to the stock non-Color-Profile branch at `0x603defba`.
+  - This makes the live-view image path call the Color Profile builder (and our `CODE_LUM` hook, which writes the current mode's packed saturation into the builder input and applies its packed luminance).
+- The stock Picture Mode property/identities are still untouched: `setting:0x6F` remains `1` for Natural, `0` for Vivid, etc., so menu labels stay correct.
+- `CODE_LVPREVIEW` remains installed at `0x60302F74` for the kind-5 live-view payload path.
+
+Build:
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN \
+  out/E1399999_cp_252b_liveview.BIN --version 0x252b
+```
+
+Final file: `out/E1399999.BIN` (copy of `out/E1399999_cp_252b_liveview.BIN`), version `0x252b`, sha256 `23330bd1bcc04c001a06b6b9dbfe6e17278f12e82fd6cb5f12d63f732003d187`.
+`builder/mods.json` matches this build (84 edits, 5503 changed bytes, blocks 0 and 1).
+
+OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
+- Fresh Natural: `setting:0x6F = 1`; custom button opens SATURATION with neutral values.
+- Natural saturation channel 1 edited to `2`: active `0x38E = 2`, packed record offset 24 byte becomes `0x75`, magic `0x43504632` is written.
+- Button again opens LUMINANCE; UP edits luminance channel 1 and stores it in the Natural packed record.
+- Switching to Vivid: `setting:0x6F = 0`, editor opens with a separate neutral record; editing saturation channel 0 to `3` writes `0x58` at packed offset 12 while Natural's offset 24 record is unchanged.
+- No CPU faults or OSD errors.
+
+The new live-view selector hook and payload hook are statically verified; OM-Emu's `S-THROUGH` stand-in cannot exercise the full live-view image path, so a camera test is still needed.

@@ -1932,12 +1932,12 @@
   },
   {
    "id": "color_profile",
-   "title": "Color Profile 12-bar Saturation/Luminance editor (custom button, PM 7 / i-Enhance)",
-   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile (pipeline 11) and draws a native E-M1 III 12-channel editor: 12 saturation bars from settings 0x38d..0x398 and 12 luminance (lightness) bars from settings 0x3b1..0x3bc. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) cycles Off -> Saturation -> Luminance -> Off over live view. The full SATURATION or LUMINANCE heading is drawn at the top centre in a 5x7 pixel font at twice the value digit scale, and the 12 bars and signed values sit in the lower part of the screen (bars y 208..408, digits y 426..442) so the middle of the live view stays clear for editing. Luminance is applied by hooking the single Color Profile colour-builder call at 0x603def9a: the stock builder 0x603ded29 runs first (writing the saturation change at record +20), then the hook writes the per-sector lightness shift at record +22 from an 11-step LUT (-300..+300 for -5..+5). The stock factory default of 0x3b1..0x3bc (4,4,4,4,4,3,4,4,4,4,4,4) is treated as neutral and normalised to zeros when the luminance page is first opened. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; the stock live-view HUD planes OSD2/OSD3 are hidden by setting their VSC plane levels (OSD8/OSD9) to 0 while active, so their buffers are preserved and the HUD returns immediately on close. The 25-entry channel palette is written directly into both VSC palette banks and re-applied on every active OSD flush plus every GUI event while active, so EVF/display palette reloads cannot reset the channel colours. The Color Profile name uses its own language SID 0xF60 (\"Color Profile\") and is used in the main Picture Mode screen, Picture Mode Settings page, SCP picker/cell and all iconed Picture Mode label lists, so art_gradation's Faded Matte string at 0xABD does not rename it. UP/DOWN edit the selected channel, LEFT/RIGHT and dials select channels, and the same button, OK/MENU/INFO or first shutter half-press closes it.",
-   "camera": "OM-Emu verified (0x251b): Picture Mode picker and stock keys match stock; custom button cycles Off -> Saturation -> Luminance -> Off, saturation reads/writes 0x38d..0x398 and luminance reads 0x3b1..0x3bc independently, first luminance open normalises the stock 4/3 default vector to zeros, the centered SATURATION/LUMINANCE headings and lowered bar/value layout draw with no OSD errors, the builder hook leaves hue +18 = 0 and the stock saturation delta at +20 unchanged while writing +22 from the luminance LUT in the correct record for every sector, the stock default vector stays neutral and out-of-range values clamp, and OK/MENU/INFO/S1 exits plus stock keys pass. Camera-tested (owner, 2026-12-31, 0x251a luminance build): luminance works with zero issues. Camera-tested (owner, 2026-12-31, 0x251b all-mods build): flashed and looks good on camera. Deterministic build.",
+   "title": "Color Profile editor (custom button, per-mode S/L storage)",
+   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile and makes Vivid, Natural, Muted and Portrait behave as Color Profile engine modes while preserving their stock Picture Mode identities. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) cycles Off -> Saturation -> Luminance -> Off over live view. Each of the five Color Profile modes (I-Enhanced/Color Profile, Vivid, Natural, Muted, Portrait) has its own persistent 12-channel saturation and luminance record packed in the stock Color Profile preset property 0xf6fa (4-bit values, five 12-byte records plus magic). Saturation edits write both the active mirror and the current mode's packed record; luminance edits write the current mode's packed record. A snapshot-type hook maps Vivid/Natural/Muted/Portrait to Color Profile pipeline type 11 for the image path without breaking the stock Picture Mode labels; the colour-selector hook at 0x603def82 also accepts stock pipeline values 1/2/3/4 as Color Profile for live view, and a live-view payload hook feeds active saturation to the preview. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; OSD8/OSD9 plane levels hide the stock HUD while active and restore on close. The 25-entry channel palette is written directly into both VSC palette banks on every active OSD flush and GUI event. The stock SCP Effect cell and OK path are unchanged.",
+   "camera": "OM-Emu verified (0x252b): Vivid/Natural/Muted/Portrait keep stock Picture Mode labels (setting 0x6f reads back correctly); custom button cycles Off -> SATURATION -> LUMINANCE -> Off on Natural and Vivid; edits save to separate packed records in 0xf6fa with magic and reload per mode; snapshot type mapping, colour-selector type acceptance and live-view payload hooks are installed. Not camera-tested.",
    "requires": [],
    "conflicts": [],
-   "stock_sha256": "4a9a97a61ac8f64a4ca1c7cb6c998688e7b3546cdd1c206f5bc61320fa323138",
+   "stock_sha256": "ef7a06f4d84d8b5e59181c752875d8a4534abca9e3946afa14c371046c438e23",
    "edits": [
     [
      0,
@@ -1952,7 +1952,7 @@
     [
      0,
      "0x600d6180",
-     "fca400482d61a000c93cf8fee442144718806fdd61571f00f0148158145d18f8fe1ca507c956dd5aee1f01000000fc81184d2d618001fc813c482d61fc81144d2d61ca38fca4a4482d61a000c919dd3214200100008001fc813c482d61fc81144d2d61ca1700fc8100482d618001fc81184d2d61fc81144d2d61dcb1e8be00"
+     "fca400482d61a000c94cf8fee442144718806fdd61571f00f0148158145d18f8fe1ca500c812a501c80ea502c80aa505c806a507c956dd4aee1f01000000fc81184d2d618001fc813c482d61fc81144d2d61ca38fca4a4482d61a000c919dd2214200100008001fc813c482d61fc81144d2d61ca1700fc8100482d618001fc81184d2d61fc81144d2d61dca1e8be00"
     ],
     [
      0,
@@ -1966,28 +1966,58 @@
     ],
     [
      0,
+     "0x600d6400",
+     "8a00a007c8168a0ca000c8108a18a001c80a8a24a002c8048a30fcdcc83d6aa2fad0787bf064fcc9faf60000c926f82004b000c81ff8643cfcc932460000c914f8643efcc950430000c909f1e9f174df00009000df0000"
+    ],
+    [
+     0,
+     "0x600d6600",
+     "8a00a007c8168a0ca000c8108a18a001c80a8a24a002c8048a30fcdcc83d6aa2fad0787bf064fcc9faf60000c940f82004b000c839f8643cfcc932460000c90df8643efcc950430000c81c912c5555851ef071210229ffc9fa2c3246f07121022c5043f071f1e9f174df00009000df0000"
+    ],
+    [
+     0,
+     "0x600d6800",
+     "f8fee046044a084e0c431047144b184f1c806fdde1501f00f014cde6fb0000935e14bf00c913040899f1e8f171f05548aa0cc0f6cc2b000888f8c4019cf1e1f174f04488f8e001a000c805f8c504f8e10f29fb99f1e8f171f05548aa0cc0db59045a085b0c5c105d145e185f1cf8fe204718fccc0f000300dc04c72200"
+    ],
+    [
+     0,
      "0x600d7b00",
      "fccfb1f60000acc91fa500c91bf8fef046044308470cf1d5cdcb00000059045c085d0cf8fe109786831e92f1d8dce480f8fff8fee842044a084e0c4b104f141cfac88603c910cd25000000a500c807cd6000000058045a085b0c5e105f14f8fe18dd933d1f00f014df0004cf20fccdeaf60000f1e4f8c504f8c103fcdcc83d6aa2f164f064fcc9eaf60000c91df82804ba00c816040cf48ef2112b02af18c4f8a500c9068501ca048500ce20df0000cf20fccdb1f60000f1e4f8c504f8c103fcdcc83d6aa2f164f064fcc9b1f60000c805ccd000f82004b000c905ccc60004f494ca04cf2087fccdeaf60000f1e4f8c504f8c103fcdcc83d6aa2f164f064fcc9eaf60000c805cc9b00f82404b500c905cc9100fccdfaf60000f1e4f8c504f8c103fcdcc83d6aa2f164f064fcc9faf60000c970f82804ba00c8698da502c40ea502c8068502ca078501ca030487f8c104f8c303edf1e40487f153f4bef4f52902a518c4f5fcdca67c0d60f06caf00c833fccd11f90000f1e4f8c504f8c103fcdcc83d6aa2f164f064fcc911f90000c913f82004b000c80c8f0104f47444a503c4fbce20df00000100"
     ],
     [
      0,
      "0x600d7d00",
-     "dd29703000f060f8fee84a044e084b0c4f10fcdcc83d6aa2fad0787bf060fcc8faf60000c970f82804ba00c8692230fcddd07d0d609808f06419f06d1badc90e2002210248aa0cc0f0cc4b005c0cf8240cfad1b002fcdfb07d0d6008f06619a505c3048505a5fbc20485fb2905e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e4f174f87016220248aa0cc0ca5a045b085e0c5f10f8fe18dc00723000"
+     "f8fed0422046044a084e0c431047144b184f1c004224806fdddc3b1f00f0144228fcdcc83d6aa2fad0787bf060fcc8faf60000c96ff82804ba00c868f8663cfcc932460000c95df8663efcc950430000c95258288f00a007c8168f0ca000c8108f18a001c80a8f24a002c8048f30f1ecf1724b245e1c0081f8c5015c24f1e5f174f04881f8e101a500c805f8c604f8e20f2afb99f1e0f171f05940a00cc0dacc0f005d1c0800f0594540a00cc0fa582059045a085b0c5c105d145e185f1cdd6b6f3000f0605e24ba00c86622065c18f8240cfad1b002472cfcdf007f0d600888f8c40198f1e1f174f04488f8e001a000c805f8c504f8e10f29fba505c3048505a5fbc20485fb2905e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711648aa0cc0b259045a085b0c5c105d145e185f1cf8fe30dc5f713000"
     ],
     [
      0,
-     "0x600d7db0",
+     "0x600d7f00",
      "d4fe10ff4cff88ffc4ff00003c007800b400f0002c01"
     ],
     [
      0,
-     "0x600d7dd0",
+     "0x600d7f20",
      "040004000400040004000300040004000400040004000400"
+    ],
+    [
+     0,
+     "0x602c322a",
+     "dcd64b0101"
     ],
     [
      0,
      "0x602ca6a5",
      "dc8dd4e0ff"
+    ],
+    [
+     0,
+     "0x60302f74",
+     "dc8c38ddff"
+    ],
+    [
+     0,
+     "0x603def82",
+     "dcfe8eef00cbcb"
     ],
     [
      0,
@@ -2247,7 +2277,7 @@
     [
      0,
      "0x612d5000",
-     "f8fee046044a084e0c431047144b184f1c00fc81a4482d61082c8d03e8ddd768fffef01489e5e5f1e5fcdc08482d61f1746048aa0cc0e48001fc8100482d6100fc8104482d6159045a085b0c5c105d145e185f1cf8fe20df0000"
+     "f8fee046044a084e0c431047144b184f1c00fc81a4482d618001fc8100482d6100fc8104482d61806fddcb68fffef014ddd013e0fe000093fcdcc83d6aa2fad0707bf060fcc8eaf60000c90cf82004b000c80592ca049a0008bf00c90504ca1d88f8c4019cf1e1f174f04488f8e001a000c805f8c504f8e10f29fb88e0e0f1e0fcdd08482d61f17165ba00c80b88e099f1e0f171f07548aa0cc0c059045a085b0c5c105d145e185f1cf8fe20df0000"
     ],
     [
      0,
@@ -2262,7 +2292,7 @@
     [
      0,
      "0x612d6000",
-     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cca401fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cc8201fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd100a002c905ccea00a003c905cc0201a004c905ccff00cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc2801fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5500fcc90a900000c905cc6a00fcc904900000c905cc7e00fcc906900000c905cc7700fcc932900000c905cc6800fcc931900000c905cc6100ccb40000fc8100482d618001fc81184d2d61fc81144d2d61cc9c00fca404482d61a000c90d800bfc8104482d61cc7f0028fffc8104482d61cc7400fca404482d61a00bc90c00fc8104482d61cc60002801fc8104482d61cc55008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb60fca704482d61fca5a4482d61a500c808fac3b103ca06fac38d038e8188f8fefcdda846fffec010f8fe048001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc65f8a0"
+     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cc0002fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61ccde01fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd100a002c905ccea00a003c905cc0201a004c905ccff00cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc8401fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5500fcc90a900000c905cc6a00fcc904900000c905cc7e00fcc906900000c905cc7700fcc932900000c905cc6800fcc931900000c905cc6100cc100100fc8100482d618001fc81184d2d61fc81144d2d61ccf800fca404482d61a000c90d800bfc8104482d61ccdb0028fffc8104482d61ccd000fca404482d61a00bc90c00fc8104482d61ccbc002801fc8104482d61ccb1008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb6083fca5a4482d61a500c91efca504482d61fac18d03868d88f8fefcddad46fffec010f8fe04ca03cb806fdd3d57fffef014dd4204e0fe0000b000c84cfca5a4482d61a500c90508ca048a06f1e9f174fca404482d61f8c401f1e1f1748d2905f8e10ffca404482d61f8e001a000c810f8c104f040f8e00ff214f050ca0bf040f8e0f0f214f0508001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc09f8a0"
     ],
     [
      0,
@@ -2292,7 +2322,7 @@
     [
      0,
      "0x612d7600",
-     "f8fee046044a084e0c431047144b184f1c8001fc81a4482d61082cb103e8ddd642fffef01489e5e5f1e5fcdc08482d61f1746048aa0cc0e4fcdc08482d61fcddd07d0d600870f06d1bacc9322004210248aa0cc0f2082cb103e804f8fefcddf731fffec010f8fe0489e5e5f1e5fcdc08482d61f174006048aa0cc0dc59045a085b0c5c105d145e185f1cf8fe20df0000"
+     "f8fee046044a084e0c431047144b184f1c8001fc81a4482d61806fddd942fffef014dddeeddffe000093bf00c8042306fcde08482d6100bf00c90504ca1d81f8c5019cf1e5f174f04482f8e201aa00c805f8c504f8e10f29fb66220440a00cc0d859045a085b0c5c105d145e185f1cf8fe20df0000"
     ],
     [
      0,
@@ -2308,6 +2338,16 @@
      0,
      "0x612d7c00",
      "fe00180004001800fe00300014000400160118000400180026011800040018001a0130000c0004002e011800040004003e011800040004002e011c00080004003a011c00080004002e0120000400140036012000040008003e0120000400140046011800140004004e011c000400140046013000140004005e011800040004006e011800040010005e011c00080004005e0120000400140066012000040008006a012800080004006e012c00040008007a0118000c00040076011c000400080086011c000400080076012400140004007601280004000c008601280004000c008e011800040004009e011800040010008e011c00080004008e0120000400140096012000040008009a012800080004009e012c0004000800aa0118000c000400a6011c0004001400b6011c0004000400b6012c0004000400aa0130000c000400be01180014000400be011c0004000800be01240010000400be01280004000800be01300014000400"
+    ],
+    [
+     0,
+     "0x612d7e00",
+     "a001c906800bca18a002c906800bca10a003c906800bca08a004c904800bf1eefad2e765f052dc0bb4fefe"
+    ],
+    [
+     0,
+     "0x612d7e80",
+     "a501c905cc1c00a502c905cc1500a503c905cc0e00a504c905cc0700a50bc90af8060cdce67010ffdc127110"
     ],
     [
      1,
