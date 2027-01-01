@@ -58,5 +58,7 @@ Thank you to **Olympus**, **GitHub**, **OpenCode**, **Caduceus**, **Fishcu**, **
 
 ## Support
 
-I don't have PayPal or other money apps for donations, but my three Kitty Kats put together an Amazon wishlist if you'd like to show appreciation for the effort:
-https://www.amazon.com/hz/wishlist/ls/1W2EOKOSMBU49
+Thank you to ac6044cw on MU-43.com for donating to pay for a month of AI usage!
+With his support, full HSL control (Hue/Saturation/Luminance) is now working on the E-M1 MIII.
+
+If you would like to be a part of this project and support, please reach out and we can figure out a way for you to donate.
