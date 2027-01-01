@@ -1,6 +1,6 @@
 # HSL Hue Shifting for the five Color Profiles
 
-Status: **implemented in `tools/patch_color_profile_native.py` (0x2530)**.
+Status: **implemented in `tools/patch_color_profile_native.py` (0x2531)**.
 Verified in OM-Emu E139: editor page, per-mode storage, clamping, builder output
 (record `+18`), stock saturation/luminance preservation, and a full S1/S2
 capture that writes a JPEG with zero errors. Not camera-tested. Firmware:
@@ -37,13 +37,13 @@ Green-Cyan, Green, Yellow-Green.
 Hue units are **1000 per editor step** (range -7000..+7000 for steps -7..+7),
 matching the PEN-F/Caduceus hue tables (`tools/patch_looks.py` `HUE_LUT`).
 0x252b already hooks this builder in `CODE_LUM` (`0x600d7d00`) to apply
-luminance at `+22`; 0x2530 adds a second pass that writes hue at `+18`.
+luminance at `+22`; 0x2531 adds a second pass that writes hue at `+18`.
 
 ## 3. Storage
 
 `0xf6fa` (36 s16 = 72 bytes) is already full: bytes 0..59 hold five 12-byte
 S/L records, bytes 60..63 the magic `0x4632 0x4350`, and bytes 64..71 were
-unused.  Twelve hue nibbles per mode × five modes need 30 bytes, so 0x2530
+unused.  Twelve hue nibbles per mode × five modes need 30 bytes, so 0x2531
 uses:
 
 - **0xf6fa bytes 64..68**: one marker byte per mode (`0xA5` = this mode's hue
@@ -104,15 +104,15 @@ Storage stays per mode: `Vivid` (PM 0), `Natural` (PM 1), `Muted` (PM 2),
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN \
-  out/E1399999_cp_2530_hue_names.BIN --version 0x2530
+  out/E1399999_cp_2531_fix.BIN --version 0x2531
 ```
 
-Final file: `out/E1399999_cp_2530_hue_names.BIN` (copy `out/E1399999.BIN`), version
-`0x2530`, sha256
-`5e6f158f295aa0f7903afe6f2a665927ac17a6cb88f0e13b245b50fded9ef0ab`.
-`builder/mods.json` matches this build: 145 edits, 6683 changed bytes, blocks 0
+Final file: `out/E1399999_cp_2531_fix.BIN` (copy `out/E1399999.BIN`), version
+`0x2531`, sha256
+`8c211d49857a1a33dc52ce38e0c70119257fdefcd4a98ef11082b12531bff1dd`.
+`builder/mods.json` matches this build: 145 edits, 6688 changed bytes, blocks 0
 and 1, stock digest
-`830c5888b288754765bbc6e89064c2594aad584f8b2452222c455ada76ecd6d2`.
+`d9e33c437941c3bc0b5165533d7d210ded36f62abbb89f76280050cc31431044`.
 `modcore.build` from the pack reproduces the same container byte for byte.
 Two independent builds are byte-identical.
 

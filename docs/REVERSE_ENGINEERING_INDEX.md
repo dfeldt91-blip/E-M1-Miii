@@ -18,8 +18,8 @@ Art Filter work.
 | [ART_FILTER_KERNELS.md](ART_FILTER_KERNELS.md) | Downstream kernels/ISP paths | Vignette decoded; grain/blur pending |
 | [ART_FILTER_MENU.md](ART_FILTER_MENU.md) | Menu names, icons, validator, PM/SCP tables, resource patching | UI resources decoded |
 | [FRAME_EFFECT_PICTURE_MODES.md](FRAME_EFFECT_PICTURE_MODES.md) | Frame/vignette for non-Art picture modes; failed tests and frame-only injection plan | Plan only, not camera-tested |
-| [HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md) | Hue Shifting page for the five Color Profiles: builder record +18, per-mode storage in hidden preset properties, marker bytes, dial mapping, tests | Implemented (0x2530); OM-Emu verified UI/storage/builder/dials/full capture; not camera-tested |
-| [PROFILE_NAMES.md](PROFILE_NAMES.md) | Profile 1–5 renaming of PM 7/0/1/2/5 across SCP, main-menu lists, Picture Mode Settings and Picture Bracket; button-stub relocation fixing the panorama overlap | Implemented (0x2530); table verification and OM-Emu checks; not camera-tested |
+| [HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md) | Hue Shifting page for the five Color Profiles: builder record +18, per-mode storage in hidden preset properties, marker bytes, dial mapping, tests | Implemented (0x2531); OM-Emu verified UI/storage/builder/dials/full capture; not camera-tested |
+| [PROFILE_NAMES.md](PROFILE_NAMES.md) | Profile 1–5 renaming of PM 7/0/1/2/5 across SCP, main-menu lists, Picture Mode Settings and Picture Bracket; button-stub relocation fixing the panorama overlap | Implemented (0x2531); table verification and OM-Emu checks; not camera-tested |
 | [FINDINGS.md](FINDINGS.md) | Older broad firmware findings and camera tests | Historical |
 
 ## Related mod records

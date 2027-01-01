@@ -317,6 +317,12 @@ def patch_lang(block1):
         struct.pack_into("<I", b, o + LANG_TAB + 4 * sid, LANG_RAM + pos)
         print("  language string %#x = %r at block1+%#x" % (sid, text, o + pos))
         pos += len(enc)
+    # Guard: tools/patch_owner_title.py allocates into even-aligned zero runs
+    # and would otherwise start on the last string's NUL terminator, appending
+    # the owner text to Profile 5.  A non-zero word after the terminator makes
+    # the allocator move to the free run after our strings.
+    check(pos + 2 <= LANG_RUN + 0x150, "no room for the language guard")
+    b[o + pos:o + pos + 2] = b"\xff\xff"
     return bytes(b)
 
 

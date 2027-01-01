@@ -1,6 +1,6 @@
 # Profile 1–5 names for the five Color Profile Picture Modes
 
-Status: **implemented in `tools/patch_color_profile_native.py` (0x2530)**.
+Status: **implemented in `tools/patch_color_profile_native.py` (0x2531)**.
 The five repurposed Picture Modes are renamed from the stock labels to
 Profile 1–5. Verified in the built firmware tables and in OM-Emu boot/editor
 tests. Not camera-tested. Firmware: official E-M1 Mark III 1.6
@@ -105,14 +105,14 @@ other mod in `builder/mods.json`; `modcore.build` succeeds for
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN \
-  out/E1399999_cp_2530_hue_names.BIN --version 0x2530
+  out/E1399999_cp_2531_fix.BIN --version 0x2531
 ```
 
-- `out/E1399999_cp_2530_hue_names.BIN` (copy `out/E1399999.BIN`)
-- version `0x2530`
-- SHA-256 `5e6f158f295aa0f7903afe6f2a665927ac17a6cb88f0e13b245b50fded9ef0ab`
-- `builder/mods.json`: **145 edits, 6683 changed bytes**, blocks 0 and 1,
-  stock digest `830c5888b288754765bbc6e89064c2594aad584f8b2452222c455ada76ecd6d2`
+- `out/E1399999_cp_2531_fix.BIN` (copy `out/E1399999.BIN`)
+- version `0x2531`
+- SHA-256 `8c211d49857a1a33dc52ce38e0c70119257fdefcd4a98ef11082b12531bff1dd`
+- `builder/mods.json`: **145 edits, 6688 changed bytes**, blocks 0 and 1,
+  stock digest `d9e33c437941c3bc0b5165533d7d210ded36f62abbb89f76280050cc31431044`
 - `modcore.build` from the pack reproduces the final container byte for byte.
 
 Python/emulator checks:
@@ -127,3 +127,9 @@ Python/emulator checks:
 - `modcore.build` for panorama + color_profile succeeds with no overlap.
 
 Not camera-tested.
+
+## 6. Owner-title collision (fixed in 0x2531)
+
+`tools/patch_owner_title.py` allocates a longer owner title in even-aligned zero runs after the English language trailer. Because the terminating NUL of our last string ("Profile 5") was the start of a long zero run, the owner-title allocator placed its text starting at that terminator. The camera then read the `0xF64` string as `"Profile 5ac6044cw on MU-43.com"` (the owner text appeared in the Profile 5 SCP cell and name).
+
+`patch_lang()` now writes a two-byte non-zero guard (`0xFF 0xFF`) immediately after the last string's terminator. Full all-mods builds with owner text lengths 1, 8, 10, 13, 20, 23 and 36 were checked: SID `0xF64` always resolves to exactly `Profile 5`, and the owner-title SID resolves to the typed owner text. `builder/mods.json` was regenerated for the final 0x2531 build.
