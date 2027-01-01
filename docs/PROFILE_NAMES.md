@@ -1,135 +1,111 @@
-# Profile 1–5 names for the five Color Profile Picture Modes
+# Profile labels, owner-title guard and panorama overlap fix
 
-Status: **implemented in `tools/patch_color_profile_native.py` (0x2531)**.
-The five repurposed Picture Modes are renamed from the stock labels to
-Profile 1–5. Verified in the built firmware tables and in OM-Emu boot/editor
-tests. Not camera-tested. Firmware: official E-M1 Mark III 1.6
-`OLY_E_139_1600_0000_0000.BIN` (sha256 `4f9ea315…a09aac`).
+Status: **final naming in 0x2532**: PM 0/1/2/5 keep the stock Vivid / Natural /
+Muted / Portrait names, and PM 7 (I-Enhanced) is labelled **Color Profile**.
+The temporary Profile 1–5 rename from 0x2530/0x2531 was reverted at the owner's
+request. Verified in the built tables and in full all-mods OM-Emu builds. Not
+camera-tested. Firmware: E-M1 Mark III 1.6
+`OLY_E_139_1600_0000_0000.BIN` (`4f9ea315…a09aac`).
 
 Related: [HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md),
-[PENF_EDITOR_PORT.md](PENF_EDITOR_PORT.md),
-[VIVID_PICTURE_PROFILE.md](VIVID_PICTURE_PROFILE.md).
+[PENF_EDITOR_PORT.md](PENF_EDITOR_PORT.md).
 
-## 1. Mapping
+## 1. Final names
 
-| Stock mode (setting `0x6f`) | New name | Language SID |
-|---:|---|---:|
-| 7 I-Enhanced / Color Profile | Profile 1 | `0xF60` |
-| 0 Vivid | Profile 2 | `0xF61` |
-| 1 Natural | Profile 3 | `0xF62` |
-| 2 Muted | Profile 4 | `0xF63` |
-| 5 Portrait | Profile 5 | `0xF64` |
+| Picture Mode (`0x6f`) | Final name | Label source |
+|---:|---|---|
+| 7 (i-Enhanced) | **Color Profile** | new language SID `0xF60` |
+| 0 (Vivid) | Vivid | stock SID `0x679` / `0xCBE` |
+| 1 (Natural) | Natural | stock SID `0x67A` / `0xCBF` |
+| 2 (Muted) | Muted | stock SID `0xB7` / `0xCAF` |
+| 5 (Portrait) | Portrait | stock SID `0x67D` / `0xCC0` |
 
-## 2. Language strings
+The five modes still keep separate Saturation, Luminance and Hue values (see
+[HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md)); only the display names are stock except
+PM 7.
 
-The five UTF-16LE strings are written into block 1's free zero run at
-`0x36A90` (runtime language base `0x223C00`, table `0x32C9C`, RAM base
-`0xA402B560`):
+## 2. Language string and PM 7 label surfaces
 
-- `0xF60` "Profile 1" at block1+`0x25A690`
-- `0xF61` "Profile 2" at block1+`0x25A6A4`
-- `0xF62` "Profile 3" at block1+`0x25A6B8`
-- `0xF63` "Profile 4" at block1+`0x25A6CC`
-- `0xF64` "Profile 5" at block1+`0x25A6E0`
+- `patch_lang()` writes `"Color Profile"` as SID `0xF60` (UTF-16LE) into block
+  1's free language run at block1 `0x25A690` (runtime language base
+  `0x223C00`, pointer table `0x32C9C`, RAM base `0xA402B560`).
+- Immediately after the NUL terminator the tool writes a two-byte non-zero guard
+  `FF FF` at block1 `0x25A6AC..0x25A6AD`.
+- `patch_profile_modes.patch_pm7(name_sid=0xF60)` and the native label block
+  change PM 7's stock i-Enhance SID to `0xF60` on these surfaces:
+  - SCP text lists: `0x611EC244` (patched by `patch_pm7`), `0x611ECC28`,
+    `0x611ED420`
+  - nine main-menu iconed Picture Mode label lists: `0x611B3F94`,
+    `0x611B6F38`, `0x611BAE04`, `0x61269588`, `0x6126C5A0`,
+    `0x61270630`, `0x61277BFC`, `0x6127AC8C`, `0x6127ED1C`
+  - cell-name tables: `0x611F2454` (69 rows) and `0x611F7574` (44 rows)
+  - PM name table `0x612CFE70` (41 rows)
+  - Picture Mode Settings `0x61265B44` row 0 (setting `0x157`)
+  - Picture Bracket rows `0x612656B0` (setting `0x195`)
 
-`patch_lang()` checks that the whole 0x150-byte run is zero, that each SID
-does not already point into the language section, and that all five strings
-fit.
+The rows for PM 0/1/2/5 are left stock.
 
-## 3. UI surfaces patched
+## 3. Owner-title collision guard (0x2531)
 
-All rows are 12-byte records `{u32 value, u16 type 4, u16 language SID, u32
-cond}` unless noted.
+`tools/patch_owner_title.py` allocates a longer owner title into even-aligned
+zero runs in the same language section after the English trailer. With the
+string at `0x36A90` and zeros after it, its allocator started at the string's
+NUL terminator and overwrote it, so the camera read the label as
+`"Profile 5ac6044cw on MU-43.com"` in the temporary Profile 1–5 build.
 
-### SCP text lists (picker / SCP labels)
+The `FF FF` guard ends the zero run at the terminator, so `owner_title` moves to
+the next free run (`0x36AAE`) and the Color Profile string stays intact. Checked
+in full all-mods builds with owner text lengths 1, 8, 10, 13, 20, 23 and 36:
+SID `0xF60` always resolves to `"Color Profile"` and SID `0x2E1` resolves to
+the typed owner text.
 
-- `0x611EC244` (SCP text list B, used by the picker; PM 7 row was already
-  changed by `patch_profile_modes.patch_pm7`)
-- `0x611ECC28`
-- `0x611ED420`
+## 4. Panorama overlap fix
 
-Each row with value `7` -> `0xF60`, `0` -> `0xF61`, `1` -> `0xF62`,
-`2` -> `0xF63`, `5` -> `0xF64`.
-
-### Main-menu iconed Picture Mode label lists (9 tables)
-
-- `0x611B3F94`, `0x611B6F38`, `0x611BAE04`, `0x61269588`,
-  `0x6126C5A0`, `0x61270630`, `0x61277BFC`, `0x6127AC8C`,
-  `0x6127ED1C`
-
-The matching 12-byte rows (type 4) are changed from the stock icon SIDs
-(`0xCA9`, `0xCBE`, `0xCBF`, `0xCAF`, `0xCC0`) to `0xF60..0xF64`. Some of
-these lists contain zero/token entries between rows; the patch matches the
-exact stock 12-byte records instead of assuming fixed row offsets.
-
-### SCP cell / Picture Mode name tables (8-byte `{u32 PM value, u32 SID}`)
-
-- `0x611F2454` (69 entries) — patched IDs `7,0,1,2,5` to `0xF60..0xF64`
-- `0x611F7574` (44 entries) — same five
-- `0x612CFE70` (41 entries) — same five
-
-### Picture Mode Settings enable/disable rows (`0x61265B44`, 40 rows)
-
-| Row | Setting | Stock label | New label |
-|---:|---:|---|---|
-| 0 | `0x157` | `0x91` i-Enhance | `0xF60` Profile 1 |
-| 1 | `0x158` | `0x679` Vivid | `0xF61` Profile 2 |
-| 2 | `0x15A` | `0xB7` Muted | `0xF63` Profile 4 |
-| 3 | `0x15B` | `0x67D` Portrait | `0xF64` Profile 5 |
-
-Stock has no Natural (`0x159`) ONOFF row in this table.
-
-### Picture Bracket rows (`0x612656B0`, 20 rows)
-
-Rows for settings `0x195..0x199` have labels i-Enhance/Vivid/Natural/Muted/
-Portrait and are renamed to Profile 1..5 as well (this is where Profile 3 /
-Natural appears in a settings-row list).
-
-## 4. Overlap fix
-
-The original 0x252b button stub at `0x600D6180..0x600D620F` overlapped
-panorama's `0x600D6200..0x600D62DD` edit, which the builder rejected with:
+The 0x252b button stub at `0x600D6180..0x600D620F` overlapped panorama's
+`0x600D6200..0x600D62DD` edit, which the builder rejected with:
 
 ```text
 'panorama' and 'Color Profile editor (custom button, per-mode S/L storage)' overlap
 ```
 
-`BUTTON_STUB` was moved to `0x600D8D00` (156 B). The new
-`color_profile` edit list has **zero conflicts** with panorama and with every
-other mod in `builder/mods.json`; `modcore.build` succeeds for
+`BUTTON_STUB` is now at `0x600D8D00` (156 B). The regenerated `builder/mods.json`
+has zero conflicts with panorama or any other mod; `modcore.build` succeeds for
 `['panorama', 'color_profile']`.
 
-## 5. Build and verification
+## 5. Front dial direction
+
+The front (sub) dial `0x02031903` changes the channel. Its direction was
+reversed in 0x2532 at the owner's request: the `+` counter word at `0xA26D2FC0`
+selects the previous channel (action 1) and the `-` word at `0xA26D2FC2` selects
+the next channel (action 2). The rear (main) dial `0x02031902` still changes the
+value: `+` at `0xA26D2FB0` increases it, `-` at `0xA26D2FB2` decreases it.
+The same reversal is applied to the GUI fallback branch for `0x9031`.
+
+## 6. Build and verification
 
 ```bash
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN \
-  out/E1399999_cp_2531_fix.BIN --version 0x2531
+  out/E1399999_cp_2532_fix.BIN --version 0x2532
 ```
 
-- `out/E1399999_cp_2531_fix.BIN` (copy `out/E1399999.BIN`)
-- version `0x2531`
-- SHA-256 `8c211d49857a1a33dc52ce38e0c70119257fdefcd4a98ef11082b12531bff1dd`
-- `builder/mods.json`: **145 edits, 6688 changed bytes**, blocks 0 and 1,
-  stock digest `d9e33c437941c3bc0b5165533d7d210ded36f62abbb89f76280050cc31431044`
-- `modcore.build` from the pack reproduces the final container byte for byte.
+- `out/E1399999_cp_2532_fix.BIN` (copy `out/E1399999.BIN`)
+- version `0x2532`
+- SHA-256 `7f451bd5b2fdd600925f2f3fa2695177fe824a489ca7c1ec2ac80ce5dee97645`
+- `builder/mods.json`: **90 edits, 6394 changed bytes**, blocks 0 and 1, stock
+  digest `3b374ca4d07a78c982d5fec2284028b39e5e39e002f334975fc88f68a632e594`
+- `modcore.build` from the pack reproduces the final container byte-for-byte.
 
-Python/emulator checks:
-- block 1 SIDs `0xF60..0xF64` decode to `Profile 1`..`Profile 5`;
-- all SCP text lists, 9 main-menu label lists, both cell-name tables and the PM
-  name table hold the new SIDs for PM values 7/0/1/2/5;
-- Picture Mode Settings rows and Picture Bracket rows hold the expected new
-  SIDs;
-- OM-Emu E139 boots with the final overlay, the editor still opens/cycles
-  through SATURATION/LUMINANCE/HUE, front/rear dial edits work, and an S1/S2
-  capture saves `DCIM/100OLYMP/P1010001.JPG` with zero errors;
-- `modcore.build` for panorama + color_profile succeeds with no overlap.
+OM-Emu E139 checks:
+- with PM 1 (Natural), `sub_dial:+1` wraps `SEL` 0 -> 11 and `sub_dial:-1`
+  goes 11 -> 0 -> 1; `main_dial:+1` raises `VALS[SEL]` and `main_dial:-1`
+  lowers it (on the HUE page too);
+- PM 7's language SID resolves to `"Color Profile"`; stock label SIDs remain for
+  PM 0/1/2/5 in all SCP, menu, cell and settings tables;
+- full all-mods build with owner text "ac6044cw on MU-43.com" resolves
+  `"Color Profile"` and `"ac6044cw on MU-43.com"` separately;
+- `['panorama', 'color_profile']` builds without overlap;
+- S1/S2 capture saves `DCIM/100OLYMP/P1010001.JPG` (62857 B) with zero errors.
 
 Not camera-tested.
-
-## 6. Owner-title collision (fixed in 0x2531)
-
-`tools/patch_owner_title.py` allocates a longer owner title in even-aligned zero runs after the English language trailer. Because the terminating NUL of our last string ("Profile 5") was the start of a long zero run, the owner-title allocator placed its text starting at that terminator. The camera then read the `0xF64` string as `"Profile 5ac6044cw on MU-43.com"` (the owner text appeared in the Profile 5 SCP cell and name).
-
-`patch_lang()` now writes a two-byte non-zero guard (`0xFF 0xFF`) immediately after the last string's terminator. Full all-mods builds with owner text lengths 1, 8, 10, 13, 20, 23 and 36 were checked: SID `0xF64` always resolves to exactly `Profile 5`, and the owner-title SID resolves to the typed owner text. `builder/mods.json` was regenerated for the final 0x2531 build.

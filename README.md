@@ -22,12 +22,12 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## This app includes:
 
-- **Color Profile:** The Color Profile mod repurposes I-Enhanced as Color Profile and adds a custom button to enter the 12-channel saturation, luminance and hue editors. The five modes are named Profile 1–5 (Profile 1 = I-Enhanced, 2 = Vivid, 3 = Natural, 4 = Muted, 5 = Portrait), and each keeps its own saturation, luminance and hue values.
+- **Color Profile:** The Color Profile mod repurposes I-Enhanced as Color Profile and adds a custom button to enter the 12-channel saturation, luminance and hue editors. The I-Enhanced mode is named Color Profile, while Vivid, Natural, Muted and Portrait keep their usual names; each mode keeps its own saturation, luminance and hue values.
 - **Highlight/Shadow/Midtones:** can be saved per Picture Profile and ART Filter (if it reboots for Diorama, disable Diorama I/II in the Picture Mode Settings on Page D1)
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
-- **Color Profile editor:** 12-channel saturation bars with signed -5..+5 values, 12-channel luminance bars, and 12-channel Hue Shifting bars with signed -7..+7 values, stored per Color Profile mode; toggle the pages from a custom button on live view (repurposes the Picture Mode button function)
+- **Color Profile editor:** 12-channel saturation bars with signed -5..+5 values, 12-channel luminance bars, and 12-channel Hue Shifting bars with signed -7..+7 values, stored per Color Profile mode; toggle the pages from a custom button on live view (repurposes the Picture Mode button function); the front dial selects the channel and the rear dial changes the value
 - **Tone Curves:** a large selection added to the Gradation menu, two configurable custom slots via the app
 - **High Res Mode:** Manual/Fill Flash in Handheld (TTL lens required)
 - **Digital Teleconverter:** works in High Res Mode (best results with sharpness set lower), Enabled 3x DTC, DTC button cycles through OFF/2x/3x

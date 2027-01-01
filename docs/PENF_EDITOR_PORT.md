@@ -3630,7 +3630,7 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 The new live-view selector hook and payload hook are statically verified; OM-Emu's `S-THROUGH` stand-in cannot exercise the full live-view image path, so a camera test is still needed.
 
 
-## 0x2531: Hue Shifting page, dial controls and Profile 1..5 names for the five Color Profiles
+## 0x2532: Hue Shifting page, dial controls, stock profile names and owner-title guard
 
 Full details and test matrix: [HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md).
 
@@ -3650,7 +3650,8 @@ Full details and test matrix: [HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md).
   - combined S/L/hue edit kept the record S/L bytes and wrote hue separately;
   - builder-hook call with hue sectors `[3,-2,7,-7,0...]` gave record `+18 = [3000,7000,0,0,0,0,-2000,-7000,0,0,0,0]`, stock `+20` saturation `[225,225,224,232,281,243,225,240,199,232,374,399]`, luminance `+22 = 0`; same on Portrait;
   - full S1/S2 capture completed, wrote `DCIM/100OLYMP/P1010001.JPG` (62857 B), `errors: []`, no hang.
-- **Profile 1..5 names (0x2531):** new language SIDs `0xF60..0xF64` ("Profile 1".."Profile 5") replace the stock names for PM 7/0/1/2/5 on the SCP text lists (`0x611ec244`, `0x611ecc28`, `0x611ed420`), the nine main-menu label lists, the cell-name tables (`0x611f2454` 69 rows, `0x611f7574` 44 rows), the PM name table (`0x612cfe70`), the Picture Mode Settings rows (`0x61265b44`: i-Enhance/Vivid/Muted/Portrait, Natural has no ONOFF row) and the Picture Bracket rows (`0x612656b0`: all five). Details in [PROFILE_NAMES.md](PROFILE_NAMES.md).
+- **Final profile names (0x2532):** PM 0/1/2/5 keep the stock Vivid/Natural/Muted/Portrait labels; PM 7 (I-Enhanced) is labelled "Color Profile" through SID `0xF60`. The temporary 0x2530/0x2531 Profile 1..5 rename was reverted at the owner's request. PM 7's stock label is changed in the SCP text lists (`0x611ec244`, `0x611ecc28`, `0x611ed420`), the nine main-menu label lists, the cell-name tables (`0x611f2454`, `0x611f7574`), the PM name table (`0x612cfe70`), the Picture Mode Settings row 0 (`0x61265b44`) and the Picture Bracket row (`0x612656b0`). Details in [PROFILE_NAMES.md](PROFILE_NAMES.md).
+- **Owner-title guard:** `patch_lang` places "Color Profile" at block1 `0x25a690` and writes a `FF FF` guard after its terminator. Without it, `patch_owner_title.py` allocated the owner text starting on that terminator, producing `Profile 5<owner text>` in the old 0x2530/0x2531 builds. Verified with all-mods builds and owner text lengths 1, 8, 10, 13, 20, 23, 36: "Color Profile" resolves intact and the owner title resolves separately.
 - **Overlap fix:** `BUTTON_STUB` moved to `0x600d8d00`; the regenerated `builder/mods.json` has zero overlaps with panorama or any other mod (checked with `modcore.build` for `['panorama','color_profile']`).
 - **Limits:** not camera-tested; cross-power-cycle persistence cannot be tested in OM-Emu E139 (`--nvram` is unsupported there), and OM-Emu's `S-JPEGENC` writes the lab S-SCENE stream rather than firmware development pixels, so visual hue shift is a camera test.
 
@@ -3660,7 +3661,7 @@ Build:
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN \
-  out/E1399999_cp_2531_fix.BIN --version 0x2531
+  out/E1399999_cp_2532_fix.BIN --version 0x2532
 ```
 
-Final file: `out/E1399999_cp_2531_fix.BIN` (copy `out/E1399999.BIN`), version `0x2531`, sha256 `8c211d49857a1a33dc52ce38e0c70119257fdefcd4a98ef11082b12531bff1dd`. `builder/mods.json` matches: 145 edits, 6688 changed bytes, blocks 0 and 1, stock digest `d9e33c437941c3bc0b5165533d7d210ded36f62abbb89f76280050cc31431044`.
+Final file: `out/E1399999_cp_2532_fix.BIN` (copy `out/E1399999.BIN`), version `0x2532`, sha256 `7f451bd5b2fdd600925f2f3fa2695177fe824a489ca7c1ec2ac80ce5dee97645`. `builder/mods.json` matches: 90 edits, 6394 changed bytes, blocks 0 and 1, stock digest `3b374ca4d07a78c982d5fec2284028b39e5e39e002f334975fc88f68a632e594`.

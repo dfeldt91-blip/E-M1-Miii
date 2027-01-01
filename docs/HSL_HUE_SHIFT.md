@@ -1,6 +1,6 @@
 # HSL Hue Shifting for the five Color Profiles
 
-Status: **implemented in `tools/patch_color_profile_native.py` (0x2531)**.
+Status: **implemented in `tools/patch_color_profile_native.py` (0x2532)**.
 Verified in OM-Emu E139: editor page, per-mode storage, clamping, builder output
 (record `+18`), stock saturation/luminance preservation, and a full S1/S2
 capture that writes a JPEG with zero errors. Not camera-tested. Firmware:
@@ -37,13 +37,13 @@ Green-Cyan, Green, Yellow-Green.
 Hue units are **1000 per editor step** (range -7000..+7000 for steps -7..+7),
 matching the PEN-F/Caduceus hue tables (`tools/patch_looks.py` `HUE_LUT`).
 0x252b already hooks this builder in `CODE_LUM` (`0x600d7d00`) to apply
-luminance at `+22`; 0x2531 adds a second pass that writes hue at `+18`.
+luminance at `+22`; 0x2532 adds a second pass that writes hue at `+18`.
 
 ## 3. Storage
 
 `0xf6fa` (36 s16 = 72 bytes) is already full: bytes 0..59 hold five 12-byte
 S/L records, bytes 60..63 the magic `0x4632 0x4350`, and bytes 64..71 were
-unused.  Twelve hue nibbles per mode × five modes need 30 bytes, so 0x2531
+unused.  Twelve hue nibbles per mode × five modes need 30 bytes, so 0x2532
 uses:
 
 - **0xf6fa bytes 64..68**: one marker byte per mode (`0xA5` = this mode's hue
@@ -104,15 +104,15 @@ Storage stays per mode: `Vivid` (PM 0), `Natural` (PM 1), `Muted` (PM 2),
 MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
   python3 tools/patch_color_profile_native.py \
   work/OLY_E_139_1600_0000_0000.BIN \
-  out/E1399999_cp_2531_fix.BIN --version 0x2531
+  out/E1399999_cp_2532_fix.BIN --version 0x2532
 ```
 
-Final file: `out/E1399999_cp_2531_fix.BIN` (copy `out/E1399999.BIN`), version
-`0x2531`, sha256
-`8c211d49857a1a33dc52ce38e0c70119257fdefcd4a98ef11082b12531bff1dd`.
-`builder/mods.json` matches this build: 145 edits, 6688 changed bytes, blocks 0
+Final file: `out/E1399999_cp_2532_fix.BIN` (copy `out/E1399999.BIN`), version
+`0x2532`, sha256
+`7f451bd5b2fdd600925f2f3fa2695177fe824a489ca7c1ec2ac80ce5dee97645`.
+`builder/mods.json` matches this build: 90 edits, 6394 changed bytes, blocks 0
 and 1, stock digest
-`d9e33c437941c3bc0b5165533d7d210ded36f62abbb89f76280050cc31431044`.
+`3b374ca4d07a78c982d5fec2284028b39e5e39e002f334975fc88f68a632e594`.
 `modcore.build` from the pack reproduces the same container byte for byte.
 Two independent builds are byte-identical.
 
@@ -159,7 +159,7 @@ Screenshot of the HUE page: white heading at x=326..393, y=24..51 (the
 ### 6.3 Dial control (passed)
 
 The raw dial codes `0x02031902` (rear/main dial) and `0x02031903` (front/sub dial) carry no sign; the raw translator hook (`CODE_XLAT` at `0x612d6600`) now:
-- for the **front dial** (`0x02031903`), reads the dial counter words at `0xa26d2fc0` (+8, `+` detents) and `0xa26d2fc2` (+10, `-` detents), clears both, and sets action `2` (next channel) or `1` (previous channel);
+- for the **front dial** (`0x02031903`), reads the dial counter words at `0xa26d2fc0` (+8, `+` detents) and `0xa26d2fc2` (+10, `-` detents), clears both, and sets action `1` (previous channel) for + detents or `2` (next channel) for - detents;
 - for the **rear dial** (`0x02031902`), does the same on `0xa26d2fb0` / `0xa26d2fb2` and sets action `3` (value +1) or `4` (value -1).
 
 The slot layout comes from the E-M1 dial table (E139 `0xa26d2f98`, 16 bytes per slot: slot 1 = main/rear, slot 2 = sub/front; +8/+10 are the two detent counters; the same words OM-Emu checks). Keys and the existing `0x9031/0x9032` paths remain as fallback.
@@ -167,11 +167,11 @@ The slot layout comes from the E-M1 dial table (E139 `0xa26d2f98`, 16 bytes per 
 OM-Emu checks (initial state `SEL=0`, `VALS[0]=0`):
 
 ```text
-sub_dial:+1   -> SEL=1
-main_dial:+1  -> VALS[1]=1
-main_dial:-1  -> VALS[1]=0
-sub_dial:-1   -> SEL=0
-main_dial:-1  -> VALS[0]=-1
+sub_dial:+1   -> SEL=11 (previous channel, wraps)
+sub_dial:-1  -> SEL=0
+sub_dial:-1  -> SEL=1 (next channel)
+main_dial:+1  -> VALS[SEL] += 1
+main_dial:-1  -> VALS[SEL] -= 1
 ```
 
 On the HUE page, `sub_dial:+1` selected channel 2 and `main_dial:+1` twice wrote `VALS[1]=2`, `0xf7e9 = 97 77 77 77 77 77`, marker `0x624465c8 = 0xa5`. Sequential `sub_dial:+1` presses advance `SEL` 0 -> 1 -> 2 -> 3 and `sub_dial:-1` goes back; multiple detents inside one token (`sub_dial:+2`) coalesce to one action because the raw events arrive before the next GUI post, which is acceptable for single-detent use.

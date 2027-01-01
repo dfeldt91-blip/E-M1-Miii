@@ -38,8 +38,9 @@ Key input: physical keys are caught in the stock raw-key translator (blob A
 0x02031902 edit the selected value, LEFT/RIGHT and the front (sub) dial
 0x02031903 select the channel, and OK/MENU/INFO or the first shutter half-press
 exit.  The raw dial hook reads and clears the E139 dial counter words
-(0xa26d2fb0/+2 for the rear dial, 0xa26d2fc0/+2 for the front dial): + detents
-give channel+ / value+, - detents give channel- / value-.  When the editor is
+(0xa26d2fb0/+2 for the rear dial, 0xa26d2fc0/+2 for the front dial): rear +
+gives value+ and rear - gives value-; front + gives the previous channel and
+front - gives the next channel (reversed to match the owner's preference).  When the editor is
 closed the translator replays the stock path unchanged.  The deferred hook
 refreshes the editor on every GUI event while active so display/EVF switches
 reassert the overlay.
@@ -153,21 +154,16 @@ F6FA_DESC_OFF = 0x7B78          # (property 0xf6fa >> 4) * 8
 LUM_BASE = 0x3B1
 LUM_LUT_VALUES = (-300, -240, -180, -120, -60, 0, 60, 120, 180, 240, 300)
 LUM_DEFAULT_VALUES = (4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4)
-CP_NAME_SIDS = (0xF60, 0xF61, 0xF62, 0xF63, 0xF64)
-CP_NAME_TEXTS = ("Profile 1", "Profile 2", "Profile 3", "Profile 4", "Profile 5")
-# Picture Mode GUI value -> language SID.  The owner's order is
-# I-Enhanced / Vivid / Natural / Muted / Portrait -> Profile 1 / 2 / 3 / 4 / 5.
-CP_MODE_NAMES = {7: 0xF60, 0: 0xF61, 1: 0xF62, 2: 0xF63, 5: 0xF64}
-CP_MODE_ORDER = (7, 0, 1, 2, 5)
-CP_STOCK_TEXT_SIDS = {7: 0x91, 0: 0x679, 1: 0x67A, 2: 0xB7, 5: 0x67D}
-CP_STOCK_ICON_SIDS = {7: 0xCA9, 0: 0xCBE, 1: 0xCBF, 2: 0xCAF, 5: 0xCC0}
+CP_NAME_SID = 0xF60
+CP_NAME_TEXT = "Color Profile"
 LANG_SEC, LANG_TAB, LANG_RAM, LANG_RUN = 0x223C00, 0x32C9C, 0xA402B560, 0x36A90
-EXTRA_TEXT_LISTS = (0x611EC244, 0x611ECC28, 0x611ED420)
+EXTRA_TEXT_LISTS = (0x611ECC28, 0x611ED420)
 LABEL_LISTS = (0x611B3F94, 0x611B6F38, 0x611BAE04, 0x61269588,
                 0x6126C5A0, 0x61270630, 0x61277BFC, 0x6127AC8C, 0x6127ED1C)
-CELL_NAME_TABS = ((0x611F2454, 69), (0x611F7574, 44))
-PM_NAME_TAB = 0x612CFE70
 PM_SET_ROWS = 0x61265B44
+# Secondary 44-entry cell-name table and the Picture Bracket row list: patch
+# PM 7's stock i-Enhance label to Color Profile there too.
+CELL_NAME_TAB2 = 0x611F7574
 PM_BRACKET_ROWS = 0x612656B0
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
@@ -302,34 +298,30 @@ def check(cond, msg):
 
 
 def patch_lang(block1):
-    """Add our five Profile 1..5 strings so stock/art_gradation SIDs do not collide."""
+    """Add our Color Profile string so stock/art_gradation SIDs do not collide."""
     b = bytearray(block1)
     o = LANG_SEC
     check(set(b[o + LANG_RUN:o + LANG_RUN + 0x150]) == {0}, "language zero run is not free")
+    sid = CP_NAME_SID
+    ptr = struct.unpack_from("<I", b, o + LANG_TAB + 4 * sid)[0]
+    check(not (LANG_RAM <= ptr < LANG_RAM + 0x36C00),
+          "sid %#x already points into the section" % sid)
+    enc = CP_NAME_TEXT.encode("utf-16-le") + b"\0\0"
     pos = LANG_RUN
-    for sid, text in zip(CP_NAME_SIDS, CP_NAME_TEXTS):
-        ptr = struct.unpack_from("<I", b, o + LANG_TAB + 4 * sid)[0]
-        check(not (LANG_RAM <= ptr < LANG_RAM + 0x36C00),
-              "sid %#x already points into the section" % sid)
-        enc = text.encode("utf-16-le") + b"\0\0"
-        check(pos + len(enc) <= LANG_RUN + 0x150, "no room for %r" % text)
-        b[o + pos:o + pos + len(enc)] = enc
-        struct.pack_into("<I", b, o + LANG_TAB + 4 * sid, LANG_RAM + pos)
-        print("  language string %#x = %r at block1+%#x" % (sid, text, o + pos))
-        pos += len(enc)
-    # Guard: tools/patch_owner_title.py allocates into even-aligned zero runs
-    # and would otherwise start on the last string's NUL terminator, appending
-    # the owner text to Profile 5.  A non-zero word after the terminator makes
-    # the allocator move to the free run after our strings.
-    check(pos + 2 <= LANG_RUN + 0x150, "no room for the language guard")
-    b[o + pos:o + pos + 2] = b"\xff\xff"
+    check(pos + len(enc) + 2 <= LANG_RUN + 0x150, "no room for %r" % CP_NAME_TEXT)
+    b[o + pos:o + pos + len(enc)] = enc
+    struct.pack_into("<I", b, o + LANG_TAB + 4 * sid, LANG_RAM + pos)
+    # Guard: patch_owner_title allocates in even-aligned zero runs; without this
+    # it can start on our terminator and append the owner text to this string.
+    b[o + pos + len(enc):o + pos + len(enc) + 2] = b"\xff\xff"
+    print("  language string %#x = %r at block1+%#x" % (sid, CP_NAME_TEXT, o + pos))
     return bytes(b)
 
 
 def build_native(main):
     from patch_color_profile_editor import asm
     main = defaults.patch(main, True, True)
-    main = modes.patch_pm7(main, name_sid=CP_NAME_SIDS[0])
+    main = modes.patch_pm7(main, name_sid=CP_NAME_SID)
     m = bytearray(main)
 
     # ---- map Vivid/Natural/Muted/Portrait snapshot types to Color Profile ----
@@ -503,59 +495,34 @@ button_done:
           "button action-99 jump entry differs")
     struct.pack_into("<I", gui, j, BUTTON_STUB)
 
-    # ---- Profile 1..5 names on every label surface ------------------------
-    # patch_pm7 above already changed PM 7's row 0 in 0x611ec244 to Profile 1.
-    for pm in CP_MODE_ORDER:
-        new_sid = CP_MODE_NAMES[pm]
-        for old_sid, expected, what in ((CP_STOCK_TEXT_SIDS[pm], 3, "text"),
-                                         (CP_STOCK_ICON_SIDS[pm], 9, "label")):
-            pat = struct.pack("<IHH", pm, 4, old_sid)
-            hits, pos = [], 0
-            while True:
-                i = gui.find(pat, pos)
-                if i < 0:
-                    break
-                hits.append(i)
-                pos = i + 1
-            exp = expected - (1 if (pm == 7 and what == "text") else 0)
-            check(len(hits) == exp,
-                  "PM %d %s rows: found %d, expected %d" % (pm, what, len(hits), exp))
-            for i in hits:
-                struct.pack_into("<H", gui, i + 6, new_sid)
-    # 8-byte {PM value, language SID} tables: two 69-entry cell-name arrays and
-    # the 41-entry PM name table.
-    for base, count, stock in ((CELL_NAME_TABS[0][0], CELL_NAME_TABS[0][1], CP_STOCK_ICON_SIDS),
-                                 (CELL_NAME_TABS[1][0], CELL_NAME_TABS[1][1], CP_STOCK_ICON_SIDS),
-                                 (PM_NAME_TAB, 41, CP_STOCK_TEXT_SIDS)):
-        seen = set()
-        for i in range(count):
-            off = g(base) + 8 * i
-            v, sid = struct.unpack_from("<II", gui, off)
-            if v in stock:
-                check(sid in (stock[v], CP_MODE_NAMES[v]),
-                      "table %#x row %d PM %d has unexpected SID %#x" % (base, i, v, sid))
-                struct.pack_into("<I", gui, off + 4, CP_MODE_NAMES[v])
-                seen.add(v)
-        check(seen == set(stock), "table %#x misses PMs: %s" % (base, sorted(set(stock) - seen)))
-    # Picture Mode Settings rows (0x157/0x158/0x15a/0x15b -> i-Enhance/Vivid/
-    # Muted/Portrait; Natural has no ONOFF row in the stock table) and the
-    # Picture Bracket rows (0x195..0x199, which include all five).
-    for base, count, expected in ((PM_SET_ROWS, 40, {7, 0, 2, 5}),
-                                   (PM_BRACKET_ROWS, 20, {7, 0, 1, 2, 5})):
-        seen = set()
-        for i in range(count):
-            off = g(base) + 12 * i
-            v, typ, sid, cond = struct.unpack_from("<IHHI", gui, off)
-            if typ != 4:
-                continue
-            for pm, old_sid in CP_STOCK_TEXT_SIDS.items():
-                if sid == old_sid:
-                    struct.pack_into("<H", gui, off + 6, CP_MODE_NAMES[pm])
-                    seen.add(pm)
-                    break
-        check(seen == expected,
-              "table %#x renamed PMs %s, expected %s" % (base, sorted(seen), sorted(expected)))
-    print("  names: PM 7/0/1/2/5 -> Profile 1/2/3/4/5 on SCP, menus and settings")
+    # ---- remaining i-Enhance label tables ----------------------------------
+    for a in EXTRA_TEXT_LISTS:
+        row = g(a)
+        check(struct.unpack_from("<IHH", gui, row) == (0x7, 4, 0x91),
+              "PM text list %#x row 0 is not i-Enhance" % a)
+        struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
+    for a in LABEL_LISTS:
+        row = g(a)
+        check(struct.unpack_from("<IHH", gui, row) == (0x7, 4, 0xCA9),
+              "PM label list %#x row 0 is not i-Enhance" % a)
+        struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
+    row = g(PM_SET_ROWS)
+    check(struct.unpack_from("<IHH", gui, row) == (0x157, 4, 0x91),
+          "Picture Mode Settings row 0 is not i-Enhance")
+    struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
+    row = g(CELL_NAME_TAB2)
+    check(struct.unpack_from("<II", gui, row) == (0x7, 0xCA9),
+          "secondary cell-name table row 0 is not i-Enhance")
+    struct.pack_into("<I", gui, row + 4, CP_NAME_SID)
+    found_bracket = False
+    for i in range(20):
+        off = g(PM_BRACKET_ROWS) + 12 * i
+        v, t, sid, cond = struct.unpack_from("<IHHI", gui, off)
+        if (v, t, sid) == (0x195, 4, 0x91):
+            struct.pack_into("<H", gui, off + 6, CP_NAME_SID)
+            found_bracket = True
+            break
+    check(found_bracket, "Picture Bracket i-Enhance row not found")
 
     # ---- palette data and object -----------------------------------------
     check(set(gui[g(ARGB):g(ARGB) + 4 * PAL_COUNT]) == {0xFF}, "palette ARGB area not free")
@@ -1212,10 +1179,10 @@ not_key_dial_front:
     BNE not_key_dial_done
     MOV (0x@KEYTMP@),d0
     CMP 0,d0
-    BGE front_dial_right
-    JMP post_left
-front_dial_right:
+    BGE front_dial_left
     JMP post_right
+front_dial_left:
+    JMP post_left
 not_key_dial_done:
     JMP post_done
 post_exit:
@@ -1561,13 +1528,13 @@ xl4:
     MOVHU (0x@FRONT_PLUS@),d2
     CMP 0,d2
     BEQ xl_front_minus
-    MOV 2,d1
+    MOV 1,d1
     BRA xl_dial_clear_front
 xl_front_minus:
     MOVHU (0x@FRONT_MINUS@),d2
     CMP 0,d2
     BEQ xl_dial_clear_front
-    MOV 1,d1
+    MOV 2,d1
 xl_dial_clear_front:
     CLR d2
     MOVHU d2,(0x@FRONT_PLUS@)

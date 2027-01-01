@@ -1933,11 +1933,11 @@
   {
    "id": "color_profile",
    "title": "Custom Color Profiles (HSL editor)",
-   "description": "Adds an on-camera editor for the five Color Profile modes, named Profile 1 to Profile 5: Profile 1 is the repurposed i-Enhance mode, and Profile 2 to 5 are Vivid, Natural, Muted and Portrait. Press your assigned Color Profile button to cycle through Saturation, Luminance and Hue, and Off. Each page has 12 color-channel bars: Saturation and Luminance from -5 to +5, and Hue Shift from -7 to +7. Use UP/DOWN or the rear dial to change the selected value, and LEFT/RIGHT or the front dial to choose a channel. Each Profile keeps its own settings. The Super Control Panel, main menu and Picture Mode Settings show the names Profile 1 to Profile 5.",
+   "description": "Adds an on-camera editor for the five Color Profile modes: i-Enhanced is named Color Profile, and Vivid, Natural, Muted and Portrait keep their usual names. Press your assigned Color Profile button to cycle through Saturation, Luminance and Hue, and Off. Each page has 12 color-channel bars: Saturation and Luminance from -5 to +5, and Hue Shift from -7 to +7. Use UP/DOWN or the rear dial to change the selected value, and LEFT/RIGHT or the front dial to choose a channel. Each mode keeps its own settings.",
    "camera": "",
    "requires": [],
    "conflicts": [],
-   "stock_sha256": "d9e33c437941c3bc0b5165533d7d210ded36f62abbb89f76280050cc31431044",
+   "stock_sha256": "3b374ca4d07a78c982d5fec2284028b39e5e39e002f334975fc88f68a632e594",
    "edits": [
     [
      0,
@@ -2166,73 +2166,13 @@
     ],
     [
      0,
-     "0x611b3fa6",
-     "610f"
-    ],
-    [
-     0,
-     "0x611b3fb2",
-     "620f"
-    ],
-    [
-     0,
-     "0x611b3fbe",
-     "630f"
-    ],
-    [
-     0,
-     "0x611b3fca",
-     "640f"
-    ],
-    [
-     0,
      "0x611b6f3e",
      "600f"
     ],
     [
      0,
-     "0x611b6f4a",
-     "610f"
-    ],
-    [
-     0,
-     "0x611b6f56",
-     "620f"
-    ],
-    [
-     0,
-     "0x611b6f62",
-     "630f"
-    ],
-    [
-     0,
-     "0x611b6f6e",
-     "640f"
-    ],
-    [
-     0,
      "0x611bae0a",
      "600f"
-    ],
-    [
-     0,
-     "0x611bae2e",
-     "610f"
-    ],
-    [
-     0,
-     "0x611bae52",
-     "620f"
-    ],
-    [
-     0,
-     "0x611bae76",
-     "630f"
-    ],
-    [
-     0,
-     "0x611bae9a",
-     "640f"
     ],
     [
      0,
@@ -2246,48 +2186,8 @@
     ],
     [
      0,
-     "0x611ec256",
-     "610f"
-    ],
-    [
-     0,
-     "0x611ec262",
-     "620f"
-    ],
-    [
-     0,
-     "0x611ec26e",
-     "630f"
-    ],
-    [
-     0,
-     "0x611ec27a",
-     "640f"
-    ],
-    [
-     0,
      "0x611ecc2e",
      "600f"
-    ],
-    [
-     0,
-     "0x611ecc3a",
-     "610f"
-    ],
-    [
-     0,
-     "0x611ecc46",
-     "620f"
-    ],
-    [
-     0,
-     "0x611ecc52",
-     "630f"
-    ],
-    [
-     0,
-     "0x611ecc5e",
-     "640f"
     ],
     [
      0,
@@ -2296,33 +2196,13 @@
     ],
     [
      0,
-     "0x611ed432",
-     "610f"
-    ],
-    [
-     0,
-     "0x611ed43e",
-     "620f"
-    ],
-    [
-     0,
-     "0x611ed44a",
-     "630f"
-    ],
-    [
-     0,
-     "0x611ed456",
-     "640f"
-    ],
-    [
-     0,
      "0x611f2458",
-     "600f000000000000610f000001000000620f000002000000630f000005000000640f"
+     "600f"
     ],
     [
      0,
      "0x611f7578",
-     "600f000000000000610f000001000000620f000002000000630f000005000000640f"
+     "600f"
     ],
     [
      0,
@@ -2331,43 +2211,8 @@
     ],
     [
      0,
-     "0x612656ce",
-     "610f"
-    ],
-    [
-     0,
-     "0x612656da",
-     "620f"
-    ],
-    [
-     0,
-     "0x612656e6",
-     "630f"
-    ],
-    [
-     0,
-     "0x612656f2",
-     "640f"
-    ],
-    [
-     0,
      "0x61265b4a",
      "600f"
-    ],
-    [
-     0,
-     "0x61265b56",
-     "610f"
-    ],
-    [
-     0,
-     "0x61265b62",
-     "630f"
-    ],
-    [
-     0,
-     "0x61265b6e",
-     "640f"
     ],
     [
      0,
@@ -2376,48 +2221,8 @@
     ],
     [
      0,
-     "0x6126959a",
-     "610f"
-    ],
-    [
-     0,
-     "0x612695a6",
-     "620f"
-    ],
-    [
-     0,
-     "0x612695b2",
-     "630f"
-    ],
-    [
-     0,
-     "0x612695be",
-     "640f"
-    ],
-    [
-     0,
      "0x6126c5a6",
      "600f"
-    ],
-    [
-     0,
-     "0x6126c5b2",
-     "610f"
-    ],
-    [
-     0,
-     "0x6126c5be",
-     "620f"
-    ],
-    [
-     0,
-     "0x6126c5ca",
-     "630f"
-    ],
-    [
-     0,
-     "0x6126c5d6",
-     "640f"
     ],
     [
      0,
@@ -2426,48 +2231,8 @@
     ],
     [
      0,
-     "0x6127065a",
-     "610f"
-    ],
-    [
-     0,
-     "0x6127067e",
-     "620f"
-    ],
-    [
-     0,
-     "0x612706a2",
-     "630f"
-    ],
-    [
-     0,
-     "0x612706c6",
-     "640f"
-    ],
-    [
-     0,
      "0x61277c02",
      "600f"
-    ],
-    [
-     0,
-     "0x61277c0e",
-     "610f"
-    ],
-    [
-     0,
-     "0x61277c1a",
-     "620f"
-    ],
-    [
-     0,
-     "0x61277c26",
-     "630f"
-    ],
-    [
-     0,
-     "0x61277c32",
-     "640f"
     ],
     [
      0,
@@ -2476,48 +2241,8 @@
     ],
     [
      0,
-     "0x6127ac9e",
-     "610f"
-    ],
-    [
-     0,
-     "0x6127acaa",
-     "620f"
-    ],
-    [
-     0,
-     "0x6127acb6",
-     "630f"
-    ],
-    [
-     0,
-     "0x6127acc2",
-     "640f"
-    ],
-    [
-     0,
      "0x6127ed22",
      "600f"
-    ],
-    [
-     0,
-     "0x6127ed46",
-     "610f"
-    ],
-    [
-     0,
-     "0x6127ed6a",
-     "620f"
-    ],
-    [
-     0,
-     "0x6127ed8e",
-     "630f"
-    ],
-    [
-     0,
-     "0x6127edb2",
-     "640f"
     ],
     [
      0,
@@ -2537,7 +2262,7 @@
     [
      0,
      "0x612cfe74",
-     "600f000000000000610f000001000000620f000002000000630f000005000000640f"
+     "600f"
     ],
     [
      0,
@@ -2587,7 +2312,7 @@
     [
      0,
      "0x612d6000",
-     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905ccc602fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cca402fca40c4d2d61a000c82804fc850c4d2d61a001c905cceb00a002c905cc0401a003c905cc1c01a004c905cc1901ccbb00fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc4a02fcc90c900000c905cc8e00fcc90e900000c905cc8300fcc914900000c905cc7800fcc900900000c905cc6d00fcc91e970000c905cc6200fcc908900000c905cc6f00fcc90a900000c905cc8400fcc904900000c905cc9800fcc906900000c905cc9100fcc932900000c912fca4104d2d61a000c205cc7c00cc7500fcc931900000c912fca4104d2d61a000c205cc2100cc3e00ccbc0100fc8100482d618001fc81184d2d61fc81144d2d61cca401fca404482d61a000c90d800bfc8104482d61cc870128fffc8104482d61cc7c01fca404482d61a00bc90c00fc8104482d61cc68012801fc8104482d61cc5d018a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8fca5a4482d61a502c810a005c3048005a0fbc21280fbca0ea007c3048007a0f9c20480f96083fca5a4482d61a500c91efca504482d61fac18d03868d88f8fefcdd7b46fffec010f8fe04ca08a501c804ca67806fdd0657fffef014dd0b04e0fe0000b000c905ccd900fca5a4482d61a500c90508ca048a06f1e9f174fca404482d61f8c401f1e1f1748d2905f8e10ffca404482d61f8e001a000c811f8c104f040f8e00ff214f050cc9700f040f8e0f0f214f050cc8b00806fdda156fffef014dda603e0fe0000806fdd9156fffef014ddb61de0fe0000b000c905cc6400a500c9152c7777f070f87002f87004fccca5000000f051fca404482d61e0e0fcde08482d61f1e3f17e722807f8e00ffca504482d61f8c501f1e6f178fca504482d61f8e101a500c811f8c004f044f8e10ff211f054cc0c00f044f8e1f0f211f0548001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc43f7a0"
+     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905ccc602fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cca402fca40c4d2d61a000c82804fc850c4d2d61a001c905cceb00a002c905cc0401a003c905cc1c01a004c905cc1901ccbb00fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc4a02fcc90c900000c905cc8e00fcc90e900000c905cc8300fcc914900000c905cc7800fcc900900000c905cc6d00fcc91e970000c905cc6200fcc908900000c905cc6f00fcc90a900000c905cc8400fcc904900000c905cc9800fcc906900000c905cc9100fcc932900000c912fca4104d2d61a000c205cc7c00cc7500fcc931900000c912fca4104d2d61a000c205cc4100cc1e00ccbc0100fc8100482d618001fc81184d2d61fc81144d2d61cca401fca404482d61a000c90d800bfc8104482d61cc870128fffc8104482d61cc7c01fca404482d61a00bc90c00fc8104482d61cc68012801fc8104482d61cc5d018a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8fca5a4482d61a502c810a005c3048005a0fbc21280fbca0ea007c3048007a0f9c20480f96083fca5a4482d61a500c91efca504482d61fac18d03868d88f8fefcdd7b46fffec010f8fe04ca08a501c804ca67806fdd0657fffef014dd0b04e0fe0000b000c905ccd900fca5a4482d61a500c90508ca048a06f1e9f174fca404482d61f8c401f1e1f1748d2905f8e10ffca404482d61f8e001a000c811f8c104f040f8e00ff214f050cc9700f040f8e0f0f214f050cc8b00806fdda156fffef014dda603e0fe0000806fdd9156fffef014ddb61de0fe0000b000c905cc6400a500c9152c7777f070f87002f87004fccca5000000f051fca404482d61e0e0fcde08482d61f1e3f17e722807f8e00ffca504482d61f8c501f1e6f178fca504482d61f8e101a500c811f8c004f044f8e10ff211f054cc0c00f044f8e1f0f211f0548001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc43f7a0"
     ],
     [
      0,
@@ -2597,7 +2322,7 @@
     [
      0,
      "0x612d6600",
-     "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc6d01fca500482d61a500c905cc6401fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cc2e01fcc805000002c9078503cc0f01fcc806000002c9078504cc0201fcc807000002c9078501ccf500fcc808000002c9078502cce800fcc803190302c92d04fcaec02f6da2aa00c8068502ca0efcaec22f6da2aa00c804850108fc8bc02f6da2fc8bc22f6da2ccb500fcc802190302c92d04fcaeb02f6da2aa00c8068503ca0efcaeb22f6da2aa00c804850408fc8bb02f6da2fc8bb22f6da2cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dce6d25fffdcf7cf5f"
+     "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc6d01fca500482d61a500c905cc6401fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cc2e01fcc805000002c9078503cc0f01fcc806000002c9078504cc0201fcc807000002c9078501ccf500fcc808000002c9078502cce800fcc803190302c92d04fcaec02f6da2aa00c8068501ca0efcaec22f6da2aa00c804850208fc8bc02f6da2fc8bc22f6da2ccb500fcc802190302c92d04fcaeb02f6da2aa00c8068503ca0efcaeb22f6da2aa00c804850408fc8bb02f6da2fc8bb22f6da2cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dce6d25fffdcf7cf5f"
     ],
     [
      0,
@@ -2657,12 +2382,12 @@
     [
      1,
      "0x25a61c",
-     "f01f06a4042006a4182006a42c2006a4402006a4"
+     "f01f06a4"
     ],
     [
      1,
      "0x25a690",
-     "500072006f00660069006c006500200031000000500072006f00660069006c006500200032000000500072006f00660069006c006500200033000000500072006f00660069006c006500200034000000500072006f00660069006c006500200035000000ffff"
+     "43006f006c006f0072002000500072006f00660069006c0065000000ffff"
     ]
    ]
   }
