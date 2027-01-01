@@ -22,8 +22,8 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 ## This app includes:
 
-- **Color Profile:** The Color Profile mod repurposes I-Enhanced as Color Profile and adds a custom button to enter the 12-channel saturation, luminance and hue editors. The I-Enhanced mode is named Color Profile, while Vivid, Natural, Muted and Portrait keep their usual names; each mode keeps its own saturation, luminance and hue values.
-- **Highlight/Shadow/Midtones:** can be saved per Picture Profile and ART Filter (if it reboots for Diorama, disable Diorama I/II in the Picture Mode Settings on Page D1)
+- **Color Profile:** The Color Profile mod repurposes I-Enhanced as Color Profile and adds a custom button to enter the 12-channel saturation, luminance and hue editors. The I-Enhanced profile is named Color Profile. Each mode keeps its own saturation, luminance and hue values.
+- **Highlight/Shadow/Midtones:** can be saved per Picture Profile and ART Filter (Reboots for Diorama? Disable Diorama I/II in the Picture Mode Settings on Page D1)
 - **Menu/SCP Highlight Color:** can be set to any RGB value
 - **Live View Icon Transparency:** can be set to Stock/25/50/75 percent
 - **Saturation:** -2 Saturation fully desaturates Picture Profiles, -1 to 2 behave stock
