@@ -3628,3 +3628,39 @@ OM-Emu E139 (`--cpu-faults strict --osd-errors fail`):
 - No CPU faults or OSD errors.
 
 The new live-view selector hook and payload hook are statically verified; OM-Emu's `S-THROUGH` stand-in cannot exercise the full live-view image path, so a camera test is still needed.
+
+
+## 0x2530: Hue Shifting page, dial controls and Profile 1..5 names for the five Color Profiles
+
+Full details and test matrix: [HSL_HUE_SHIFT.md](HSL_HUE_SHIFT.md).
+
+- **Engine:** the stock Color Profile builder `0x603ded29` writes 12 x 24-byte records at `(context+12)+0x2b0`; record `+18` s16 is hue shift (stock 0, camera-proven in `tools/patch_looks.py` 1.682–1.684; units 1000 per step, -7..+7 -> -7000..+7000).
+- **UI:** button cycle is now `Off -> SATURATION -> LUMINANCE -> HUE -> Off` (`AXIS` 2 = hue). The HUE page has a `HUE` heading (new `H` glyph, table at `0x612d8400`), 12 bars, values clamped to -7..+7, 12 <-> 1 channel wrap, and a 196 px bar scale (14 px per position). The **front (sub) dial `0x02031903`** changes the selected channel and the **rear (main) dial `0x02031902`** changes the selected value; `CODE_XLAT` (`0x612d6600`) reads and clears the E139 dial counter words (`0xa26d2fc0/+2` front, `0xa26d2fb0/+2` rear): + detents map to channel+/value+, - detents to channel-/value-.
+- **Storage:** 12 hue nibbles per mode (`nibble = hue + 7`) in five hidden 6-byte properties: mode 0 PM7 -> `0xf74a`, mode 1 PM0 -> `0xf75a`, mode 2 PM1 -> `0xf7e9` (spans `0xf7e9`+`0xf7f9`), mode 3 PM2 -> `0xf809` (spans `0xf809`+`0xf821`), mode 4 PM5 -> `0xf6a1`. A marker byte in `0xf6fa` data +64+mode (`0xA5`) makes stock bytes at these hidden properties ignored until the first hue edit, which initializes the 6 bytes to `0x77` and writes the marker.
+- **Code:**
+  - `PROF_HUEPTR` at `0x600d8020` (174 B) maps current `0x6f` to the mode's storage property, validates the `0xf6fa` magic + marker, and returns the 6-byte pointer and marker address.
+  - `CODE_HUELOAD` at `0x612d8e00` (128 B) loads 12 hue values into `VALS`, AXIS=2.
+  - `CODE_POST` at `0x612d6000` (745 B) clamps/edits to -7..+7 and packs the nibble; no change to saturation/luminance records.
+  - `CODE_LUM` at `0x600d7d00` (441 B) adds a hue pass after the luminance pass: reads nibbles, indexes `HUE_LUT` at `0x600d7f40` (15 x s16 = -7000..+7000), and writes record `+18` using the same record index mapping `r = (i>>1) + (i&1)*6`. Stock `+20` saturation and our luminance `+22` remain unchanged.
+  - `BUTTON_STUB` moved from `0x600d6180` to `0x600d8d00` (156 B) to avoid panorama's `0x600d6200` edit in combined builds.
+- **OM-Emu E139 verification (`--nvram off --cpu-faults strict --osd-errors fail`):**
+  - button cycle FLAG/AXIS = `1/0, 1/1, 1/2, 0/2`; HUE screenshot heading x=326..393, y=24..51;
+  - Natural hue `[3,-2]` -> VALS `[3,-2,0...]`, marker `0x624465c8=0xa5`, `0xf7e9` data `5a7777777777`; reload returns the same; clamps at +7 and -7;
+  - Vivid (`0x6f=0`) writes `0x624465de` (`a97777777777`) with marker `0x624465c7=0xa5`, leaving Natural's marker stock; Portrait (`0x6f=5`) writes `0xf6a1` (`757777777777`);
+  - combined S/L/hue edit kept the record S/L bytes and wrote hue separately;
+  - builder-hook call with hue sectors `[3,-2,7,-7,0...]` gave record `+18 = [3000,7000,0,0,0,0,-2000,-7000,0,0,0,0]`, stock `+20` saturation `[225,225,224,232,281,243,225,240,199,232,374,399]`, luminance `+22 = 0`; same on Portrait;
+  - full S1/S2 capture completed, wrote `DCIM/100OLYMP/P1010001.JPG` (62857 B), `errors: []`, no hang.
+- **Profile 1..5 names (0x2530):** new language SIDs `0xF60..0xF64` ("Profile 1".."Profile 5") replace the stock names for PM 7/0/1/2/5 on the SCP text lists (`0x611ec244`, `0x611ecc28`, `0x611ed420`), the nine main-menu label lists, the cell-name tables (`0x611f2454` 69 rows, `0x611f7574` 44 rows), the PM name table (`0x612cfe70`), the Picture Mode Settings rows (`0x61265b44`: i-Enhance/Vivid/Muted/Portrait, Natural has no ONOFF row) and the Picture Bracket rows (`0x612656b0`: all five). Details in [PROFILE_NAMES.md](PROFILE_NAMES.md).
+- **Overlap fix:** `BUTTON_STUB` moved to `0x600d8d00`; the regenerated `builder/mods.json` has zero overlaps with panorama or any other mod (checked with `modcore.build` for `['panorama','color_profile']`).
+- **Limits:** not camera-tested; cross-power-cycle persistence cannot be tested in OM-Emu E139 (`--nvram` is unsupported there), and OM-Emu's `S-JPEGENC` writes the lab S-SCENE stream rather than firmware development pixels, so visual hue shift is a camera test.
+
+Build:
+
+```bash
+MN10300_BIN=/Users/daniel/toolchains/mn10300-elf/bin \
+  python3 tools/patch_color_profile_native.py \
+  work/OLY_E_139_1600_0000_0000.BIN \
+  out/E1399999_cp_2530_hue_names.BIN --version 0x2530
+```
+
+Final file: `out/E1399999_cp_2530_hue_names.BIN` (copy `out/E1399999.BIN`), version `0x2530`, sha256 `5e6f158f295aa0f7903afe6f2a665927ac17a6cb88f0e13b245b50fded9ef0ab`. `builder/mods.json` matches: 145 edits, 6683 changed bytes, blocks 0 and 1, stock digest `830c5888b288754765bbc6e89064c2594aad584f8b2452222c455ada76ecd6d2`.

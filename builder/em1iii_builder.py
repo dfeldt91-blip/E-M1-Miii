@@ -108,7 +108,8 @@ def do_build(stock, pack, selected, version_text, out_dir, log, options=None):
                 opts = (options or {}).get(m["id"], {})
                 extra = "".join(", %s %s" % (m["options"][k]["label"],
                                              dict(m["options"][k].get("choices", [])).get(v, v)) for k, v in opts.items())
-                fh.write("  - %s%s  (%s)\n" % (m["title"], extra, m["camera"]))
+                cam = ("  (%s)" % m["camera"]) if m["camera"] else ""
+                fh.write("  - %s%s%s\n" % (m["title"], extra, cam))
         if not selected:
             fh.write("  (none: stock 1.6)\n")
         import hashlib
@@ -130,7 +131,8 @@ def cli(argv):
     if "--list" in argv:
         for m in pack["mods"]:
             req = ("  needs: " + ", ".join(m["requires"])) if m["requires"] else ""
-            print("%-15s %s\n%17s%s\n%17s%s%s" % (m["id"], m["title"], "", m["description"], "", m["camera"], req))
+            cam = ("\n%17s%s" % ("", m["camera"])) if m["camera"] else ""
+            print("%-15s %s\n%17s%s%s%s" % (m["id"], m["title"], "", m["description"], cam, req))
         return 0
     arg = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d   # noqa: E731
     s = load_settings()
@@ -364,6 +366,7 @@ def apply_theme(root):
     st.configure("CardTitle.TLabel", background=p["card"], foreground=p["text"], font=title)
     st.configure("CardMuted.TLabel", background=p["card"], foreground=p["muted"], font=font)
     st.configure("Count.TLabel", background=p["card"], foreground=p["accent"], font=small)
+    st.configure("Thanks.TLabel", background=p["card"], foreground=p["accent"], font=small)
     st.configure("Card.TCheckbutton", background=p["card"], foreground=p["text"],
                  indicatorcolor=p["field"], bordercolor=p["field_border"],
                  lightcolor=p["card"], darkcolor=p["card"], focuscolor=p["card"])
@@ -443,10 +446,9 @@ def gui():
         side="left", padx=(12, 0), pady=(8, 0))
     ttk.Label(header, text=("Dark theme" if system_dark() else "Light theme"),
               style="Badge.TLabel").pack(side="right")
-    ttk.Label(outer, text=(
-        "Unofficial. Flashing modified firmware is at your own risk; mods marked 'not tested' "
-        "have never run on a camera."), style="Warn.TLabel", wraplength=860,
-        justify="left").pack(anchor="w", pady=(6, 12))
+    ttk.Label(outer, text="Unofficial. Flashing modified firmware is at your own risk.",
+              style="Warn.TLabel", wraplength=860,
+              justify="left").pack(anchor="w", pady=(6, 12))
 
     main = ttk.Frame(outer, style="Root.TFrame")
     main.pack(fill="both", expand=True)
@@ -507,7 +509,9 @@ def gui():
         ttk.Checkbutton(inner, text=m["title"], variable=v, style="Card.TCheckbutton",
                         command=lambda k=m["id"]: toggled(k)).grid(
             row=2 * i, column=0, sticky="w", pady=(6, 0))
-        note = m["description"] + "\n" + m["camera"]
+        note = m["description"]
+        if m["camera"]:
+            note += "\n" + m["camera"]
         if m["requires"]:
             note += "  Needs: " + ", ".join(by_id[r]["title"] for r in m["requires"]) + "."
         if m.get("conflicts"):
@@ -605,8 +609,11 @@ def gui():
     ttk.Entry(r2, textvariable=out, width=28).pack(side="left", fill="x", expand=True)
     ttk.Button(r2, text="Browse...", style="TButton",
                command=lambda: out.set(filedialog.askdirectory() or out.get())).pack(side="left", padx=(6, 0))
+    ttk.Label(bf, text="Thank you to ac6044cw on MU-43.com for donating to make this work happen!",
+              style="Thanks.TLabel", wraplength=300, justify="center").pack(
+        anchor="center", pady=(10, 0))
     b_build = ttk.Button(bf, text="Build E1399999.BIN", style="Accent.TButton")
-    b_build.pack(fill="x", pady=(10, 0))
+    b_build.pack(fill="x", pady=(6, 0))
     ttk.Label(bf, text="Version 1.601", style="CardMuted.TLabel").pack(anchor="w", pady=(6, 0))
 
     log_outer, lf = card(right, "Activity")

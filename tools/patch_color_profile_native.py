@@ -8,7 +8,8 @@ lifted host/editor code is emitted.
 Entry is a repurposed custom Button Function: stock Picture Mode function code
 284 / action 99 (the infrastructure of patch_picture_mode_button.py), labelled
 "Color Profile".  On live view (in Color Profile mode) the button cycles
-Off -> Saturation -> Luminance -> Off.  No SCP cell or INFO hook is installed.
+Off -> Saturation -> Luminance -> Hue -> Off.  No SCP cell or INFO hook is
+installed.
 
 The 12 saturation bars come from settings 0x38d..0x398 and are drawn inside
 the stock OSD flush, using the stock opaque layer-2 VSC palette.  The 12
@@ -19,17 +20,29 @@ change at record +20), then the stub writes the per-sector lightness shift at
 record +22 from LIGHT_LUT.  Stock leaves +22 at 0.  The factory default of
 0x3b1..0x3bc is a non-zero vector (4,4,4,4,4,3,4,4,4,4,4,4), which is treated
 as neutral and normalised to zeros when the luminance page is first opened.
-The full "SATURATION" or "LUMINANCE" heading is drawn centred at the top of
-the panel in a 5x7 pixel font at twice the digit scale; the 12 bars and their
-values sit in the lower part of the screen (bars y 208..408, digits y 426..442)
-so the middle of the live view stays clear.
+
+The Hue page edits 12 sector hue shifts in -7..+7.  The stock color builder
+leaves each 24-byte color record's hue field (+18) at 0; CODE_LUM writes the
+step x 1000 (-7000..+7000) there.  Hue is stored per mode in five hidden
+6-byte preset properties (0xf74a, 0xf75a, 0xf7e9, 0xf809, 0xf6a1) with one
+marker byte at 0xf6fa data+64+mode (0xa5); stock preset bytes are ignored
+until the marker is written on the first hue edit.
+
+The full "SATURATION", "LUMINANCE" or "HUE" heading is drawn centred at the
+top of the panel in a 5x7 pixel font at twice the digit scale; the 12 bars
+and their values sit in the lower part of the screen (bars y 208..408, digits
+y 426..442) so the middle of the live view stays clear.
 
 Key input: physical keys are caught in the stock raw-key translator (blob A
-0x608d3783) while the editor is active; UP/DOWN edit the selected value,
-LEFT/RIGHT and the dials select the channel, and OK/MENU/INFO or the first
-shutter half-press exit.  When the editor is closed the translator replays the
-stock path unchanged.  The deferred hook refreshes the editor on every GUI
-event while active so display/EVF switches reassert the overlay.
+0x608d3783) while the editor is active; UP/DOWN and the rear (main) dial
+0x02031902 edit the selected value, LEFT/RIGHT and the front (sub) dial
+0x02031903 select the channel, and OK/MENU/INFO or the first shutter half-press
+exit.  The raw dial hook reads and clears the E139 dial counter words
+(0xa26d2fb0/+2 for the rear dial, 0xa26d2fc0/+2 for the front dial): + detents
+give channel+ / value+, - detents give channel- / value-.  When the editor is
+closed the translator replays the stock path unchanged.  The deferred hook
+refreshes the editor on every GUI event while active so display/EVF switches
+reassert the overlay.
 """
 import hashlib
 import os
@@ -122,9 +135,16 @@ LVP_STOCK = bytes.fromhex("4718fccc0f")
 LVP_BACK = 0x60302F7C
 PROF_MAGIC = 0x43504632
 CODE_LUMLOAD = 0x612D7600
+CODE_HUELOAD = 0x612D8E00
 CODE_LABEL = 0x612D7800
 LABEL_SAT_TAB = 0x612D7A00
 LABEL_LUM_TAB = 0x612D7C00
+LABEL_HUE_TAB = 0x612D8400
+PROF_HUEPTR = 0x600D8020
+HUE_LUT = 0x600D7F40
+HUE_LUT_VALUES = tuple(1000 * (i - 7) for i in range(15))
+HUE_PROP_KEYS = ((7, 0xF74A), (0, 0xF75A), (1, 0xF7E9), (2, 0xF809), (5, 0xF6A1))
+HUE_MARKER = 0xA5
 BUILDER_SITE = 0x603DEF9A
 BUILDER_STOCK = bytes.fromhex("cd8ffdf060")
 BUILDER_RESUME = 0x603DEF9F
@@ -133,13 +153,22 @@ F6FA_DESC_OFF = 0x7B78          # (property 0xf6fa >> 4) * 8
 LUM_BASE = 0x3B1
 LUM_LUT_VALUES = (-300, -240, -180, -120, -60, 0, 60, 120, 180, 240, 300)
 LUM_DEFAULT_VALUES = (4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4)
-CP_NAME_SID = 0xF60
-CP_NAME_TEXT = "Color Profile"
+CP_NAME_SIDS = (0xF60, 0xF61, 0xF62, 0xF63, 0xF64)
+CP_NAME_TEXTS = ("Profile 1", "Profile 2", "Profile 3", "Profile 4", "Profile 5")
+# Picture Mode GUI value -> language SID.  The owner's order is
+# I-Enhanced / Vivid / Natural / Muted / Portrait -> Profile 1 / 2 / 3 / 4 / 5.
+CP_MODE_NAMES = {7: 0xF60, 0: 0xF61, 1: 0xF62, 2: 0xF63, 5: 0xF64}
+CP_MODE_ORDER = (7, 0, 1, 2, 5)
+CP_STOCK_TEXT_SIDS = {7: 0x91, 0: 0x679, 1: 0x67A, 2: 0xB7, 5: 0x67D}
+CP_STOCK_ICON_SIDS = {7: 0xCA9, 0: 0xCBE, 1: 0xCBF, 2: 0xCAF, 5: 0xCC0}
 LANG_SEC, LANG_TAB, LANG_RAM, LANG_RUN = 0x223C00, 0x32C9C, 0xA402B560, 0x36A90
-EXTRA_TEXT_LISTS = (0x611ECC28, 0x611ED420)
+EXTRA_TEXT_LISTS = (0x611EC244, 0x611ECC28, 0x611ED420)
 LABEL_LISTS = (0x611B3F94, 0x611B6F38, 0x611BAE04, 0x61269588,
                 0x6126C5A0, 0x61270630, 0x61277BFC, 0x6127AC8C, 0x6127ED1C)
+CELL_NAME_TABS = ((0x611F2454, 69), (0x611F7574, 44))
+PM_NAME_TAB = 0x612CFE70
 PM_SET_ROWS = 0x61265B44
+PM_BRACKET_ROWS = 0x612656B0
 XLAT_CODE = 0x612D6600
 ACTION = 0x612D4D0C
 BG_VINFO = 0x612D4D1C
@@ -147,7 +176,9 @@ S1_GUARD = 0x612D4D08
 
 # Custom button: repurpose Picture Mode function 284 / action 99
 BUTTON_CODE = 284
-BUTTON_STUB = 0x600D6180
+# Moved from 0x600d6180 so the larger 3-page stub does not overlap panorama's
+# 0x600d6200 edit in combined builds.
+BUTTON_STUB = 0x600D8D00
 BUTTON_LIST = 0x600D6100
 BUTTON_TABLE = 0x600D62E0
 BUTTON_SPECIAL = 0x600D6320
@@ -226,6 +257,7 @@ AXIS_FONT = {
     "M": ("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
     "C": (".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."),
     "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+    "H": ("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
 }
 
 
@@ -258,8 +290,10 @@ def _label_rects(word, y_top=24, scale=4, gap=4, center=360):
 
 LABEL_SAT_RECTS = _label_rects("SATURATION")
 LABEL_LUM_RECTS = _label_rects("LUMINANCE")
+LABEL_HUE_RECTS = _label_rects("HUE")
 LABEL_SAT_BYTES = b"".join(struct.pack("<4H", *r) for r in LABEL_SAT_RECTS)
 LABEL_LUM_BYTES = b"".join(struct.pack("<4H", *r) for r in LABEL_LUM_RECTS)
+LABEL_HUE_BYTES = b"".join(struct.pack("<4H", *r) for r in LABEL_HUE_RECTS)
 
 
 def check(cond, msg):
@@ -268,26 +302,28 @@ def check(cond, msg):
 
 
 def patch_lang(block1):
-    """Add our own Color Profile 1 string so art_gradation's Faded Matte SID 0xABD does not collide."""
+    """Add our five Profile 1..5 strings so stock/art_gradation SIDs do not collide."""
     b = bytearray(block1)
     o = LANG_SEC
     check(set(b[o + LANG_RUN:o + LANG_RUN + 0x150]) == {0}, "language zero run is not free")
-    sid = CP_NAME_SID
-    ptr = struct.unpack_from("<I", b, o + LANG_TAB + 4 * sid)[0]
-    check(not (LANG_RAM <= ptr < LANG_RAM + 0x36C00), "sid %#x already points into the section" % sid)
-    enc = CP_NAME_TEXT.encode("utf-16-le") + b"\0\0"
-    pos = LANG_RUN + 0x100
-    check(pos + len(enc) <= LANG_RUN + 0x150, "no room for %r" % CP_NAME_TEXT)
-    b[o + pos:o + pos + len(enc)] = enc
-    struct.pack_into("<I", b, o + LANG_TAB + 4 * sid, LANG_RAM + pos)
-    print("  language string %#x = %r at block1+%#x" % (sid, CP_NAME_TEXT, o + pos))
+    pos = LANG_RUN
+    for sid, text in zip(CP_NAME_SIDS, CP_NAME_TEXTS):
+        ptr = struct.unpack_from("<I", b, o + LANG_TAB + 4 * sid)[0]
+        check(not (LANG_RAM <= ptr < LANG_RAM + 0x36C00),
+              "sid %#x already points into the section" % sid)
+        enc = text.encode("utf-16-le") + b"\0\0"
+        check(pos + len(enc) <= LANG_RUN + 0x150, "no room for %r" % text)
+        b[o + pos:o + pos + len(enc)] = enc
+        struct.pack_into("<I", b, o + LANG_TAB + 4 * sid, LANG_RAM + pos)
+        print("  language string %#x = %r at block1+%#x" % (sid, text, o + pos))
+        pos += len(enc)
     return bytes(b)
 
 
 def build_native(main):
     from patch_color_profile_editor import asm
     main = defaults.patch(main, True, True)
-    main = modes.patch_pm7(main, name_sid=CP_NAME_SID)
+    main = modes.patch_pm7(main, name_sid=CP_NAME_SIDS[0])
     m = bytearray(main)
 
     # ---- map Vivid/Natural/Muted/Portrait snapshot types to Color Profile ----
@@ -377,8 +413,14 @@ button_open:
 button_active:
     MOV (0x@AXIS@),d0
     CMP 0,d0
-    BNE button_close
+    BNE button_not_sat
     CALL 0x@LUMLOAD@,[],0
+    BRA button_arm
+button_not_sat:
+    CMP 1,d0
+    BNE button_close
+    CALL 0x@HUELOAD@,[],0
+button_arm:
     MOV 1,d0
     MOV d0,(0x@PALARM@)
     MOV d0,(0x@DRAWARM@)
@@ -395,9 +437,10 @@ button_done:
        .replace("@INIT@", "%x" % CODE_INIT).replace("@CLEARPEND@", "%x" % CLEAR_PENDING)
        .replace("@PALDONE@", "%x" % SKIP_OK)
        .replace("@AXIS@", "%x" % AXIS).replace("@LUMLOAD@", "%x" % CODE_LUMLOAD)
+       .replace("@HUELOAD@", "%x" % CODE_HUELOAD)
        .replace("@PALARM@", "%x" % PAL_ARM).replace("@DRAWARM@", "%x" % DRAW_ARM)
        .replace("@BACK@", "%x" % BUTTON_BACK)).splitlines(), BUTTON_STUB)
-    check(len(toggle_code) <= 0x140, "button toggle stub does not fit")
+    check(len(toggle_code) <= 0x150, "button toggle stub does not fit")
     check(set(m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)]) == {0xFF},
           "button stub area is not free")
     m[BUTTON_STUB - BASE:BUTTON_STUB - BASE + len(toggle_code)] = toggle_code
@@ -454,21 +497,59 @@ button_done:
           "button action-99 jump entry differs")
     struct.pack_into("<I", gui, j, BUTTON_STUB)
 
-    # ---- remaining i-Enhance label tables ----------------------------------
-    for a in EXTRA_TEXT_LISTS:
-        row = g(a)
-        check(struct.unpack_from("<IHH", gui, row) == (0x7, 4, 0x91),
-              "PM text list %#x row 0 is not i-Enhance" % a)
-        struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
-    for a in LABEL_LISTS:
-        row = g(a)
-        check(struct.unpack_from("<IHH", gui, row) == (0x7, 4, 0xCA9),
-              "PM label list %#x row 0 is not i-Enhance" % a)
-        struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
-    row = g(PM_SET_ROWS)
-    check(struct.unpack_from("<IHH", gui, row) == (0x157, 4, 0x91),
-          "Picture Mode Settings row 0 is not i-Enhance")
-    struct.pack_into("<H", gui, row + 6, CP_NAME_SID)
+    # ---- Profile 1..5 names on every label surface ------------------------
+    # patch_pm7 above already changed PM 7's row 0 in 0x611ec244 to Profile 1.
+    for pm in CP_MODE_ORDER:
+        new_sid = CP_MODE_NAMES[pm]
+        for old_sid, expected, what in ((CP_STOCK_TEXT_SIDS[pm], 3, "text"),
+                                         (CP_STOCK_ICON_SIDS[pm], 9, "label")):
+            pat = struct.pack("<IHH", pm, 4, old_sid)
+            hits, pos = [], 0
+            while True:
+                i = gui.find(pat, pos)
+                if i < 0:
+                    break
+                hits.append(i)
+                pos = i + 1
+            exp = expected - (1 if (pm == 7 and what == "text") else 0)
+            check(len(hits) == exp,
+                  "PM %d %s rows: found %d, expected %d" % (pm, what, len(hits), exp))
+            for i in hits:
+                struct.pack_into("<H", gui, i + 6, new_sid)
+    # 8-byte {PM value, language SID} tables: two 69-entry cell-name arrays and
+    # the 41-entry PM name table.
+    for base, count, stock in ((CELL_NAME_TABS[0][0], CELL_NAME_TABS[0][1], CP_STOCK_ICON_SIDS),
+                                 (CELL_NAME_TABS[1][0], CELL_NAME_TABS[1][1], CP_STOCK_ICON_SIDS),
+                                 (PM_NAME_TAB, 41, CP_STOCK_TEXT_SIDS)):
+        seen = set()
+        for i in range(count):
+            off = g(base) + 8 * i
+            v, sid = struct.unpack_from("<II", gui, off)
+            if v in stock:
+                check(sid in (stock[v], CP_MODE_NAMES[v]),
+                      "table %#x row %d PM %d has unexpected SID %#x" % (base, i, v, sid))
+                struct.pack_into("<I", gui, off + 4, CP_MODE_NAMES[v])
+                seen.add(v)
+        check(seen == set(stock), "table %#x misses PMs: %s" % (base, sorted(set(stock) - seen)))
+    # Picture Mode Settings rows (0x157/0x158/0x15a/0x15b -> i-Enhance/Vivid/
+    # Muted/Portrait; Natural has no ONOFF row in the stock table) and the
+    # Picture Bracket rows (0x195..0x199, which include all five).
+    for base, count, expected in ((PM_SET_ROWS, 40, {7, 0, 2, 5}),
+                                   (PM_BRACKET_ROWS, 20, {7, 0, 1, 2, 5})):
+        seen = set()
+        for i in range(count):
+            off = g(base) + 12 * i
+            v, typ, sid, cond = struct.unpack_from("<IHHI", gui, off)
+            if typ != 4:
+                continue
+            for pm, old_sid in CP_STOCK_TEXT_SIDS.items():
+                if sid == old_sid:
+                    struct.pack_into("<H", gui, off + 6, CP_MODE_NAMES[pm])
+                    seen.add(pm)
+                    break
+        check(seen == expected,
+              "table %#x renamed PMs %s, expected %s" % (base, sorted(seen), sorted(expected)))
+    print("  names: PM 7/0/1/2/5 -> Profile 1/2/3/4/5 on SCP, menus and settings")
 
     # ---- palette data and object -----------------------------------------
     check(set(gui[g(ARGB):g(ARGB) + 4 * PAL_COUNT]) == {0xFF}, "palette ARGB area not free")
@@ -640,6 +721,9 @@ bars_col_ok:
     CALL 0x@RECT@,[d2,d3,a2,a3],92
     ADD 92,SP
     MOV (16,SP),d0
+    MOV (0x@AXIS@),d1
+    CMP 2,d1
+    BEQ bars_hue_calc
     ADD 5,d0
     CMP 0,d0
     BGE bars_hpos
@@ -651,6 +735,20 @@ bars_hpos:
 bars_hok:
     MOV 0x14,d1
     MUL d1,d0
+    BRA bars_hstore
+bars_hue_calc:
+    ADD 7,d0
+    CMP 0,d0
+    BGE bars_hpos2
+    CLR d0
+bars_hpos2:
+    CMP 14,d0
+    BLS bars_hok2
+    MOV 14,d0
+bars_hok2:
+    MOV 0x0e,d1
+    MUL d1,d0
+bars_hstore:
     MOV d0,a3
     CMP 0,d0
     BNE bars_fill
@@ -1096,13 +1194,23 @@ not_key_up:
     JMP post_down
 not_key_down:
     CMP.W 0x9032,d1
-    BNE not_key_dial_up
-    JMP post_up
-not_key_dial_up:
-    CMP.W 0x9031,d1
-    BNE not_key_dial_down
+    BNE not_key_dial_front
+    MOV (0x@KEYTMP@),d0
+    CMP 0,d0
+    BGE rear_dial_up
     JMP post_down
-not_key_dial_down:
+rear_dial_up:
+    JMP post_up
+not_key_dial_front:
+    CMP.W 0x9031,d1
+    BNE not_key_dial_done
+    MOV (0x@KEYTMP@),d0
+    CMP 0,d0
+    BGE front_dial_right
+    JMP post_left
+front_dial_right:
+    JMP post_right
+not_key_dial_done:
     JMP post_done
 post_exit:
     CLR d0
@@ -1148,6 +1256,9 @@ post_adjust:
     MOV d0,a0
     MOV (a0),d0
     ADD d2,d0
+    MOV (0x@AXIS@),d1
+    CMP 2,d1
+    BEQ post_clamp_hue
     CMP 5,d0
     BLE post_hi
     MOV 5,d0
@@ -1155,12 +1266,21 @@ post_hi:
     CMP -5,d0
     BGE post_lo
     MOV -5,d0
+    BRA post_lo
+post_clamp_hue:
+    CMP 7,d0
+    BLE post_h_hi
+    MOV 7,d0
+post_h_hi:
+    CMP -7,d0
+    BGE post_lo
+    MOV -7,d0
 post_lo:
     MOV d0,(a0)
     MOV d0,d3
     MOV (0x@AXIS@),d1
     CMP 0,d1
-    BNE post_lum_adjust
+    BNE post_not_sat
     MOV (0x@SEL@),d1
     ADD 0x38d,d1
     MOV d1,d2
@@ -1170,14 +1290,18 @@ post_lo:
     CALL 0x602ca855,[d2,d3],16
     ADD 4,SP
     BRA post_pack
-post_lum_adjust:
-    NOP
+post_not_sat:
+    CMP 1,d1
+    BEQ post_pack
+    BRA post_pack_hue
 post_pack:
     MOV 0x6f,d0
     CALL 0x602cb8f4,[d2,d3,a2,a3],20
     CALL 0x@ENSURE@,[],0
     CMP 0,a0
-    BEQ post_repaint
+    BNE post_pack_have
+    JMP post_repaint
+post_pack_have:
     MOV (0x@AXIS@),d1
     CMP 0,d1
     BNE post_pack_base6
@@ -1204,12 +1328,61 @@ post_pack_go:
     AND 0xf,d0
     OR d1,d0
     MOVBU d0,(a0)
-    BRA post_repaint
+    JMP post_repaint
 post_pack_low:
     MOVBU (a0),d0
     AND 0xf0,d0
     OR d1,d0
     MOVBU d0,(a0)
+    JMP post_repaint
+post_pack_hue:
+    MOV 0x6f,d0
+    CALL 0x602cb8f4,[d2,d3,a2,a3],20
+    CALL 0x@ENSURE@,[],0
+    MOV 0x6f,d0
+    CALL 0x602cb8f4,[d2,d3,a2,a3],20
+    CALL 0x@HUEPTR@,[],0
+    CMP 0,a0
+    BNE post_hue_have
+    JMP post_repaint
+post_hue_have:
+    CMP 0,d1
+    BNE post_hue_marker
+    MOV 0x7777,d0
+    MOVHU d0,(a0)
+    MOVHU d0,(2,a0)
+    MOVHU d0,(4,a0)
+    MOV.W 0xa5,d0
+    MOVBU d0,(a1)
+post_hue_marker:
+    MOV (0x@SEL@),d0
+    ADD d0,d0
+    ADD d0,d0
+    MOV 0x@VALS@,a2
+    MOV d0,a3
+    ADD a3,a2
+    MOV (a2),d0
+    ADD 7,d0
+    AND 0xf,d0
+    MOV (0x@SEL@),d1
+    LSR 1,d1
+    MOV d1,a2
+    ADD a2,a0
+    MOV (0x@SEL@),d1
+    AND 1,d1
+    CMP 0,d1
+    BEQ post_hue_low
+    ASL 4,d0
+    MOVBU (a0),d1
+    AND 0xf,d1
+    OR d0,d1
+    MOVBU d1,(a0)
+    JMP post_repaint
+post_hue_low:
+    MOVBU (a0),d1
+    AND 0xf0,d1
+    OR d0,d1
+    MOVBU d1,(a0)
 post_repaint:
     MOV 1,d0
     MOV d0,(0x@DRAWARM@)
@@ -1231,7 +1404,9 @@ post_done:
        .replace("@ACTION@", "%x" % ACTION).replace("@AXIS@", "%x" % AXIS)
        .replace("@LUMBASE@", "%x" % LUM_BASE)
        .replace("@SEL@", "%x" % SEL).replace("@VALS@", "%x" % VALS)
+       .replace("@KEYTMP@", "%x" % KEY_TMP)
        .replace("@ENSURE@", "%x" % PROF_ENSURE)
+       .replace("@HUEPTR@", "%x" % PROF_HUEPTR)
        .replace("@OSDMGR@", "%x" % OSD_MGR).replace("@PALOBJ@", "%x" % PALOBJ)).splitlines(), CODE_POST)
 
     # ---- CODE_DEFER: draw after the GUI state word has been updated --------
@@ -1372,14 +1547,45 @@ xl3:
     MOV 2,d1
     JMP xlat_act
 xl4:
-    CMP.W 0x02031902,d0
+    CMP.W 0x02031903,d0
     BNE xl5
+    # Front (sub) dial: change channel.  The raw code carries no sign; the
+    # dial counter words hold the detents (+8 = H-DIALSTEP +, +10 = -).
+    CLR d1
+    MOVHU (0x@FRONT_PLUS@),d2
+    CMP 0,d2
+    BEQ xl_front_minus
     MOV 2,d1
+    BRA xl_dial_clear_front
+xl_front_minus:
+    MOVHU (0x@FRONT_MINUS@),d2
+    CMP 0,d2
+    BEQ xl_dial_clear_front
+    MOV 1,d1
+xl_dial_clear_front:
+    CLR d2
+    MOVHU d2,(0x@FRONT_PLUS@)
+    MOVHU d2,(0x@FRONT_MINUS@)
     JMP xlat_act
 xl5:
-    CMP.W 0x02031903,d0
+    CMP.W 0x02031902,d0
     BNE xl6
-    MOV 1,d1
+    # Rear (main) dial: change the selected value.
+    CLR d1
+    MOVHU (0x@REAR_PLUS@),d2
+    CMP 0,d2
+    BEQ xl_rear_minus
+    MOV 3,d1
+    BRA xl_dial_clear_rear
+xl_rear_minus:
+    MOVHU (0x@REAR_MINUS@),d2
+    CMP 0,d2
+    BEQ xl_dial_clear_rear
+    MOV 4,d1
+xl_dial_clear_rear:
+    CLR d2
+    MOVHU d2,(0x@REAR_PLUS@)
+    MOVHU d2,(0x@REAR_MINUS@)
     JMP xlat_act
 xl6:
     CMP.W 0x02000004,d0
@@ -1438,7 +1644,11 @@ xlat_stock:
 xlat_scan:
     JMP 0x608d378c
     """.replace("@FLAG@", "%x" % FLAG).replace("@ACTION@", "%x" % ACTION)
-       .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)).splitlines(), XLAT_CODE)
+       .replace("@DRAWARM@", "%x" % DRAW_ARM).replace("@S1GUARD@", "%x" % S1_GUARD)
+       .replace("@FRONT_PLUS@", "%x" % 0xA26D2FC0)
+       .replace("@FRONT_MINUS@", "%x" % 0xA26D2FC2)
+       .replace("@REAR_PLUS@", "%x" % 0xA26D2FB0)
+       .replace("@REAR_MINUS@", "%x" % 0xA26D2FB2)).splitlines(), XLAT_CODE)
 
     # ---- CODE_PAL: write channel palette to both VSC banks + hide HUD planes ----
     pal_code = asm(("""
@@ -1479,7 +1689,7 @@ code_pal_loop:
 
     # ---- CODE_LUM: builder hook - stock builder + per-sector lightness (+22) ----
     lum_code = asm(("""
-    ADD -48,SP
+    ADD -64,SP
     MOV d0,(32,SP)
     MOV d1,(4,SP)
     MOV d2,(8,SP)
@@ -1572,7 +1782,9 @@ lum_call_builder:
     CALL 0x603ded29,[d2,d3,a2,a3],96
     MOV (36,SP),a2
     CMP 0,a2
-    BEQ lum_done
+    BNE lum_have_rec
+    JMP lum_done
+lum_have_rec:
     ADD 6,a2
     MOV (24,SP),a0
     MOV (12,a0),a1
@@ -1625,6 +1837,65 @@ lum_no6:
     INC d2
     CMP 12,d2
     BLT lum_loop
+    MOV (40,SP),d0
+    CALL 0x@HUEPTR@,[],0
+    MOV a0,(48,SP)
+    MOV d1,(52,SP)
+    CMP 0,a0
+    BNE lum_hue_rec
+    JMP lum_done
+lum_hue_rec:
+    CMP 0,d1
+    BNE lum_hue_on
+    JMP lum_done
+lum_hue_on:
+    MOV 0x@HUELUT@,a3
+    CLR d2
+hue_loop:
+    MOV d2,d0
+    LSR 1,d0
+    MOV (48,SP),a0
+    MOV d0,a1
+    ADD a1,a0
+    MOVBU (a0),d1
+    MOV d2,d0
+    AND 1,d0
+    CMP 0,d0
+    BEQ hue_low
+    LSR 4,d1
+hue_low:
+    AND 0xf,d1
+    ADD -7,d1
+    CMP 7,d1
+    BLE hue_hi
+    MOV 7,d1
+hue_hi:
+    CMP -7,d1
+    BGE hue_lo
+    MOV -7,d1
+hue_lo:
+    ADD 7,d1
+    ADD d1,d1
+    MOV d1,a0
+    ADD a3,a0
+    MOVHU (a0),d0
+    MOV d2,d1
+    LSR 1,d1
+    MOV d2,d3
+    AND 1,d3
+    CMP 0,d3
+    BEQ hue_no6
+    ADD 6,d1
+hue_no6:
+    MOV 24,d3
+    MUL d3,d1
+    MOV d1,a0
+    MOV (44,SP),a1
+    ADD a0,a1
+    MOVHU d0,(18,a1)
+    INC d2
+    CMP 12,d2
+    BLT hue_loop
 lum_done:
     MOV (4,SP),d1
     MOV (8,SP),d2
@@ -1633,13 +1904,15 @@ lum_done:
     MOV (20,SP),a1
     MOV (24,SP),a2
     MOV (28,SP),a3
-    ADD 48,SP
+    ADD 64,SP
     JMP 0x@RESUME@
     """.replace("@PROPDESC@", "%x" % PROP_DESC)
        .replace("@DESCOFF@", "%x" % F6FA_DESC_OFF)
        .replace("@MAGIC@", "%x" % PROF_MAGIC)
        .replace("@GET@", "%x" % GETTER)
+       .replace("@HUEPTR@", "%x" % PROF_HUEPTR)
        .replace("@LUT@", "%x" % LUM_LUT)
+       .replace("@HUELUT@", "%x" % HUE_LUT)
        .replace("@RESUME@", "%x" % BUILDER_RESUME)).splitlines(), CODE_LUM)
 
     # ---- CODE_LUMLOAD: switch to the luminance axis (0x3b1..0x3bc) --------
@@ -1702,19 +1975,93 @@ lumload_store:
     """.replace("@AXIS@", "%x" % AXIS).replace("@GET@", "%x" % GETTER)
        .replace("@VALS@", "%x" % VALS).replace("@RECPTR@", "%x" % PROF_RECPTR)).splitlines(), CODE_LUMLOAD)
 
+    # ---- CODE_HUELOAD: switch to the hue axis (12 channels, -7..+7) --------
+    hueload_code = asm(("""
+    ADD -32,SP
+    MOV d1,(4,SP)
+    MOV d2,(8,SP)
+    MOV d3,(12,SP)
+    MOV a0,(16,SP)
+    MOV a1,(20,SP)
+    MOV a2,(24,SP)
+    MOV a3,(28,SP)
+    MOV 2,d0
+    MOV d0,(0x@AXIS@)
+    MOV 0x6f,d0
+    CALL 0x@GET@,[d2,d3,a2,a3],20
+    CALL 0x@HUEPTR@,[],0
+    MOV 0x@VALS@,a3
+    CLR d2
+    CMP 0,a0
+    BEQ hl_zero
+    CMP 0,d1
+    BEQ hl_zero
+hl_read_loop:
+    MOV d2,d0
+    LSR 1,d0
+    MOV d0,a1
+    ADD a0,a1
+    MOVBU (a1),d0
+    MOV d2,d3
+    AND 1,d3
+    CMP 0,d3
+    BEQ hl_low
+    LSR 4,d0
+hl_low:
+    AND 0xf,d0
+    ADD -7,d0
+    CMP 7,d0
+    BLE hl_store
+    MOV 7,d0
+hl_store:
+    MOV d0,(a3)
+    ADD 4,a3
+    INC d2
+    CMP 12,d2
+    BLT hl_read_loop
+    BRA hl_done
+hl_zero:
+    CLR d0
+    CLR d1
+hl_zero_loop:
+    MOV d1,(a3)
+    ADD 4,a3
+    INC d0
+    CMP 12,d0
+    BLT hl_zero_loop
+hl_done:
+    MOV (4,SP),d1
+    MOV (8,SP),d2
+    MOV (12,SP),d3
+    MOV (16,SP),a0
+    MOV (20,SP),a1
+    MOV (24,SP),a2
+    MOV (28,SP),a3
+    ADD 32,SP
+    RET [],0
+    """.replace("@AXIS@", "%x" % AXIS).replace("@GET@", "%x" % GETTER)
+       .replace("@HUEPTR@", "%x" % PROF_HUEPTR)
+       .replace("@VALS@", "%x" % VALS)).splitlines(), CODE_HUELOAD)
+
     # ---- CODE_LABEL: full "SATURATION" / "LUMINANCE" heading --------------
     label_code = asm(("""
     ADD -0x10,SP
     MOV d1,(8,SP)
     MOV (0x@AXIS@),d0
     CMP 0,d0
-    BNE label_lum
+    BNE label_not_sat
     MOV 0x@TABSAT@,a0
     MOV @NSAT@,d0
     BRA label_setup
-label_lum:
+label_not_sat:
+    CMP 1,d0
+    BNE label_hue
     MOV 0x@TABLUM@,a0
     MOV @NLUM@,d0
+    BRA label_setup
+label_hue:
+    MOV 0x@TABHUE@,a0
+    MOV @NHUE@,d0
 label_setup:
     MOV a0,(0,SP)
     MOV d0,(4,SP)
@@ -1750,8 +2097,10 @@ label_done:
     """.replace("@AXIS@", "%x" % AXIS)
        .replace("@TABSAT@", "%x" % LABEL_SAT_TAB)
        .replace("@TABLUM@", "%x" % LABEL_LUM_TAB)
+       .replace("@TABHUE@", "%x" % LABEL_HUE_TAB)
        .replace("@NSAT@", "%d" % len(LABEL_SAT_RECTS))
-       .replace("@NLUM@", "%d" % len(LABEL_LUM_RECTS))).splitlines(), CODE_LABEL)
+       .replace("@NLUM@", "%d" % len(LABEL_LUM_RECTS))
+       .replace("@NHUE@", "%d" % len(LABEL_HUE_RECTS))).splitlines(), CODE_LABEL)
 
     # ---- shared Color Profile packed-record helpers (main block) ------------
     prof_recptr_code = asm(("""
@@ -1842,6 +2191,76 @@ pe_bad:
     MOV 0,a0
     RET [],0
     """.replace("@PROPDESC@", "%x" % PROP_DESC).replace("@MAGIC@", "%x" % PROF_MAGIC)).splitlines(), PROF_ENSURE)
+
+    prof_hueptr_code = asm(("""
+    # d0 = current Picture Mode GUI value -> a0 = 6-byte hue storage for that
+    # mode, a1 = marker byte at 0xf6fa data + 64 + mode, d1 = marker valid
+    MOV 0,d2
+    MOV.W 0xf74a,d3
+    CMP 7,d0
+    BEQ ph_map_ok
+    MOV 1,d2
+    MOV.W 0xf75a,d3
+    CMP 0,d0
+    BEQ ph_map_ok
+    MOV 2,d2
+    MOV.W 0xf7e9,d3
+    CMP 1,d0
+    BEQ ph_map_ok
+    MOV 3,d2
+    MOV.W 0xf809,d3
+    CMP 2,d0
+    BEQ ph_map_ok
+    MOV 4,d2
+    MOV.W 0xf6a1,d3
+    CMP 5,d0
+    BEQ ph_map_ok
+    BRA ph_bad
+ph_map_ok:
+    MOV 0x@PROPDESC@,a0
+    ADD 0x7b78,a0
+    MOVHU (a0),d1
+    CMP.W 0xf6fa,d1
+    BNE ph_bad
+    MOV (4,a0),a0
+    CMP 0,a0
+    BEQ ph_bad
+    MOVHU (60,a0),d1
+    CMP.W 0x4632,d1
+    BNE ph_bad
+    MOVHU (62,a0),d1
+    CMP.W 0x4350,d1
+    BNE ph_bad
+    MOV a0,a1
+    MOV d2,a3
+    ADD a3,a1
+    ADD 64,a1
+    MOV d3,d0
+    LSR 4,d0
+    ASL 3,d0
+    MOV 0x@PROPDESC@,a0
+    MOV d0,a2
+    ADD a2,a0
+    MOVHU (a0),d1
+    CMP d3,d1
+    BNE ph_bad
+    MOV (4,a0),a0
+    CMP 0,a0
+    BEQ ph_bad
+    MOVBU (a1),d1
+    CMP.W 0xa5,d1
+    BNE ph_nomarker
+    MOV 1,d1
+    RET [],0
+ph_nomarker:
+    CLR d1
+    RET [],0
+ph_bad:
+    MOV 0,a0
+    MOV 0,a1
+    CLR d1
+    RET [],0
+    """.replace("@PROPDESC@", "%x" % PROP_DESC)).splitlines(), PROF_HUEPTR)
 
     lvpreview_code = asm(("""
     ADD -32,SP
@@ -1975,6 +2394,7 @@ st_bad:
         ("CODE_XLAT", XLAT_CODE, xlat_code),
         ("CODE_PAL", CODE_PAL, pal_code),
         ("CODE_LUMLOAD", CODE_LUMLOAD, lumload_code),
+        ("CODE_HUELOAD", CODE_HUELOAD, hueload_code),
         ("CODE_LABEL", CODE_LABEL, label_code),
         ("CODE_TYPEMAP", CODE_TYPEMAP, typemap_code),
         ("CODE_SELTYPE", CODE_SELTYPE, seltype_code),
@@ -1994,10 +2414,12 @@ st_bad:
     gui[g(VSC_PAL):g(VSC_PAL) + len(pal_bytes)] = pal_bytes
     lum_lut_bytes = b"".join(struct.pack("<h", v) for v in LUM_LUT_VALUES)
     lum_def_bytes = b"".join(struct.pack("<h", v) for v in LUM_DEFAULT_VALUES)
+    hue_lut_bytes = b"".join(struct.pack("<h", v) for v in HUE_LUT_VALUES)
     check(set(gui[g(AXIS):g(AXIS) + 0x10]) == {0xFF},
           "luminance state area is not free")
     for name, addr, data in (("PROF_RECPTR", PROF_RECPTR, prof_recptr_code),
                               ("PROF_ENSURE", PROF_ENSURE, prof_ensure_code),
+                              ("PROF_HUEPTR", PROF_HUEPTR, prof_hueptr_code),
                               ("CODE_LVPREVIEW", CODE_LVPREVIEW, lvpreview_code)):
         check(set(m[addr - BASE:addr - BASE + len(data)]) == {0xFF},
               "%s area %#x is not free" % (name, addr))
@@ -2013,15 +2435,19 @@ st_bad:
     m[CODE_LUM - BASE:CODE_LUM - BASE + len(lum_code)] = lum_code
     m[LUM_LUT - BASE:LUM_LUT - BASE + len(lum_lut_bytes)] = lum_lut_bytes
     m[LUM_DEFAULT - BASE:LUM_DEFAULT - BASE + len(lum_def_bytes)] = lum_def_bytes
+    check(set(m[HUE_LUT - BASE:HUE_LUT - BASE + len(hue_lut_bytes)]) == {0xFF},
+          "hue LUT area %#x is not free" % HUE_LUT)
+    m[HUE_LUT - BASE:HUE_LUT - BASE + len(hue_lut_bytes)] = hue_lut_bytes
     print("  native %-12s %#x (%d B)" % ("CODE_LUM", CODE_LUM, len(lum_code)))
-    check(set(gui[g(LABEL_SAT_TAB):g(LABEL_SAT_TAB) + len(LABEL_SAT_BYTES)]) == {0xFF},
-          "saturation label table area is not free")
-    gui[g(LABEL_SAT_TAB):g(LABEL_SAT_TAB) + len(LABEL_SAT_BYTES)] = LABEL_SAT_BYTES
-    check(set(gui[g(LABEL_LUM_TAB):g(LABEL_LUM_TAB) + len(LABEL_LUM_BYTES)]) == {0xFF},
-          "luminance label table area is not free")
-    gui[g(LABEL_LUM_TAB):g(LABEL_LUM_TAB) + len(LABEL_LUM_BYTES)] = LABEL_LUM_BYTES
-    print("  native %-12s %#x (%d B sat, %d B lum)"
-          % ("LABELS", LABEL_SAT_TAB, len(LABEL_SAT_BYTES), len(LABEL_LUM_BYTES)))
+    for _tab, _bytes, _what in ((LABEL_SAT_TAB, LABEL_SAT_BYTES, "saturation"),
+                                  (LABEL_LUM_TAB, LABEL_LUM_BYTES, "luminance"),
+                                  (LABEL_HUE_TAB, LABEL_HUE_BYTES, "hue")):
+        check(set(gui[g(_tab):g(_tab) + len(_bytes)]) == {0xFF},
+              "%s label table area is not free" % _what)
+        gui[g(_tab):g(_tab) + len(_bytes)] = _bytes
+    print("  native %-12s %#x (%d B sat, %d B lum, %d B hue)"
+          % ("LABELS", LABEL_SAT_TAB, len(LABEL_SAT_BYTES), len(LABEL_LUM_BYTES),
+             len(LABEL_HUE_BYTES)))
 
     # ---- hook stock sites -------------------------------------------------
     for name, site, stock, target in (

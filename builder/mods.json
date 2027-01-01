@@ -8,9 +8,9 @@
  "mods": [
   {
    "id": "panorama",
-   "title": "XPAN Aspect (65:24) with XPAN icons",
-   "description": "Adds a 65:24 Panorama aspect (menu, live-view frame, AF areas, ORF frame) with its own \"XPAN\" icons in the Super Control Panel.",
-   "camera": "Aspect worked on the camera (1.5 build); icons: 1.666 (XPAN in the SCP option lists, main SCP cell shows a 17:9 label).",
+   "title": "65:24 Panorama aspect (XPAN)",
+   "description": "Adds a wide 65:24 panorama aspect ratio to the menu, live view, autofocus areas and raw files. The Super Control Panel shows XPAN for this aspect ratio.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "7efa63875af82282c933f40d14542900ada0240a02dae20dcfec2f3227d3620c",
    "edits": [
@@ -775,8 +775,8 @@
   {
    "id": "stack_any_lens",
    "title": "Focus stacking with any lens",
-   "description": "Removes the lens check for in-camera focus stacking (the change in E1399999_Focus_Stack.BIN).",
-   "camera": "Worked on the camera (1.5 build).",
+   "description": "Lets in-camera focus stacking work with any lens instead of only supported lenses.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "f385fb7d3be2b86df88b6d0235a13a02ebb171a7a7fcdbd130155710ebcf8db9",
    "edits": [
@@ -790,8 +790,8 @@
   {
    "id": "keyline_mono",
    "title": "Key Line II in black and white",
-   "description": "Art filter Key Line II gets a grey (monochrome) toning instead of colour.",
-   "camera": "Worked on the camera (1.5 build).",
+   "description": "Turns the Key Line II Art Filter into a black-and-white image with a soft gray tone.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "7650bb6e7d76092c47ad800a7ef2148b114ac87edeb57dd63abe7461b1e0c86d",
    "edits": [
@@ -804,9 +804,9 @@
   },
   {
    "id": "arrow_keys",
-   "title": "More arrow-key functions",
-   "description": "The arrow keys can be assigned 25 functions for stills and 15 for movies.",
-   "camera": "Not tested on the camera yet.",
+   "title": "More functions for the arrow keys",
+   "description": "Gives the arrow keys many more functions to choose from, for both photos and video.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "90ac903595fb89dbc620b06980ce3e633b0ce3c95d5b65e44a829dbd46e50901",
    "edits": [
@@ -865,8 +865,8 @@
   {
    "id": "hhrs_flash",
    "title": "Flash in handheld High Res",
-   "description": "Allows the flash setting in handheld High Res Shot and offers both Fill In and Manual flash with every flash type (tripod and handheld).",
-   "camera": "Flash worked on the camera (1.5 build); Fill In + Manual for all flash types: test 1.745.",
+   "description": "Allows flash in handheld High Res Shot, with Fill In and Manual flash available.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "b86c54274f1e701e6fa4998a138b1e383b4f3e7ba62e321bd889e79cba8eecbf",
    "edits": [
@@ -1060,8 +1060,8 @@
   {
    "id": "dtc_highres",
    "title": "Digital Teleconverter in High Res",
-   "description": "Keeps Digital Teleconverter enabled in the special drive modes where stock forces it off, including the High Res variants. Camera-tested (1.F): the shot completes and plays back; output resolution not yet measured.",
-   "camera": "Camera-tested (1.F); DTC allowed in High Res, shot and playback OK.",
+   "description": "Keeps Digital Teleconverter available while using High Res Shot, including handheld and tripod High Res.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "f0d6fbd30e5c1b38641b07a1a3189c6268c85698e040061f87dac3d9c1ec0bb7",
    "edits": [
@@ -1094,9 +1094,9 @@
   },
   {
    "id": "dtc_cycle",
-   "title": "Digital Teleconverter 1x/2x/3x cycle",
-   "description": "The Digital Teleconverter button cycles 1x -> 2x -> 3x instead of turning 2x on and off. A stub advances setting 0x21 (100/200/300) and keeps 0x22 in sync; the rest of the stock handler still runs.",
-   "camera": "Not tested on the camera yet.",
+   "title": "Digital Teleconverter 1x / 2x / 3x cycle",
+   "description": "Changes the Digital Teleconverter button to cycle through 1x, 2x and 3x instead of switching 2x on and off.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "a54e65baa3b57a8b7b55cb976be102eb76d970d5415d010a84288815082df058",
    "edits": [
@@ -1115,8 +1115,8 @@
   {
    "id": "hires_art",
    "title": "Art filters in High Res",
-   "description": "Allows art filters and e-Portrait with High Res Shot. The JPEG gets the filter's colour and tone, but High Res Shot has no art-effect pass.",
-   "camera": "Worked on the camera (1.5 build), colour only.",
+   "description": "Lets you use Art filters and e-Portrait with High Res Shot. The filter's color and tone are kept, but its extra texture or special effect is not added.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "a1341f9539adbaf16144d180a6aaf611191a182e69bd8fab527af8c04903f6fa",
    "edits": [
@@ -1134,9 +1134,9 @@
   },
   {
    "id": "scp_menu",
-   "title": "SCP button cell opens the main menu",
-   "description": "The bottom-right cell of the Super Control Panel (Button Function) opens the main menu instead, like pressing MENU on the SCP.",
-   "camera": "Worked on the camera (1.6 build 1.679, menu and title).",
+   "title": "Open the main menu from the Super Control Panel",
+   "description": "The bottom-right Button Function cell in the Super Control Panel opens the main menu instead, just like pressing the MENU button.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "9126c6e3650cf1864c90ba817cb0a2d93c6b9dae4fddc4eb68953eec5336d58d",
    "edits": [
@@ -1154,9 +1154,9 @@
   },
   {
    "id": "sharp_scale",
-   "title": "Sharpness -2 = off (linear scale)",
-   "description": "Sharpness becomes a straight scale of the stock +2 strength: -2 off, -1 25 %, 0 50 %, +1 75 %, +2 100 %. Stock -2 still sharpens. Flat and Log video keep their stock sharpening.",
-   "camera": "Worked on the camera (1.6 build 1.680).",
+   "title": "Finer sharpness control",
+   "description": "Gives Sharpness a more even scale: -2 is off, -1 is 25%, 0 is 50%, +1 is 75% and +2 is 100%.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "0511d882f48e4a6c80f12efdba91e4e99ef6f362ab7db4e7eaca6d7b3dc787ff",
    "edits": [
@@ -1179,9 +1179,9 @@
   },
   {
    "id": "sat_zero",
-   "title": "Saturation -2 = zero (monochrome)",
-   "description": "Picture Mode Saturation -2 becomes zero saturation (fully desaturated) instead of the stock low value. -1, 0, +1 and +2 stay stock. Flat and Log keep their stock handling.",
-   "camera": "Camera-tested: -2 is zero saturation, -1 to +2 work as stock.",
+   "title": "Saturation -2 = black & white",
+   "description": "Makes Saturation -2 fully desaturate the picture instead of leaving some color. The other Saturation settings work as usual.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "abf6df553e6f59faee98126679355f3b75d76fd35cad3f8be0da830064eb9529",
    "edits": [
@@ -1199,9 +1199,9 @@
   },
   {
    "id": "hs_per_mode",
-   "title": "Highlight & Shadow per picture mode",
-   "description": "Highlight & Shadow Control keeps its own LOW/MIDDLE/HIGH values for every Picture Mode and swaps them when the mode changes, so each profile comes back with its own shadow, midtone and highlight adjustment. The swap runs at the property layer and writes the property data directly (no firmware calls); the values are stored per profile and survive a power cycle.",
-   "camera": "Works on the camera (2026-12-18): per-mode H&S, no reboot, survives a power cycle.",
+   "title": "Highlight & Shadow for each Picture Mode",
+   "description": "Keeps separate Highlight & Shadow settings for every Picture Mode, so each one remembers its own values when you switch modes or turn the camera off.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "e926cde10ecd75ac7bced597e5d80b89f478e7d67af90e301e4013bc7d30bbe4",
    "edits": [
@@ -1230,8 +1230,8 @@
   {
    "id": "cmode_video",
    "title": "Custom Modes C1-C4 in video",
-   "description": "Assign to Custom Mode also works with the dial on movie. A C slot saved there opens in video mode with its movie settings; a slot saved in a photo mode stays photo.",
-   "camera": "Worked on the camera (1.6 build 1.681).",
+   "description": "Lets you save and recall Custom Modes C1 to C4 while in movie mode.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "495e687ebfa81e33ab8709c8bef9ab17042efe8f8b9915810d6756c542b1a36c",
    "edits": [
@@ -1249,9 +1249,9 @@
   },
   {
    "id": "filename_underscore",
-   "title": "Underscore in Edit Filename",
-   "description": "Edit Filename also offers '_' (after Z), for sRGB and Adobe RGB, so a file name can start with an underscore. Note: by the DCF standard a leading '_' marks Adobe RGB files.",
-   "camera": "Worked on the camera (1.6 build 1.700).",
+   "title": "Underscore in file names",
+   "description": "Adds the underscore character '_' to the filename editor so you can use it in file names.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "207b92c5d7c4ddf89ba1490f15e2748987dce1e48dcadfbd79d627ca3a586cad",
    "edits": [
@@ -1324,9 +1324,9 @@
   },
   {
    "id": "iso_auto_low",
-   "title": "ISO-Auto down to L64",
-   "description": "ISO-Auto can go down to ISO 64 instead of stopping at 200. In M it always can; in P, A and S set ISO-Auto Default to 200 for no floor (Default 250 or higher still works as the floor). Upper Limit and the menus are unchanged.",
-   "camera": "Camera: M down to 64 (1.706); P/A/S version in 1.708/1.709.",
+   "title": "Auto ISO down to ISO 64",
+   "description": "Lets Auto ISO go down to ISO 64 instead of stopping at 200.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "2b94c13415229195a097acc4b7ed78942ec35852def4a0efae57acda499747d6",
    "edits": [
@@ -1364,9 +1364,9 @@
   },
   {
    "id": "rec_limit",
-   "title": "Movie recording limit 9 hours",
-   "description": "Raises the 29-minute (and 2-hour) movie recording limit to 9 hours. The camera still starts a new file at the file-size limit; card space, battery and the heat cut-out still stop recording. Same change as Caduceus' camera-tested E-P7 patch.",
-   "camera": "Built into test 1.709.",
+   "title": "Record video up to 9 hours",
+   "description": "Raises the movie recording limit from 29 minutes to 9 hours. The camera still starts a new file when it reaches the file size limit, and stops for card space, battery or heat.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "154f16b6967b2c820543e861a807a2baf17c9087ebaecc783fe0572735c45212",
    "edits": [
@@ -1390,8 +1390,8 @@
   {
    "id": "art_gradation",
    "title": "More tone curves in Gradation",
-   "description": "Gradation (every picture mode, menu and Super Control Panel) gets 19 more curves after Low Key, from washed out to contrasty: Faded Matte, Washed Out, Soft Matte, Airy Pastel, Low Con Film, Faded Blacks, Cine Rolloff, Matte S Curve, Neutral Soft, Bright Open, Soft S Curve, Film S Curve, Crisp, Dark Moody, Punchy S Curve, Slide Film, Hard S Curve, Crushed Silver, Graphic (names in English menus). Highlight & Shadow Control applies on top. Two more options, Custom1 and Custom2, take your own curves: draw them with 'Edit curve' (empty = no change). The small Gradation cell in the SCP grid shows AUTO for all the new options; Contrast has no effect with them.",
-   "camera": "Art curve version worked on the camera (1.719 / 1.728); user slots 1.740; designed set: test 1.741.",
+   "description": "Adds 19 more Gradation curves, from soft and washed out to strong and contrasty, plus two Custom curve slots you can draw yourself. Highlight & Shadow applies on top. In the Super Control Panel, the Gradation cell shows AUTO for the new curves, and Contrast has no effect with them.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "81312a78ebc454272f1f163216a993bb26f9de334f03fdc6f22cc35a6daf0021",
    "edits": [
@@ -1804,13 +1804,13 @@
    "generator": "art_gradation",
    "options": {
     "curve1": {
-     "label": "Custom1 curve (in:out points, 0-255)",
+     "label": "Custom 1 curve",
      "default": "",
      "text": true,
      "curve": true
     },
     "curve2": {
-     "label": "Custom2 curve (in:out points, 0-255)",
+     "label": "Custom 2 curve",
      "default": "",
      "text": true,
      "curve": true
@@ -1819,9 +1819,9 @@
   },
   {
    "id": "drive_single_toggle",
-   "title": "Mechanical Single checkbox in j/Y Settings (v2 test)",
-   "description": "Adds a labelled 'Single' checkbox for mechanical Single in j/Y Settings (Custom Menu D2). Unchecking it makes Single unavailable in the Drive/SCP picker. The v2 camera test showed the option greyed out but its row still drawn.",
-   "camera": "v2 camera test: checkbox appears; unchecking greys Single out in the SCP Drive picker, but the row remains visible.",
+   "title": "Mechanical Single in j/Y Settings",
+   "description": "Adds a 'Single' checkbox for the mechanical shutter in j/Y Settings. Turning it off makes Single unavailable in the Drive and Super Control Panel pickers.",
+   "camera": "",
    "requires": [],
    "stock_sha256": "3c5c5bc8d010f0cc4146c424b1967077b5c9a788353f46fde2e6102b9899de5d",
    "edits": [
@@ -1844,9 +1844,9 @@
   },
   {
    "id": "white_frame",
-   "title": "Frame art effect: plain white border (also in Panorama)",
-   "description": "The Frame art effect becomes a clean white border instead of the grungy film edge. When the Panorama mod is enabled, the white border is added there too.",
-   "camera": "Worked on the camera (1.6 builds 1.664 white border, 1.665 Panorama).",
+   "title": "White border for the Frame effect",
+   "description": "Changes the Frame Art Effect into a clean white border. It also works in Panorama when that mod is selected. Set the border width as a percentage of the photo's short side.",
+   "camera": "",
    "requires": [],
    "generator": "white_frame",
    "options": {
@@ -1860,9 +1860,9 @@
   },
   {
    "id": "owner_title",
-   "title": "Owner name and phone in the main menu",
-   "description": "The 'Shooting Menu 1' title at the top of the main menu shows your text instead, e.g. your name and phone number, so a lost or stolen camera can be traced back to you. Up to 36 characters; '@' (email) does not display. English menus only.",
-   "camera": "Worked on the camera (1.6 build 1.701; an email with @ did not display).",
+   "title": "Your name and phone in the main menu",
+   "description": "Shows your own text at the top of the main menu instead of 'Shooting Menu 1', so a lost or stolen camera can be returned to you. Up to 36 characters. Email addresses are not shown, and this works in English menus only.",
+   "camera": "",
    "requires": [],
    "generator": "owner_title",
    "options": {
@@ -1876,18 +1876,18 @@
   },
   {
    "id": "iso_auto_high",
-   "title": "AUTO ISO Upper Limit up to 25600",
-   "description": "ISO-Auto Upper Limit also offers 12800 and 25600 in photo and movie modes. The picker already has labels for them; this enables the corresponding values. ISO-Auto Default still stops at 6400. Can be combined with the L64 mod. Camera-tested on 1.6.",
-   "camera": "Camera-tested on 1.6 by the owner: Upper Limit offers 12800/25600 and reaches them.",
+   "title": "Auto ISO upper limit up to 25600",
+   "description": "Adds 12800 and 25600 to the Auto ISO Upper Limit in photo and movie modes. The Auto ISO default still stops at 6400. Works together with the Auto ISO 64 mod.",
+   "camera": "",
    "requires": [],
    "generator": "iso_auto_high",
    "options": {}
   },
   {
    "id": "menu_colour",
-   "title": "Menu Highlight Color",
-   "description": "The menu and SCP selection highlight can be any color instead of the stock yellow. Pick a color with the RGB picker (Stock keeps the original). Rotates the accent colors of the camera's menu palettes, keeping their shades and transparency.",
-   "camera": "EXPERIMENTAL: not camera-tested. Palette entries verified in the 1.6 firmware image; the menu and SCP were run in an E-M1 III emulator.",
+   "title": "Menu highlight color",
+   "description": "Changes the yellow highlight in the menus and Super Control Panel to any color you choose. Pick a color in the app; leave it blank for the original yellow.",
+   "camera": "",
    "requires": [],
    "generator": "menu_colour",
    "options": {
@@ -1900,9 +1900,9 @@
   },
   {
    "id": "lv_overlay_alpha",
-   "title": "Live View Overlay Transparency",
-   "description": "The white icons, marks and text drawn over the live view become translucent instead of bright white. One palette entry paints the whole overlay; this lowers its opacity by 25, 50 or 75 per cent.",
-   "camera": "EXPERIMENTAL: not camera-tested. The overlay entry was identified in an E-M1 III emulator (one entry paints all 8,586 white overlay pixels).",
+   "title": "Live-view icons transparency",
+   "description": "Makes the white icons, text and marks over live view translucent instead of bright white. Choose Off, 25%, 50% or 75% transparency.",
+   "camera": "",
    "requires": [],
    "generator": "lv_overlay_alpha",
    "options": {
@@ -1912,7 +1912,7 @@
      "choices": [
       [
        "off",
-       "Off (stock)"
+       "Off"
       ],
       [
        "25",
@@ -1932,12 +1932,12 @@
   },
   {
    "id": "color_profile",
-   "title": "Color Profile editor (custom button, per-mode S/L storage)",
-   "description": "Repurposes Picture Mode 7 (i-Enhance) as Color Profile and makes Vivid, Natural, Muted and Portrait behave as Color Profile engine modes while preserving their stock Picture Mode identities. The custom Button Function (repurposed Picture Mode code 284/action 99, labelled Color Profile) cycles Off -> Saturation -> Luminance -> Off over live view. Each of the five Color Profile modes (I-Enhanced/Color Profile, Vivid, Natural, Muted, Portrait) has its own persistent 12-channel saturation and luminance record packed in the stock Color Profile preset property 0xf6fa (4-bit values, five 12-byte records plus magic). Saturation edits write both the active mirror and the current mode's packed record; luminance edits write the current mode's packed record. A snapshot-type hook maps Vivid/Natural/Muted/Portrait to Color Profile pipeline type 11 for the image path without breaking the stock Picture Mode labels; the colour-selector hook at 0x603def82 also accepts stock pipeline values 1/2/3/4 as Color Profile for live view, and a live-view payload hook feeds active saturation to the preview. Bars/digits draw on GUI layer 2 / OSD1 in both double buffers; OSD8/OSD9 plane levels hide the stock HUD while active and restore on close. The 25-entry channel palette is written directly into both VSC palette banks on every active OSD flush and GUI event. The stock SCP Effect cell and OK path are unchanged.",
-   "camera": "OM-Emu verified (0x252b): Vivid/Natural/Muted/Portrait keep stock Picture Mode labels (setting 0x6f reads back correctly); custom button cycles Off -> SATURATION -> LUMINANCE -> Off on Natural and Vivid; edits save to separate packed records in 0xf6fa with magic and reload per mode; snapshot type mapping, colour-selector type acceptance and live-view payload hooks are installed. Not camera-tested.",
+   "title": "Custom Color Profiles (HSL editor)",
+   "description": "Adds an on-camera editor for the five Color Profile modes, named Profile 1 to Profile 5: Profile 1 is the repurposed i-Enhance mode, and Profile 2 to 5 are Vivid, Natural, Muted and Portrait. Press your assigned Color Profile button to cycle through Saturation, Luminance and Hue, and Off. Each page has 12 color-channel bars: Saturation and Luminance from -5 to +5, and Hue Shift from -7 to +7. Use UP/DOWN or the rear dial to change the selected value, and LEFT/RIGHT or the front dial to choose a channel. Each Profile keeps its own settings. The Super Control Panel, main menu and Picture Mode Settings show the names Profile 1 to Profile 5.",
+   "camera": "",
    "requires": [],
    "conflicts": [],
-   "stock_sha256": "ef7a06f4d84d8b5e59181c752875d8a4534abca9e3946afa14c371046c438e23",
+   "stock_sha256": "830c5888b288754765bbc6e89064c2594aad584f8b2452222c455ada76ecd6d2",
    "edits": [
     [
      0,
@@ -1948,11 +1948,6 @@
      0,
      "0x600d6100",
      "050d2c006a0054005500e10c58001600cf0c140d150d160d170d0d0d2200aa029705180dd8015b0206000900b4013702500dc401fd0273040c0530049d00640d9006670df100240050071c01800c"
-    ],
-    [
-     0,
-     "0x600d6180",
-     "fca400482d61a000c94cf8fee442144718806fdd61571f00f0148158145d18f8fe1ca500c812a501c80ea502c80aa505c806a507c956dd4aee1f01000000fc81184d2d618001fc813c482d61fc81144d2d61ca38fca4a4482d61a000c919dd2214200100008001fc813c482d61fc81144d2d61ca1700fc8100482d618001fc81184d2d61fc81144d2d61dca1e8be00"
     ],
     [
      0,
@@ -1987,7 +1982,7 @@
     [
      0,
      "0x600d7d00",
-     "f8fed0422046044a084e0c431047144b184f1c004224806fdddc3b1f00f0144228fcdcc83d6aa2fad0787bf060fcc8faf60000c96ff82804ba00c868f8663cfcc932460000c95df8663efcc950430000c95258288f00a007c8168f0ca000c8108f18a001c80a8f24a002c8048f30f1ecf1724b245e1c0081f8c5015c24f1e5f174f04881f8e101a500c805f8c604f8e20f2afb99f1e0f171f05940a00cc0dacc0f005d1c0800f0594540a00cc0fa582059045a085b0c5c105d145e185f1cdd6b6f3000f0605e24ba00c86622065c18f8240cfad1b002472cfcdf007f0d600888f8c40198f1e1f174f04488f8e001a000c805f8c504f8e10f29fba505c3048505a5fbc20485fb2905e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711648aa0cc0b259045a085b0c5c105d145e185f1cf8fe30dc5f713000"
+     "f8fec0422046044a084e0c431047144b184f1c004224806fdddc3b1f00f0144228fcdcc83d6aa2fad0787bf060fcc8faf60000c96ff82804ba00c868f8663cfcc932460000c95df8663efcc950430000c95258288f00a007c8168f0ca000c8108f18a001c80a8f24a002c8048f30f1ecf1724b245e1c0081f8c5015c24f1e5f174f04881f8e101a500c805f8c604f8e20f2afb99f1e0f171f05940a00cc0dacc0f005d1c0800f0594540a00cc0fa582059045a085b0c5c105d145e185f1cdd6b6f3000f0605e24ba00c905ccd80022065c18f8240cfad1b002472cfcdf007f0d600888f8c40198f1e1f174f04488f8e001a000c805f8c504f8e10f29fba505c3048505a5fbc20485fb2905e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711648aa0cc0b25828cdec01000043304634b000c905cc6200a500c905cc5b00fcdf407f0d600888f8c4015c30f1e1f174f04488f8e001a000c805f8c504f8e10f29f9a507c3048507a5f9c20485f92907e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711248aa0cc0b159045a085b0c5c105d145e185f1cf8fe40dceb703000"
     ],
     [
      0,
@@ -1998,6 +1993,21 @@
      0,
      "0x600d7f20",
      "040004000400040004000300040004000400040004000400"
+    ],
+    [
+     0,
+     "0x600d7f40",
+     "a8e490e878ec60f048f430f818fc0000e803d007b80ba00f88137017581b"
+    ],
+    [
+     0,
+     "0x600d8020",
+     "8a00fccf4af70000a007c8348a01fccf5af70000a000c8288a02fccfe9f70000a001c81c8a03fccf09f80000a002c8108a04fccfa1f60000a005c804ca6afcdcc83d6aa2fad0787bf064fcc9faf60000c956f82004b000c84ff8643cfcc932460000c944f8643efcc950430000c93991f1ebf17d21408cf8c404f8c003fcdcc83d6aa2f1e2f178f064adc91cf82004b000c815f045fcc9a5000000c9078501df000004df00009000950004df0000"
+    ],
+    [
+     0,
+     "0x600d8d00",
+     "fca400482d61a000c94cf8fee442144718806fdde12b1f00f0148158145d18f8fe1ca500c812a501c80ea502c80aa505c806a507c963ddcac21f01000000fc81184d2d618001fc813c482d61fc81144d2d61ca45fca4a4482d61a000c90bdda2e81f010000ca0da001c919dd9500200100008001fc813c482d61fc81144d2d61ca1700fc8100482d618001fc81184d2d61fc81144d2d61dc14bdbe00"
     ],
     [
      0,
@@ -2147,7 +2157,7 @@
     [
      0,
      "0x60f37e64",
-     "80610d"
+     "008d0d"
     ],
     [
      0,
@@ -2156,13 +2166,73 @@
     ],
     [
      0,
+     "0x611b3fa6",
+     "610f"
+    ],
+    [
+     0,
+     "0x611b3fb2",
+     "620f"
+    ],
+    [
+     0,
+     "0x611b3fbe",
+     "630f"
+    ],
+    [
+     0,
+     "0x611b3fca",
+     "640f"
+    ],
+    [
+     0,
      "0x611b6f3e",
      "600f"
     ],
     [
      0,
+     "0x611b6f4a",
+     "610f"
+    ],
+    [
+     0,
+     "0x611b6f56",
+     "620f"
+    ],
+    [
+     0,
+     "0x611b6f62",
+     "630f"
+    ],
+    [
+     0,
+     "0x611b6f6e",
+     "640f"
+    ],
+    [
+     0,
      "0x611bae0a",
      "600f"
+    ],
+    [
+     0,
+     "0x611bae2e",
+     "610f"
+    ],
+    [
+     0,
+     "0x611bae52",
+     "620f"
+    ],
+    [
+     0,
+     "0x611bae76",
+     "630f"
+    ],
+    [
+     0,
+     "0x611bae9a",
+     "640f"
     ],
     [
      0,
@@ -2176,8 +2246,48 @@
     ],
     [
      0,
+     "0x611ec256",
+     "610f"
+    ],
+    [
+     0,
+     "0x611ec262",
+     "620f"
+    ],
+    [
+     0,
+     "0x611ec26e",
+     "630f"
+    ],
+    [
+     0,
+     "0x611ec27a",
+     "640f"
+    ],
+    [
+     0,
      "0x611ecc2e",
      "600f"
+    ],
+    [
+     0,
+     "0x611ecc3a",
+     "610f"
+    ],
+    [
+     0,
+     "0x611ecc46",
+     "620f"
+    ],
+    [
+     0,
+     "0x611ecc52",
+     "630f"
+    ],
+    [
+     0,
+     "0x611ecc5e",
+     "640f"
     ],
     [
      0,
@@ -2186,8 +2296,58 @@
     ],
     [
      0,
+     "0x611ed432",
+     "610f"
+    ],
+    [
+     0,
+     "0x611ed43e",
+     "620f"
+    ],
+    [
+     0,
+     "0x611ed44a",
+     "630f"
+    ],
+    [
+     0,
+     "0x611ed456",
+     "640f"
+    ],
+    [
+     0,
      "0x611f2458",
+     "600f000000000000610f000001000000620f000002000000630f000005000000640f"
+    ],
+    [
+     0,
+     "0x611f7578",
+     "600f000000000000610f000001000000620f000002000000630f000005000000640f"
+    ],
+    [
+     0,
+     "0x612656c2",
      "600f"
+    ],
+    [
+     0,
+     "0x612656ce",
+     "610f"
+    ],
+    [
+     0,
+     "0x612656da",
+     "620f"
+    ],
+    [
+     0,
+     "0x612656e6",
+     "630f"
+    ],
+    [
+     0,
+     "0x612656f2",
+     "640f"
     ],
     [
      0,
@@ -2196,8 +2356,43 @@
     ],
     [
      0,
+     "0x61265b56",
+     "610f"
+    ],
+    [
+     0,
+     "0x61265b62",
+     "630f"
+    ],
+    [
+     0,
+     "0x61265b6e",
+     "640f"
+    ],
+    [
+     0,
      "0x6126958e",
      "600f"
+    ],
+    [
+     0,
+     "0x6126959a",
+     "610f"
+    ],
+    [
+     0,
+     "0x612695a6",
+     "620f"
+    ],
+    [
+     0,
+     "0x612695b2",
+     "630f"
+    ],
+    [
+     0,
+     "0x612695be",
+     "640f"
     ],
     [
      0,
@@ -2206,8 +2401,48 @@
     ],
     [
      0,
+     "0x6126c5b2",
+     "610f"
+    ],
+    [
+     0,
+     "0x6126c5be",
+     "620f"
+    ],
+    [
+     0,
+     "0x6126c5ca",
+     "630f"
+    ],
+    [
+     0,
+     "0x6126c5d6",
+     "640f"
+    ],
+    [
+     0,
      "0x61270636",
      "600f"
+    ],
+    [
+     0,
+     "0x6127065a",
+     "610f"
+    ],
+    [
+     0,
+     "0x6127067e",
+     "620f"
+    ],
+    [
+     0,
+     "0x612706a2",
+     "630f"
+    ],
+    [
+     0,
+     "0x612706c6",
+     "640f"
     ],
     [
      0,
@@ -2216,13 +2451,73 @@
     ],
     [
      0,
+     "0x61277c0e",
+     "610f"
+    ],
+    [
+     0,
+     "0x61277c1a",
+     "620f"
+    ],
+    [
+     0,
+     "0x61277c26",
+     "630f"
+    ],
+    [
+     0,
+     "0x61277c32",
+     "640f"
+    ],
+    [
+     0,
      "0x6127ac92",
      "600f"
     ],
     [
      0,
+     "0x6127ac9e",
+     "610f"
+    ],
+    [
+     0,
+     "0x6127acaa",
+     "620f"
+    ],
+    [
+     0,
+     "0x6127acb6",
+     "630f"
+    ],
+    [
+     0,
+     "0x6127acc2",
+     "640f"
+    ],
+    [
+     0,
      "0x6127ed22",
      "600f"
+    ],
+    [
+     0,
+     "0x6127ed46",
+     "610f"
+    ],
+    [
+     0,
+     "0x6127ed6a",
+     "620f"
+    ],
+    [
+     0,
+     "0x6127ed8e",
+     "630f"
+    ],
+    [
+     0,
+     "0x6127edb2",
+     "640f"
     ],
     [
      0,
@@ -2242,7 +2537,7 @@
     [
      0,
      "0x612cfe74",
-     "600f"
+     "600f000000000000610f000001000000620f000002000000630f000005000000640f"
     ],
     [
      0,
@@ -2292,7 +2587,7 @@
     [
      0,
      "0x612d6000",
-     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905cc0002fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61ccde01fca40c4d2d61a000c82804fc850c4d2d61a001c905ccd100a002c905ccea00a003c905cc0201a004c905ccff00cca100fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc8401fcc90c900000c905cc7400fcc90e900000c905cc6900fcc914900000c905cc5e00fcc900900000c905cc5300fcc91e970000c905cc4800fcc908900000c905cc5500fcc90a900000c905cc6a00fcc904900000c905cc7e00fcc906900000c905cc7700fcc932900000c905cc6800fcc931900000c905cc6100cc100100fc8100482d618001fc81184d2d61fc81144d2d61ccf800fca404482d61a000c90d800bfc8104482d61ccdb0028fffc8104482d61ccd000fca404482d61a00bc90c00fc8104482d61ccbc002801fc8104482d61ccb1008a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8a005c3048005a0fbc20480fb6083fca5a4482d61a500c91efca504482d61fac18d03868d88f8fefcddad46fffec010f8fe04ca03cb806fdd3d57fffef014dd4204e0fe0000b000c84cfca5a4482d61a500c90508ca048a06f1e9f174fca404482d61f8c401f1e1f1748d2905f8e10ffca404482d61f8e001a000c810f8c104f040f8e00ff214f050ca0bf040f8e0f0f214f0508001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc09f8a0"
+     "f8fee046044a084e0c431047144b184f1cfca400482d61a000c905ccc602fca43c482d61a000c81a00fc813c482d61fc8138482d618001fc81144d2d61cca402fca40c4d2d61a000c82804fc850c4d2d61a001c905cceb00a002c905cc0401a003c905cc1c01a004c905cc1901ccbb00fcb5ac010000fca438482d61a000c81400fc8138482d61fcc90c900000c905cc4a02fcc90c900000c905cc8e00fcc90e900000c905cc8300fcc914900000c905cc7800fcc900900000c905cc6d00fcc91e970000c905cc6200fcc908900000c905cc6f00fcc90a900000c905cc8400fcc904900000c905cc9800fcc906900000c905cc9100fcc932900000c912fca4104d2d61a000c205cc7c00cc7500fcc931900000c912fca4104d2d61a000c205cc2100cc3e00ccbc0100fc8100482d618001fc81184d2d61fc81144d2d61cca401fca404482d61a000c90d800bfc8104482d61cc870128fffc8104482d61cc7c01fca404482d61a00bc90c00fc8104482d61cc68012801fc8104482d61cc5d018a01ca048afffca404482d61e0e0fcdc08482d61f1d1e4f1e070e8fca5a4482d61a502c810a005c3048005a0fbc21280fbca0ea007c3048007a0f9c20480f96083fca5a4482d61a500c91efca504482d61fac18d03868d88f8fefcdd7b46fffec010f8fe04ca08a501c804ca67806fdd0657fffef014dd0b04e0fe0000b000c905ccd900fca5a4482d61a500c90508ca048a06f1e9f174fca404482d61f8c401f1e1f1748d2905f8e10ffca404482d61f8e001a000c811f8c104f040f8e00ff214f050cc9700f040f8e0f0f214f050cc8b00806fdda156fffef014dda603e0fe0000806fdd9156fffef014ddb61de0fe0000b000c905cc6400a500c9152c7777f070f87002f87004fccca5000000f051fca404482d61e0e0fcde08482d61f1e3f17e722807f8e00ffca504482d61f8c501f1e6f178fca504482d61f8e101a500c811f8c004f044f8e10ff211f054cc0c00f044f8e1f0f211f0548001fc81144d2d6159045a085b0c5c105d145e185f1cf8fe20fcb48c010000fcc86ff80000dc43f7a0"
     ],
     [
      0,
@@ -2302,7 +2597,7 @@
     [
      0,
      "0x612d6600",
-     "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc2101fca500482d61a500c905cc1801fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cce200fcc805000002c9078503ccc300fcc806000002c9078504ccb600fcc807000002c9078501cca900fcc808000002c9078502cc9c00fcc802190302c9078502cc8f00fcc803190302c9078501cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dc32d35fffdc43d05f"
+     "fca5084d2d61a500c814fcc800010102c90c04fc85084d2d61cc6d01fca500482d61a500c905cc6401fcc807170002c825fcc80b170002c81dfcc80f170002c815fcc801230202c80dfcc810170202c805cc0e008501fc85144d2d61cc2e01fcc805000002c9078503cc0f01fcc806000002c9078504cc0201fcc807000002c9078501ccf500fcc808000002c9078502cce800fcc803190302c92d04fcaec02f6da2aa00c8068502ca0efcaec22f6da2aa00c804850108fc8bc02f6da2fc8bc22f6da2ccb500fcc802190302c92d04fcaeb02f6da2aa00c8068503ca0efcaeb22f6da2aa00c804850408fc8bb02f6da2fc8bb22f6da2cc8200fcc804000002c9078505cc7500fcc889000002c9078505cc6800fcc805120002c9078505cc5b00fcc800010002c90f8501fc85084d2d618505cc4600fcc805000102c84bfcc806000102c843fcc807000102c83bfcc808000102c833fcc804000102c82bfcc889000102c823fcc805120102c81bfcc800010102c813cc1500fc850c4d2d618501fc85144d2d6100dff014938308abc507dce6d25fffdcf7cf5f"
     ],
     [
      0,
@@ -2312,7 +2607,7 @@
     [
      0,
      "0x612d6a00",
-     "f8fed8fca504482d61460400420cfca2184b2d61cdec0df010580ca00cc905cc1301580ce0e0fcdd08482d61f1d5e4f1e0704210580c8538f244281e421482580c282059045b0ca7c904280c4218f1e3f8fea48064e042044f088002420c8828152d000129d0950298dd3a48a2fff05cf8fe5c58102805a000c20300a00ac704800a8514f244f1e3a000c905cc27002f9801f1dcf103f8fea44f04587442088002420c58708d952c98ddfa47a2fff05cf8fe5c5804590ca1c9245a14f8fea480034204803842088002420c882d9c01952c98ddd147a2fff05cf8fe5c58105914a000c22c862a164a18290e86f8fea480024204803842088002420c882db101950698dda147a2fff05cf8fe5cca06291246185810a000c20604f10184a009c70480095918cd3ce2f010580c2801420ccceafef8fe28df0000"
+     "f8fed8fca504482d61460400420cfca2184b2d61cdec0df010580ca00cc905cc3001580ce0e0fcdd08482d61f1d5e4f1e0704210580c8538f244281e421482580c282059045b0ca7c904280c4218f1e3f8fea48064e042044f088002420c8828152d000129d0950298dd3a48a2fff05cf8fe5c5810fca5a4482d61a502c8152805a000c20300a00ac704800a8514f244ca132807a000c20300a00ec704800e850ef244f1e3a000c905cc27002f9801f1dcf103f8fea44f04587442088002420c58708d952c98dddd47a2fff05cf8fe5c5804590ca1c9245a14f8fea480034204803842088002420c882d9c01952c98ddb447a2fff05cf8fe5c58105914a000c22c862a164a18290e86f8fea480024204803842088002420c882db101950698dd8447a2fff05cf8fe5cca06291246185810a000c20604f10184a009c70480095918cd1fe2f010580c2801420ccccdfef8fe28df0000"
     ],
     [
      0,
@@ -2327,7 +2622,7 @@
     [
      0,
      "0x612d7800",
-     "f8fef04608fca4a4482d61a000c90cfcdc007a2d61802eca0afcdc007c2d61802d430042045804a000c8375c00f86000f86402f86804f86c0620084300f1e9f8fea44e048f384e088f024e0c98dd563aa2fff05cf8fe5c580428ff4204ccc8ff5908f8fe10dff010"
+     "f8fef04608fca4a4482d61a000c90cfcdc007a2d61802eca18a001c90cfcdc007c2d61802dca0afcdc00842d61800d430042045804a000c8375c00f86000f86402f86804f86c0620084300f1e9f8fea44e048f384e088f024e0c98dd483aa2fff05cf8fe5c580428ff4204ccc8ff5908f8fe10dff010"
     ],
     [
      0,
@@ -2350,14 +2645,24 @@
      "a501c905cc1c00a502c905cc1500a503c905cc0e00a504c905cc0700a50bc90af8060cdce67010ffdc127110"
     ],
     [
-     1,
-     "0x25a61c",
-     "f02006a4"
+     0,
+     "0x612d8400",
+     "4601180004000c005601180004000c0046012400140004004601280004000c005601280004000c005e011800040018006e01180004001800620130000c000400760118001400040076011c0004000800760124001000040076012800040008007601300014000400"
+    ],
+    [
+     0,
+     "0x612d8e00",
+     "f8fee046044a084e0c431047144b184f1c8002fc81a4482d61806fddd92afffef014ddfef1dffe0000fcdf08482d6108b000c830a500c82c88f8c401f1e1f171f0418bf8e301af00c805f8c404f8e00f28f9a007c304800763230448aa0cc0daca0c000467230440a00cc0fa59045a085b0c5c105d145e185f1cf8fe20df0000"
     ],
     [
      1,
-     "0x25a790",
-     "43006f006c006f0072002000500072006f00660069006c0065"
+     "0x25a61c",
+     "f01f06a4042006a4182006a42c2006a4402006a4"
+    ],
+    [
+     1,
+     "0x25a690",
+     "500072006f00660069006c006500200031000000500072006f00660069006c006500200032000000500072006f00660069006c006500200033000000500072006f00660069006c006500200034000000500072006f00660069006c006500200035"
     ]
    ]
   }
