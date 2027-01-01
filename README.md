@@ -46,11 +46,11 @@ This is for the **E-M1 Mark III only**. I don't own other camera models and can'
 
 1. The Diorama I/II bug should be fixed now. If the camera reboots when you pass Diorama I/II in the picture profile menu on the SCP then disable it on Page D1 in the settings by unchecking Diorama I/II.
 
-2. The Color Profile editor has a slight flicker. Plugging a USB in to the computer while the editor is open causes the editor to remain on screen until unplugged. The main menu labels still say I-Enhanced. The SCP label says Faded Matte. The I-Enhanced Effect cell will be repurposed as a Color Profile 1/2/3 switch, so only one Color Profile is active currently.
+2. The Color Profile editor has a slight flicker when changing values. Plugging a USB in to the computer while the editor is open causes the editor to remain on screen until unplugged.
 
 ## Working on
 
-- **Monochrome Profile**
+- **Monochrome Profile?!** There is an odd graphics glitch with what looks like a wide transparent bar chart that is ever so slightly delayed so you can see the outline of the transparent glitch. I tried to get it figured out but wasn't able to a few weeks ago.
 
 ## Credits
 
