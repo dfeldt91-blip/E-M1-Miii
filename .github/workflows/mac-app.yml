@@ -149,6 +149,10 @@ jobs:
 
             **First start:** the app is not signed by Apple. Right-click it, choose Open, then Open again. If macOS still blocks it: System Settings, Privacy & Security, Open Anyway.
 
+            **Using the Color Profile editor:** you must first assign the **Color Profile** function to a custom button on the camera. Press that button to enter the editor and cycle Saturation -> Luminance -> Hue -> Off.
+
+            **New in this version:** luminance control in a fully desaturated image. Setting Saturation to -5 removes all color while per-channel Luminance still adjusts the image, so you can keep a black-and-white image and still brighten or darken each color channel.
+
             **What's included:** all current mods in the app, including the Color Profile Saturation, Luminance and Hue editor for the five Color Profile modes (I-Enhanced is named Color Profile; Vivid, Natural, Muted and Portrait keep their usual names), front dial channel selection and rear dial value control, the owner-title fix, the panorama overlap fix, and plain-language mod descriptions.
 
             **Thank you** to all the supporters who donated to make this work happen — especially **ac6044cw on MU-43.com**!

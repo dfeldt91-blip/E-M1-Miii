@@ -1768,8 +1768,11 @@ lum_have_rec:
 lum_loop:
     MOV d2,d0
     LSR 1,d0
-    MOV a2,a0
     MOV d0,a1
+    MOV (36,SP),a0
+    ADD a1,a0
+    MOVBU (a0),d3
+    MOV a2,a0
     ADD a1,a0
     MOVBU (a0),d1
     MOV d2,d0
@@ -1777,8 +1780,11 @@ lum_loop:
     CMP 0,d0
     BEQ lum_low
     LSR 4,d1
+    LSR 4,d3
 lum_low:
     AND 0xf,d1
+    AND 0xf,d3
+    MOV d3,(56,SP)
     ADD -5,d1
     CMP 5,d1
     BLE lum_hi
@@ -1807,6 +1813,12 @@ lum_no6:
     MOV (44,SP),a1
     ADD a0,a1
     MOVHU d0,(22,a1)
+    MOV (56,SP),d1
+    CMP 0,d1
+    BNE lum_no_zero
+    MOV 0xfc00,d1
+    MOVHU d1,(20,a1)
+lum_no_zero:
     INC d2
     CMP 12,d2
     BLT lum_loop

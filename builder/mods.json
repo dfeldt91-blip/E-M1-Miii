@@ -1933,11 +1933,11 @@
   {
    "id": "color_profile",
    "title": "Custom Color Profiles (HSL editor)",
-   "description": "Adds an on-camera editor for the five Color Profile modes: i-Enhanced is named Color Profile, and Vivid, Natural, Muted and Portrait keep their usual names. Press your assigned Color Profile button to cycle through Saturation, Luminance and Hue, and Off. Each page has 12 color-channel bars: Saturation and Luminance from -5 to +5, and Hue Shift from -7 to +7. Use UP/DOWN or the rear dial to change the selected value, and LEFT/RIGHT or the front dial to choose a channel. Each mode keeps its own settings.",
+   "description": "Adds an on-camera editor for the five Color Profile modes: i-Enhanced is named Color Profile, and Vivid, Natural, Muted and Portrait keep their usual names. You must assign the Color Profile function to a custom button; press that button to enter the editor and cycle through Saturation, Luminance and Hue, and Off. Each page has 12 color-channel bars: Saturation and Luminance from -5 to +5, and Hue Shift from -7 to +7. Use UP/DOWN or the rear dial to change the selected value, and LEFT/RIGHT or the front dial to choose a channel. Each mode keeps its own settings. Setting Saturation to -5 removes the color completely, and this version adds luminance control in a fully desaturated image.",
    "camera": "",
    "requires": [],
    "conflicts": [],
-   "stock_sha256": "3b374ca4d07a78c982d5fec2284028b39e5e39e002f334975fc88f68a632e594",
+   "stock_sha256": "819e2bca53024164def4f5356c4b6c5bc61770f2d35e20034abd6423b7019278",
    "edits": [
     [
      0,
@@ -1982,7 +1982,7 @@
     [
      0,
      "0x600d7d00",
-     "f8fec0422046044a084e0c431047144b184f1c004224806fdddc3b1f00f0144228fcdcc83d6aa2fad0787bf060fcc8faf60000c96ff82804ba00c868f8663cfcc932460000c95df8663efcc950430000c95258288f00a007c8168f0ca000c8108f18a001c80a8f24a002c8048f30f1ecf1724b245e1c0081f8c5015c24f1e5f174f04881f8e101a500c805f8c604f8e20f2afb99f1e0f171f05940a00cc0dacc0f005d1c0800f0594540a00cc0fa582059045a085b0c5c105d145e185f1cdd6b6f3000f0605e24ba00c905ccd80022065c18f8240cfad1b002472cfcdf007f0d600888f8c40198f1e1f174f04488f8e001a000c805f8c504f8e10f29fba505c3048505a5fbc20485fb2905e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711648aa0cc0b25828cdec01000043304634b000c905cc6200a500c905cc5b00fcdf407f0d600888f8c4015c30f1e1f174f04488f8e001a000c805f8c504f8e10f29f9a507c3048507a5f9c20485f92907e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711248aa0cc0b159045a085b0c5c105d145e185f1cf8fe40dceb703000"
+     "f8fec0422046044a084e0c431047144b184f1c004224806fdddc3b1f00f0144228fcdcc83d6aa2fad0787bf060fcc8faf60000c96ff82804ba00c868f8663cfcc932460000c95df8663efcc950430000c95258288f00a007c8168f0ca000c8108f18a001c80a8f24a002c8048f30f1ecf1724b245e1c0081f8c5015c24f1e5f174f04881f8e101a500c805f8c604f8e20f2afb99f1e0f171f05940a00cc0dacc0f005d1c0800f0594540a00cc0fa582059045a085b0c5c105d145e185f1cdd6b6f3000f0605e24ba00c905ccf20022065c18f8240cfad1b002472cfcdf007f0d600888f8c401f1e15c24f174f04c98f174f04488f8e001a000c808f8c504f8c704f8e10ff8e30f4e3829fba505c3048505a5fbc20485fb2905e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f871165938a500c9082d00fcf8751448aa0cc0985828cdd201000043304634b000c905cc6200a500c905cc5b00fcdf407f0d600888f8c4015c30f1e1f174f04488f8e001a000c805f8c504f8e10f29f9a507c3048507a5f9c20485f92907e5f1e4f17cf06089f8c5018bf8e301af00c80429068f18f24df1e45d2cf171f8711248aa0cc0b159045a085b0c5c105d145e185f1cf8fe40dcd1703000"
     ],
     [
      0,
