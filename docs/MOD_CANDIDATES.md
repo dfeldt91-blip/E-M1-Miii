@@ -39,8 +39,9 @@ mostly a `MODS`/`GENERATED` entry plus regeneration.
 1. **HSL editor** - `patch_hsl_editor.py`: real 11-step label tables, re-enable getter/setter hooks
    (currently `pass  # hooks disabled for bootloop debug`), sector/axis mapping, commit hook,
    live preview, desktop app. Docs disagree on status (`MOD_IDEAS` says dropped).
-2. **ISO-Auto menu labels** - the `--menu-lists` entries for 64..160 render blank; find the label
-   source the way `patch_art_gradation` found its option list.
+2. **ISO-Auto menu labels** - solved in 2.534: the Default label table is `0x61268dc0` (22 rows
+   25600..200) in descriptors `0x61268f6c` / `0x61268f8c` (count at +12, pointer at +24); it is now
+   replaced with a 27-row table including L160..L64, so no blank rows remain.
 3. **ISO-Auto Default to 25600** - `patch_iso_auto_high.py` leaves 0x68d/0x68e clamped at 6400.
 4. **Drive Single** - the SCP picker still draws Single; gate its own list, not only `canSettingValue`.
 5. **Aspect id-7 follow-ups** - pixel-size readout and AF-cursor stages have no id-7/2:1 equivalents;

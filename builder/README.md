@@ -90,7 +90,7 @@ The download and your settings are kept in `~/.em1iii-mod-builder/`.
 | `sharp_scale` | Sharpness −2 off, −1 25 %, 0 50 %, +1 75 %, +2 100 % (stock +2) | worked (1.6, 1.680) |
 | `cmode_video` | Assign to Custom Mode works in movie mode for C1/C2/C3/C4; that C slot then opens in video | worked (1.6, 1.681; C1-C4 verified) |
 | `filename_underscore` | Edit Filename also offers `_` after Z, so file names can start with an underscore | worked (1.6, 1.700) |
-| `iso_auto_low` | ISO-Auto goes down to ISO 64 (in P/A/S with Default 200); Default 250+ still the floor | 1.6, 1.706-1.709 |
+| `iso_auto_low` | ISO-Auto goes down to ISO 64; ISO-Auto Set Default offers L64, L80, L100, L125 and L160 as the minimum | 1.6 menu: emulator 2.534; camera 1.706-1.709 |
 | `iso_auto_high` | ISO-Auto Upper Limit also offers 12800 and 25600 (photo and movie); Default still stops at 6400 | worked (1.6, owner-tested) |
 | `drive_single_toggle` | Mechanical Single checkbox in `j/Y Settings` (Custom Menu D2); unchecking greys Single out in the SCP Drive picker | v2 camera test: greyed out, but the row is still shown |
 | `rec_limit` | Movie recording limit 29 min / 2 h raised to 9 h | 1.6, 1.709 |

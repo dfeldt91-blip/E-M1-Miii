@@ -6,9 +6,9 @@
 ISO-Auto Set offers a 200..6400 value list through setting records 0x68b (still Upper Limit) and
 0x68c (movie Upper Limit) at 0x604dbf90 + 20 x k. The record count is part of the validator, so the
 list cannot simply be grown in place: the 16 values at 0x604d90e2 are followed by other settings.
-The picker itself already has 22 labelled rows per column, including 12800 and 25600
-(blob B, 0x61268cb8 / 0x61268dc0, descriptors 0x61268f6c / 0x61268f8c); only the setting values
-are missing. This patch copies the current Upper Limit values and numbers to a free area, appends
+The picker already labels 12800 and 25600 in each column
+(blob B, 0x61268cb8 / 0x61268dc0, descriptors 0x61268f6c / 0x61268f8c; at least 22 rows each); only
+the setting values are missing. This patch copies the current Upper Limit values and numbers to a free area, appends
 0xc00 (12800) and 0xd00 (25600), and repoints both records there.
 
 No exposure-code patch is needed: the ISO-Auto base 0x60433c7e already caps its result at 0xd00.
@@ -47,10 +47,11 @@ def check_gui(img):
     """The picker must already label the values we are about to make selectable."""
     for d in GUI_DESCS:
         n1, n2 = struct.unpack_from("<HH", img, off(d) + 10)
-        check(n1 == n2 == 22, "ISO-Auto picker at %#x does not have 22 rows" % d)
-    for a in GUI_LISTS:
-        vals = [struct.unpack_from("<I", img, off(a) + 12 * k)[0] for k in range(22)]
-        check(12800 in vals and 25600 in vals, "ISO-Auto picker at %#x lacks 12800/25600" % a)
+        check(n1 >= 22 and n2 >= 22, "ISO-Auto picker at %#x has too few rows" % d)
+        p1, p2 = struct.unpack_from("<II", img, off(d) + 20)
+        for a, n in ((p1, n1), (p2, n2)):
+            vals = [struct.unpack_from("<I", img, off(a) + 12 * k)[0] for k in range(n)]
+            check(12800 in vals and 25600 in vals, "ISO-Auto picker at %#x lacks 12800/25600" % a)
 
 
 def patch_at(m, base):
@@ -67,9 +68,8 @@ def patch_at(m, base):
         vals = struct.unpack_from("<%dH" % count, m, o(NEW_LIST))
         check(all(v in vals for v, _ in EXTRA), "extended Upper Limit list lacks 12800/25600")
         return count - len(EXTRA)
-    # The L64 tool's optional menu lists change only the still record, so still and movie may differ.
-    # Their union is used for both; the extra low values have no picker rows and are simply ignored
-    # where they were not available before.
+    # The L64 tool changes only the still Default record (0x68d), so still and movie Upper Limit
+    # records stay stock; take their union anyway in case another build changed one of them.
     base_count = max(n // 2 for _, _, n in states)
     shown = {}
     vals = []
